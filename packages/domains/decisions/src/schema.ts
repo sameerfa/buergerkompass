@@ -32,3 +32,12 @@ export const papers = decisions.table(
     index("papers_streets_idx").using("gin", t.streets),
   ]
 )
+
+/** Plain-language labels for paper types the hand-written glossary doesn't cover (AI-drafted once per type). */
+export const kindLabels = decisions.table("kind_labels", {
+  kind: text("kind").primaryKey(),
+  label: jsonb("label").$type<Localized>().notNull(),
+  explain: jsonb("explain").$type<Localized>().notNull(),
+  reviewed: boolean("reviewed").default(false).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+})

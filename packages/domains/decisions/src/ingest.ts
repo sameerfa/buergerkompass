@@ -3,10 +3,11 @@ import { XMLParser } from "fast-xml-parser"
 import { db } from "@workspace/db"
 import { fetchWithRetry } from "@workspace/db/http"
 import { isStale, sourceRuns, track, triedWithin } from "@workspace/db/ops"
-import { draftPaper, hasDrafts, textHash } from "@workspace/drafts"
+import { draftKind, draftPaper, hasDrafts, textHash } from "@workspace/drafts"
 import { bezirkSlug } from "@workspace/shared-kernel"
 
-import { papers } from "./schema"
+import { glossaryKind } from "./kinds"
+import { kindLabels, papers } from "./schema"
 
 const BVHH = "https://bv-hh.de"
 export const FRESH_MS = 60 * 60 * 1000 // bv-hh caches its feed for 15 min; one hour is plenty for us
@@ -111,13 +112,37 @@ export async function draftNewPapers() {
       .orderBy(desc(papers.publishedAt))
       .limit(MAX_DRAFTS_PER_RUN)
     let n = 0
-    for (const r of rows) {
-      const d = await draftPaper({ kind: r.kind ?? "Drucksache", title: r.title, excerpt: r.excerpt ?? "" })
+    // 5 at a time: fast enough to finish inside one request's background time.
+    for (let i = 0; i < rows.length; i += 5) {
+      const done = await Promise.all(
+        rows.slice(i, i + 5).map(async (r) => {
+          const d = await draftPaper({ kind: r.kind ?? "Drucksache", title: r.title, excerpt: r.excerpt ?? "" })
+          if (!d) return 0
+          await db()
+            .update(papers)
+            .set({ short: d.short, about: d.about, textHash: textHash(r.title, r.excerpt) })
+            .where(eq(papers.id, r.id))
+          return 1
+        })
+      )
+      n += done.reduce<number>((a, b) => a + b, 0)
+    }
+    return n
+  })
+}
+
+/** AI labels for paper types the glossary doesn't know yet (a handful, once each). */
+export async function draftNewKinds() {
+  if (!hasDrafts()) return { id: "decisions:kinds", ok: true, skipped: true }
+  return track("decisions:kinds", async () => {
+    const kinds = await db().selectDistinct({ kind: papers.kind }).from(papers)
+    const known = new Set((await db().select({ kind: kindLabels.kind }).from(kindLabels)).map((r) => r.kind))
+    let n = 0
+    for (const { kind } of kinds) {
+      if (!kind || known.has(kind) || glossaryKind(kind)) continue
+      const d = await draftKind(kind)
       if (!d) continue
-      await db()
-        .update(papers)
-        .set({ short: d.short, about: d.about, textHash: textHash(r.title, r.excerpt) })
-        .where(eq(papers.id, r.id))
+      await db().insert(kindLabels).values({ kind, label: d.label, explain: d.explain }).onConflictDoNothing()
       n++
     }
     return n

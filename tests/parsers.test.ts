@@ -76,8 +76,10 @@ test("Wikipedia member table: columns by header, hidden sort keys, rowspans", ()
   const head = `<tr><th>Bild</th><th>Name</th><th>Fraktion</th><th>Listenplatz</th><th>Personenstimmen</th><th>Wahlkreis</th><th>Wahlkreisstimmen</th><th>Anmerkungen</th></tr>`
   const row = (name: string, party: string, list: string, wk: string) =>
     `<tr><td></td><td><span style="display:none">${name.split(" ").reverse().join(", ")}</span><a href="/wiki/${name.replace(/ /g, "_")}">${name}</a></td><td>${party}</td><td>${list}</td><td></td><td>${wk}</td><td></td><td></td></tr>`
+  const colspanRow = `<tr><td></td><td><a href="/wiki/Hansj%C3%B6rg_Schmidt">Hansjörg Schmidt</a></td><td>SPD</td><td colspan="2">−</td><td>1 Hamburg-Mitte</td><td>27.917</td><td></td></tr>`
   const rows = [row("Julia Barth-Dworzynski", "SPD", "−", '<a href="/wiki/Wahlkreis_Hamburg-Mitte">1 Hamburg-Mitte</a>'), row("Lena Zagst", "Grüne", "09", "1 Hamburg-Mitte<sup class=\"reference\">[3]</sup>")]
-  for (let i = 0; i < 119; i++) rows.push(row(`Person ${i}`, "CDU", String(i + 1), "−"))
+  rows.push(colspanRow)
+  for (let i = 0; i < 118; i++) rows.push(row(`Person ${i}`, "CDU", String(i + 1), "−"))
   const out = parseMemberTable(`<table class="wikitable">${head}${rows.join("")}</table>`)
   assert.equal(out.length, 121)
   assert.deepEqual(out[0], {
@@ -90,5 +92,8 @@ test("Wikipedia member table: columns by header, hidden sort keys, rowspans", ()
   })
   assert.equal(out[1]?.party, "GRÜNE")
   assert.equal(out[1]?.listPosition, 9)
-  assert.equal(out[2]?.constituencyNo, null)
+  assert.equal(out[2]?.name, "Hansjörg Schmidt")
+  assert.equal(out[2]?.constituencyNo, "1")
+  assert.equal(out[2]?.listPosition, null)
+  assert.equal(out[3]?.constituencyNo, null)
 })

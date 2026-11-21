@@ -1,0 +1,110 @@
+import "server-only"
+
+import { eq } from "drizzle-orm"
+import { parse } from "node-html-parser"
+import { db } from "@workspace/db"
+import { fetchWithRetry } from "@workspace/db/http"
+import { sourceCache } from "@workspace/db/ops"
+import { draftSourceSummary } from "@workspace/drafts"
+import { papers } from "@workspace/decisions"
+import { channelsFor, surveys } from "@workspace/participation"
+import { items } from "@workspace/projects"
+import { mandates } from "@workspace/representation"
+import { BEZIRKE, type Localized, type Ref } from "@workspace/shared-kernel"
+
+const WEEK = 7 * 24 * 3600 * 1000
+
+/**
+ * The official link we stored for an item. The client only names the item; it can never make us fetch
+ * an arbitrary URL.
+ */
+export async function officialUrlFor(ref: Ref): Promise<string | null> {
+  if (ref.domain === "projects") {
+    const r = await db().select({ link: items.link }).from(items).where(eq(items.id, ref.id))
+    return r[0]?.link ?? null
+  }
+  if (ref.domain === "decisions") {
+    const r = await db().select({ id: papers.id }).from(papers).where(eq(papers.id, ref.id))
+    return r[0]?.id ?? null
+  }
+  if (ref.domain === "participation") {
+    if (ref.id.startsWith("dipas:")) {
+      const r = await db().select({ link: surveys.link }).from(surveys).where(eq(surveys.id, ref.id.slice(6)))
+      return r[0]?.link ?? null
+    }
+    for (const b of BEZIRKE) {
+      const hit = channelsFor(b, "Hamm").find((c) => c.view.ref.id === ref.id)
+      if (hit?.view.officialLink) return hit.view.officialLink.url
+    }
+    return null
+  }
+  if (ref.domain === "representation") {
+    const r = await db().select({ url: mandates.profileUrl }).from(mandates).where(eq(mandates.id, ref.id))
+    return r[0]?.url ?? null
+  }
+  return null
+}
+
+/** Main text of an HTML page: headings, paragraphs, list items; no menus, scripts or footers. */
+export function readableText(html: string): { title: string; text: string } {
+  const root = parse(html)
+  const title = (root.querySelector("h1")?.text ?? root.querySelector("title")?.text ?? "").replace(/\s+/g, " ").trim()
+  root
+    .querySelectorAll("script, style, noscript, nav, header, footer, aside, form, button, svg, iframe, [aria-hidden=true], .navigation, .breadcrumb, .cookie, #cookie-banner")
+    .forEach((e) => e.remove())
+  const main = root.querySelector("main") ?? root.querySelector("article") ?? root.querySelector("#content") ?? root.querySelector("body") ?? root
+  const parts: string[] = []
+  for (const el of main.querySelectorAll("h1, h2, h3, h4, p, li, dt, dd, td")) {
+    const t = el.text.replace(/\s+/g, " ").trim()
+    if (t.length < 3) continue
+    if (parts[parts.length - 1] === t) continue
+    parts.push(/^H\d$/.test(el.tagName) ? `## ${t}` : t)
+  }
+  return { title, text: parts.join("\n").slice(0, 15000) }
+}
+
+export type SourceView = {
+  url: string
+  title: string | null
+  summary: Localized | null
+  text: string | null
+  status: "ok" | "pdf" | "unavailable"
+  /** DIPAS content is CC BY-NC-ND: shown as published, never summarised. */
+  verbatimOnly: boolean
+}
+
+export async function sourceView(url: string): Promise<SourceView> {
+  const verbatimOnly = /(^|\.)beteiligung\.hamburg$/.test(new URL(url).hostname)
+  const cached = await db().select().from(sourceCache).where(eq(sourceCache.url, url))
+  const c = cached[0]
+  if (c && Date.now() - c.fetchedAt.getTime() < WEEK) {
+    return { url, title: c.title, summary: c.summary ?? null, text: c.text, status: c.status as SourceView["status"], verbatimOnly }
+  }
+
+  let view: SourceView
+  if (/\.pdf($|\?)/i.test(url)) {
+    view = { url, title: null, summary: null, text: null, status: "pdf", verbatimOnly }
+  } else {
+    try {
+      const res = await fetchWithRetry(url, { headers: { accept: "text/html" } }, 1, 10_000)
+      const type = res.headers.get("content-type") ?? ""
+      if (!res.ok) throw new Error(String(res.status))
+      if (type.includes("pdf")) {
+        view = { url, title: null, summary: null, text: null, status: "pdf", verbatimOnly }
+      } else {
+        const { title, text } = readableText(await res.text())
+        const summary = !verbatimOnly && text.length > 200 ? await draftSourceSummary({ title, text }) : null
+        view = { url, title: title || null, summary, text: text || null, status: text ? "ok" : "unavailable", verbatimOnly }
+      }
+    } catch {
+      view = { url, title: null, summary: null, text: null, status: "unavailable", verbatimOnly }
+    }
+  }
+  const row = { url, title: view.title, text: view.text, summary: view.summary, status: view.status, fetchedAt: new Date() }
+  await db()
+    .insert(sourceCache)
+    .values(row)
+    .onConflictDoUpdate({ target: sourceCache.url, set: row })
+    .catch(() => {})
+  return view
+}

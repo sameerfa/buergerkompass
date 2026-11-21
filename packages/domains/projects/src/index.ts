@@ -186,7 +186,7 @@ export async function projectsFor(opts: {
     .from(items)
     .where(sql`${where} and (${items.goneAt} is null or ${items.goneAt} > now() - interval '2 years')`)
     .orderBy(dist)
-    .limit(300)
+    .limit(1500)
   const today = todayIso()
   const horizon = addDaysIso(today, 21)
   const list: ListItem[] = []

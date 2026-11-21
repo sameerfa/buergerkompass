@@ -9,7 +9,7 @@ import { cached, handle, readArea } from "@/lib/server/http"
 export const maxDuration = 300
 
 export async function GET(req: Request) {
-  refreshInBackground(SOURCES.bezirke, SOURCES.baustellen, SOURCES.bplaene)
+  refreshInBackground(SOURCES.bezirke, SOURCES.baustellen, SOURCES.bplaene, SOURCES.projectDrafts, SOURCES.paperDrafts)
   return handle(async () => {
     const a = readArea(new URL(req.url))
     const [projects, papers, stand] = await Promise.all([

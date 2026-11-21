@@ -3,7 +3,7 @@
 import type { Localized } from "@workspace/shared-kernel"
 
 export type PartyKey = "spd" | "cdu" | "gruene" | "linke" | "afd"
-export type TopicKey = "wohnen" | "verkehr" | "bildung" | "klima" | "sicherheit"
+export type TopicKey = "wohnen" | "verkehr" | "bildung" | "klima" | "sicherheit" | "wirtschaft" | "migration" | "gesundheit"
 type Position = { na?: boolean; de: string[]; en: string[] }
 type Topic = { src: Localized; url: string } & Record<PartyKey, Position>
 
@@ -17,6 +17,33 @@ export const PARTIES: {
       names: { spd: "SPD", cdu: "CDU", gruene: "GRÜNE", linke: "Die Linke", afd: "AfD" },
       seats: { spd: 45, cdu: 26, gruene: 25, linke: 15, afd: 9 },
       topics: {
+        wirtschaft: {
+          src: { de: "Quelle: ZDFheute, Überblick über die Parteien zur Bürgerschaftswahl, Feb. 2025.", en: "Source: ZDFheute, overview of the parties for the Bürgerschaft election, Feb 2025." },
+          url: "https://www.zdfheute.de/politik/deutschland/buergerschaftswahl-hamburg-2025-parteien-100.html",
+          spd: { de: ["Hafen mit Landstrom für Schiffe fast abgasfrei machen.", "Mehr Weiterbildung und Fachkräfte, auch aus dem Ausland, in gute Arbeit bringen."], en: ["Make the port almost emission-free with shore power for ships.", "More further training, and get skilled workers, including from abroad, into good jobs."] },
+          cdu: { de: ["Gegen den Fachkräftemangel: mehr duale Ausbildung und gezielte Zuwanderung von Fachkräften."], en: ["Against the skills shortage: more vocational training and targeted immigration of skilled workers."] },
+          gruene: { de: ["Wirtschaft klimafreundlich umbauen, damit Hamburg innovativ und wettbewerbsfähig bleibt.", "Ausbildung attraktiver machen."], en: ["Rebuild the economy in a climate-friendly way so Hamburg stays innovative and competitive.", "Make apprenticeships more attractive."] },
+          linke: { de: ["15 € Mindestlohn in städtischen Betrieben.", "Öffentliche Aufträge stärker an Tarifverträge binden."], en: ["€15 minimum wage in city-owned companies.", "Tie public contracts more closely to collective wage agreements."] },
+          afd: { na: true, de: [], en: [] }
+        },
+        migration: {
+          src: { de: "Quelle: ZDFheute, Überblick über die Parteien zur Bürgerschaftswahl, Feb. 2025.", en: "Source: ZDFheute, overview of the parties for the Bürgerschaft election, Feb 2025." },
+          url: "https://www.zdfheute.de/politik/deutschland/buergerschaftswahl-hamburg-2025-parteien-100.html",
+          spd: { de: ["Zuwanderung gezielt steuern, Straftäter ohne Bleiberecht häufiger abschieben.", "Zugewanderte schneller in Arbeit bringen."], en: ["Manage immigration in a targeted way, deport more offenders without a right to stay.", "Get newcomers into work faster."] },
+          cdu: { de: ["Zuwanderung begrenzen und schneller abschieben.", "Weniger Leistungen für Asylbewerber."], en: ["Limit immigration and deport faster.", "Lower benefits for asylum seekers."] },
+          gruene: { de: ["Ausländischen Fachkräften den Weg in den Arbeitsmarkt leichter machen."], en: ["Make it easier for skilled workers from abroad to get into the job market."] },
+          linke: { de: ["Geflüchtete dezentral unterbringen, also verteilt über die Stadt."], en: ["House refugees in a decentralised way, spread across the city."] },
+          afd: { de: ["Ausländer ausweisen, die zu einer Haftstrafe verurteilt werden.", "Ausreisepflichtige konsequent abschieben."], en: ["Expel foreigners sentenced to prison.", "Consistently deport people who are obliged to leave."] }
+        },
+        gesundheit: {
+          src: { de: "Quelle: ZDFheute, Überblick über die Parteien zur Bürgerschaftswahl, Feb. 2025.", en: "Source: ZDFheute, overview of the parties for the Bürgerschaft election, Feb 2025." },
+          url: "https://www.zdfheute.de/politik/deutschland/buergerschaftswahl-hamburg-2025-parteien-100.html",
+          spd: { na: true, de: [], en: [] },
+          cdu: { na: true, de: [], en: [] },
+          gruene: { de: ["Mehr Gesundheitsangebote direkt im Stadtteil („Stadt der kurzen Wege“)."], en: ["More health services right in the neighbourhood (\"city of short distances\")."] },
+          linke: { de: ["Städtische Gesundheitszentren in ärmeren Stadtteilen.", "Krankenhäuser zurück in öffentliche Hand."], en: ["City-run health centres in poorer neighbourhoods.", "Bring hospitals back into public ownership."] },
+          afd: { na: true, de: [], en: [] }
+        },
         bildung: {
           src: { de: "Quelle: ZDFheute, Überblick über die Parteien zur Bürgerschaftswahl, Feb. 2025.", en: "Source: ZDFheute, overview of the parties for the Bürgerschaft election, Feb 2025." },
           url: "https://www.zdfheute.de/politik/deutschland/buergerschaftswahl-hamburg-2025-parteien-100.html",
@@ -81,9 +108,12 @@ export const TOPIC_LABELS: Record<TopicKey, Localized> = {
   bildung: { de: "Kita & Schule", en: "Daycare & school" },
   klima: { de: "Klima", en: "Climate" },
   sicherheit: { de: "Sicherheit", en: "Safety" },
+  wirtschaft: { de: "Wirtschaft & Arbeit", en: "Economy & jobs" },
+  migration: { de: "Migration", en: "Migration" },
+  gesundheit: { de: "Gesundheit", en: "Health" },
 }
 
-export const TOPIC_ORDER: TopicKey[] = ["wohnen", "verkehr", "bildung", "klima", "sicherheit"]
+export const TOPIC_ORDER: TopicKey[] = ["wohnen", "verkehr", "bildung", "klima", "sicherheit", "wirtschaft", "migration", "gesundheit"]
 
 /** Fraction name as abgeordnetenwatch writes it → our key. */
 export function partyKey(name: string | null): PartyKey | null {

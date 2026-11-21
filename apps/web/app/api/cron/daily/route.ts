@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { ingestBezirke, ingestStreets } from "@workspace/area/ingest"
-import { draftNewPapers, refreshVisitedFeeds } from "@workspace/decisions/ingest"
+import { draftNewKinds, draftNewPapers, refreshVisitedFeeds } from "@workspace/decisions/ingest"
 import { ingestGrants } from "@workspace/funding/ingest"
 import { ingestDipas } from "@workspace/participation/ingest"
 import { draftNewProjects, ingestBaustellen, ingestBplaene } from "@workspace/projects/ingest"
@@ -21,6 +21,7 @@ const STEPS: [string, () => Promise<unknown>][] = [
   ["decisions:feeds", () => refreshVisitedFeeds()],
   ["funding:grants", () => ingestGrants()],
   ["projects:drafts", () => draftNewProjects()],
+  ["decisions:kinds", () => draftNewKinds()],
   ["decisions:drafts", () => draftNewPapers()],
 ]
 

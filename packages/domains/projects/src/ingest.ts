@@ -41,7 +41,7 @@ export function planName(raw: string): string {
     .trim()
 }
 
-const MAX_DRAFTS_PER_RUN = 25
+const MAX_DRAFTS_PER_RUN = 40
 
 /** All construction sites (~140). Stage from the dates; sites that vanish become "done". */
 export async function ingestBaustellen() {
@@ -176,9 +176,8 @@ export async function draftNewProjects() {
       .select()
       .from(items)
       .where(and(eq(items.source, "baustelle"), isNull(items.goneAt), eq(items.reviewed, false)))
-    let done = 0
+    const todo: { id: string; title: string; text: string; hash: string }[] = []
     for (const r of rows) {
-      if (done >= MAX_DRAFTS_PER_RUN) break
       const p = r.props as BaustelleProps
       const text = [
         p.anlass && `Anlass: ${p.anlass}`,
@@ -191,14 +190,20 @@ export async function draftNewProjects() {
         .filter(Boolean)
         .join("\n")
       const hash = textHash(r.title, text)
-      if (hash === r.textHash) continue
-      const d = await draftProject({ kind: "Baustelle", title: r.title, text })
-      if (!d) continue
-      await db()
-        .update(items)
-        .set({ short: d.short, about: d.about, forYou: d.forYou, textHash: hash })
-        .where(eq(items.id, r.id))
-      done++
+      if (hash !== r.textHash) todo.push({ id: r.id, title: r.title, text, hash })
+      if (todo.length >= MAX_DRAFTS_PER_RUN) break
+    }
+    let done = 0
+    for (let i = 0; i < todo.length; i += 5) {
+      const results = await Promise.all(
+        todo.slice(i, i + 5).map(async (t) => {
+          const d = await draftProject({ kind: "Baustelle", title: t.title, text: t.text })
+          if (!d) return 0
+          await db().update(items).set({ short: d.short, about: d.about, forYou: d.forYou, textHash: t.hash }).where(eq(items.id, t.id))
+          return 1
+        })
+      )
+      done += results.reduce<number>((a, b) => a + b, 0)
     }
     return done
   })

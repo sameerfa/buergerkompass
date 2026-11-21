@@ -4,6 +4,7 @@ import { after } from "next/server"
 import { ingestBezirke, ingestStreets } from "@workspace/area/ingest"
 import { ingestGrants } from "@workspace/funding/ingest"
 import { ingestDipas } from "@workspace/participation/ingest"
+import { draftNewKinds, draftNewPapers } from "@workspace/decisions/ingest"
 import { draftNewProjects, ingestBaustellen, ingestBplaene } from "@workspace/projects/ingest"
 import { ingestMandates } from "@workspace/representation/ingest"
 import { isStale, markTried, triedWithin } from "@workspace/db/ops"
@@ -21,6 +22,9 @@ export const SOURCES = {
   dipas: { id: "participation:dipas", maxAge: 2 * DAY, run: () => ingestDipas() },
   mandates: { id: "representation:mandates", maxAge: 8 * DAY, run: () => ingestMandates(true) },
   grants: { id: "funding:grants", maxAge: 8 * DAY, run: () => ingestGrants(true) },
+  // Plain-language drafts (only with OPENAI_API_KEY): new papers, unknown paper types, new construction sites.
+  paperDrafts: { id: "decisions:drafts", maxAge: 30 * 60 * 1000, run: async () => { await draftNewKinds(); await draftNewPapers() } },
+  projectDrafts: { id: "projects:drafts", maxAge: 6 * 3600 * 1000, run: () => draftNewProjects() },
 } satisfies Record<string, Source>
 
 /**

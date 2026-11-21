@@ -72,3 +72,49 @@ Excerpt: ${input.excerpt.slice(0, 1500)}`,
     return null
   }
 }
+
+const kindSchema = z.object({
+  label: localized.describe("Plain name for this type of district council paper, max 35 characters"),
+  explain: localized.describe("One sentence: what this type of paper is, for someone who has never heard of it"),
+})
+
+/** Plain label for an official paper type like "Mitteilungsvorlage Bezirksamt". */
+export async function draftKind(kind: string): Promise<z.infer<typeof kindSchema> | null> {
+  if (!hasDrafts()) return null
+  try {
+    const { output } = await generateText({
+      model: openai(MODEL()),
+      system: SYSTEM,
+      prompt: `This is the official type of a paper in a Hamburg district council (Bezirksversammlung, ALLRIS system): "${kind}".
+Give a plain name a resident understands and one sentence explaining what such a paper is. If unsure what it means, keep it general and don't guess details.`,
+      output: Output.object({ schema: kindSchema }),
+      maxRetries: 1,
+    })
+    return output
+  } catch (e) {
+    console.error("[drafts] kind draft failed:", e instanceof Error ? e.message : e)
+    return null
+  }
+}
+
+const sourceSchema = z.object({
+  summary: localized.describe("2-4 short sentences: what this page says that matters to a resident, plain words"),
+})
+
+/** "Kurz gesagt" for an official source page shown inside the app. Not used for DIPAS pages (no derivatives). */
+export async function draftSourceSummary(input: { title: string; text: string }): Promise<Localized | null> {
+  if (!hasDrafts()) return null
+  try {
+    const { output } = await generateText({
+      model: openai(MODEL()),
+      system: SYSTEM,
+      prompt: `Summarise this official page for a Hamburg resident.\nTitle: ${input.title}\nText:\n${input.text.slice(0, 8000)}`,
+      output: Output.object({ schema: sourceSchema }),
+      maxRetries: 1,
+    })
+    return output.summary
+  } catch (e) {
+    console.error("[drafts] source summary failed:", e instanceof Error ? e.message : e)
+    return null
+  }
+}

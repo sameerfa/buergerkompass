@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm"
-import { integer, pgSchema, text, timestamp } from "drizzle-orm/pg-core"
+import { integer, jsonb, pgSchema, text, timestamp } from "drizzle-orm/pg-core"
 
 import { db } from "./index"
 
@@ -72,3 +72,13 @@ export async function markTried(id: string): Promise<void> {
     .values({ id, lastRunAt: now })
     .onConflictDoUpdate({ target: sourceRuns.id, set: { lastRunAt: now } })
 }
+
+/** Readable text (and plain-language summary) of official source pages shown inside the app; refetched after a week. */
+export const sourceCache = ops.table("source_cache", {
+  url: text("url").primaryKey(),
+  title: text("title"),
+  text: text("text"),
+  summary: jsonb("summary").$type<{ de: string; en: string }>(),
+  status: text("status").notNull(),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).defaultNow().notNull(),
+})

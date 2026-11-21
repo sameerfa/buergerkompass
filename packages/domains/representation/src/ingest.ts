@@ -65,21 +65,26 @@ export function parseMemberTable(html: string): MemberRow[] {
       if (tr === headerRow) continue
       const tds = tr.querySelectorAll("td")
       if (!tds.length) continue
-      // Rebuild the full row, filling in cells that span down from earlier rows.
-      const cells: HTMLElement[] = []
+      // Rebuild the full row: cells spanning down from earlier rows (rowspan) and across columns (colspan,
+      // e.g. one "−" cell covering Listenplatz + Personenstimmen).
+      const cells: (HTMLElement | undefined)[] = []
       let k = 0
-      for (let c = 0; c < headers.length; c++) {
+      for (let c = 0; c < headers.length; ) {
         const spanned = carry[c]
         if (spanned && spanned.left > 0) {
           cells[c] = spanned.cell
           spanned.left--
+          c++
           continue
         }
         const td = tds[k++]
         if (!td) break
-        cells[c] = td
+        const cs = Math.max(1, Number(td.getAttribute("colspan") ?? 1) || 1)
         const rs = Number(td.getAttribute("rowspan") ?? 1)
-        carry[c] = { cell: td, left: rs > 1 ? rs - 1 : 0 }
+        for (let j = 0; j < cs && c < headers.length; j++, c++) {
+          cells[c] = td
+          carry[c] = { cell: td, left: rs > 1 ? rs - 1 : 0 }
+        }
       }
       const nameCell = cells[iName]
       if (!nameCell) continue
@@ -143,7 +148,7 @@ export async function ingestMandates(force = false) {
         })
     }
     // People who left the parliament drop out.
-    await db().execute(sql`delete from representation.mandates where updated_at < ${now}`)
+    await db().execute(sql`delete from representation.mandates where updated_at < ${now.toISOString()}::timestamptz`)
     return rows.length
   })
 }
