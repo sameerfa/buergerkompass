@@ -46,7 +46,12 @@ const bucketOf = (i: ListItem): Bucket => i.step ?? "info"
 export function ProjekteScreen() {
   const { area, m, t, openSheet } = useApp()
   const [scope, setScope] = React.useState<Scope>("near")
-  const [topic, setTopic] = React.useState<TopicKey | "all">("all")
+  // Deep link from Parteien ("6 Vorgänge zu Wohnen in deiner Nähe"): /projekte?thema=wohnen.
+  // The screen only mounts on the client (behind AreaGate), so reading the URL here is safe.
+  const [topic, setTopic] = React.useState<TopicKey | "all">(() => {
+    const q = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("thema")
+    return q && (TOPICS as readonly string[]).includes(q) ? (q as TopicKey) : "all"
+  })
   const [step, setStep] = React.useState<Bucket | "all">("all")
   const [period, setPeriod] = React.useState<Period>("365")
   const a = area!

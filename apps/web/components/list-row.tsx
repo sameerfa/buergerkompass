@@ -10,6 +10,11 @@ import { ItemIcon } from "@/components/item-icon"
 import { useApp } from "@/components/providers"
 import { StatusBadge } from "@/components/status-badge"
 
+function initials(name: string): string {
+  const parts = name.replace(/^((Dr|Prof)\.\s+)+/, "").split(/\s+/).filter(Boolean)
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "")).toUpperCase()
+}
+
 /**
  * One row, scannable at a glance: stage icon, short title, one line of facts, status.
  * The plain-language summary lives in the bottom sheet, one tap away.
@@ -26,7 +31,14 @@ export function ListRow({ item }: { item: ListItem }) {
         onClick={() => openSheet({ ...v, stage: v.stage ?? item.stage, topics: v.topics ?? item.topics })}
       >
         <ItemMedia>
-          <ItemIcon topic={item.topics?.[0]} stage={item.stage} domain={v.ref.domain} />
+          {v.ref.domain === "representation" ? (
+            // People get initials, never a photo.
+            <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground">
+              {initials(v.title)}
+            </span>
+          ) : (
+            <ItemIcon topic={item.topics?.[0]} stage={item.stage} domain={v.ref.domain} />
+          )}
         </ItemMedia>
         <ItemContent className="min-w-0 gap-1">
           <ItemTitle className="line-clamp-2 w-auto leading-snug">{t(item.short) || v.title}</ItemTitle>
@@ -94,12 +106,15 @@ export function InfiniteRows({ items, page = 15 }: { items: ListItem[]; page?: n
  */
 export function Section({
   title,
+  sub,
   hint,
   count,
   children,
   action,
 }: {
   title: string
+  /** One short visible line under the title (where it matters which body or place this is). */
+  sub?: string
   hint?: string
   count?: number
   children: React.ReactNode
@@ -131,6 +146,7 @@ export function Section({
         </div>
         {action}
       </div>
+      {sub ? <p className="-mt-2 text-sm text-muted-foreground">{sub}</p> : null}
       {hint && showHint ? (
         <p id={hintId} className="-mt-1 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
           {hint}
