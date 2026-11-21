@@ -1,19 +1,6 @@
 import { sql } from "drizzle-orm"
 import { db } from "@workspace/db"
-import {
-  addDaysIso,
-  formatDate,
-  formatDistance,
-  NEAR_RADIUS_M,
-  same,
-  todayIso,
-  type DetailView,
-  type ListItem,
-  type Localized,
-  type NextUp,
-  type Scope,
-  type SourceRef,
-} from "@workspace/shared-kernel"
+import { addDaysIso, formatDate, formatDistance, NEAR_RADIUS_M, same, todayIso, type DetailView, type ListItem, type Localized, type NextUp, type Scope, type SourceRef, topicsOf, type Step, type TimelineStep } from "@workspace/shared-kernel"
 
 import { items } from "./schema"
 
@@ -66,7 +53,39 @@ function statusOf(r: Row, today: string): DetailView["status"] {
   return { label: { de: "Läuft gerade", en: "Running now" }, tone: "active" }
 }
 
+function stepOf(r: Row): Step {
+  if (r.source === "bplan") return r.stage === "planned" ? "beratung" : "fertig"
+  return r.stage === "done" ? "fertig" : "umsetzung"
+}
+
+/** Timeline from what the source shows. A plan that left the list is "no longer listed", not "adopted". */
+function timelineOf(r: Row): TimelineStep[] {
+  if (r.source === "bplan") {
+    return r.stage === "planned"
+      ? [
+          { label: { de: "In Planung", en: "Being planned" }, text: { de: "Das Verfahren läuft.", en: "The procedure is running." }, state: "now" },
+          { label: { de: "Plan gilt", en: "Plan in force" }, text: { de: "Wenn der Plan festgestellt ist, gilt er.", en: "Once adopted, the plan applies." }, state: "later" },
+        ]
+      : [
+          { label: { de: "In Planung", en: "Being planned" }, state: "done" },
+          { label: { de: "Nicht mehr im Verfahren", en: "No longer in procedure" }, text: { de: "Nicht mehr als laufendes Verfahren gelistet.", en: "No longer listed as a running procedure." }, state: "now" },
+        ]
+  }
+  const from = r.startsOn ? formatDate(r.startsOn) : null
+  const to = r.endsOn ? formatDate(r.endsOn) : null
+  return r.stage === "done"
+    ? [
+        { label: { de: "Wird umgesetzt", en: "Being carried out" }, text: from ? { de: `Ab ${from.de}`, en: `From ${from.en}` } : undefined, state: "done" },
+        { label: { de: "Fertig", en: "Finished" }, text: to ? { de: `Seit ${to.de}`, en: `Since ${to.en}` } : undefined, state: "now" },
+      ]
+    : [
+        { label: { de: "Wird umgesetzt", en: "Being carried out" }, text: from ? { de: `Seit ${from.de}`, en: `Since ${from.en}` } : undefined, state: "now" },
+        { label: { de: "Fertig", en: "Finished" }, text: to ? { de: `Geplant bis ${to.de}`, en: `Planned until ${to.en}` } : undefined, state: "later" },
+      ]
+}
+
 export function toDetailView(r: Row, today = todayIso()): ListItem {
+  const topics = topicsOf(r.short?.de, r.title, r.about?.de, typeof (r.props as Record<string, unknown>)?.anlass === "string" ? ((r.props as Record<string, string>).anlass) : null)
   const dist = formatDistance(r.dist)
   const draft = Boolean(r.about) && !r.reviewed
   if (r.source === "bplan") {
@@ -90,11 +109,15 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
       ],
       officialLink: r.link ? { url: r.link, owner: "city", pdf: /\.pdf($|\?)/i.test(r.link) || r.link.includes("/file/") } : undefined,
       sources: [BPLAN_SRC],
+      topics: topics.length ? topics : ["wohnen"],
+      timeline: timelineOf(r),
     }
     return {
       id: r.id,
       view,
       stage: r.stage,
+      step: stepOf(r),
+      topics: view.topics,
       short: { de: `Bebauungsplan ${r.title}`, en: `Development plan ${r.title}` },
       sub: { de: `${dist.de}${r.bezirk ? ` · ${r.bezirk}` : ""}`, en: `${dist.en}${r.bezirk ? ` · ${r.bezirk}` : ""}` },
       point: { lat: r.lat, lon: r.lon },
@@ -143,11 +166,15 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
     facts,
     officialLink: r.link ? { url: r.link, owner: "official", pdf: /\.pdf($|\?)/i.test(r.link) } : undefined,
     sources: [BAUSTELLEN_SRC],
+    topics,
+    timeline: timelineOf(r),
   }
   return {
     id: r.id,
     view,
     stage: r.stage,
+    step: stepOf(r),
+    topics,
     short: r.short ?? same(r.title),
     sub: { de: [dist.de, org?.de].filter(Boolean).join(" · "), en: [dist.en, org?.en].filter(Boolean).join(" · ") },
     point: { lat: r.lat, lon: r.lon },

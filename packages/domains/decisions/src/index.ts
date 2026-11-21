@@ -1,9 +1,9 @@
 import { desc, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
-import { BEZIRKE, formatDate, same, type DetailView, type ListItem, type Localized, type Scope } from "@workspace/shared-kernel"
+import { BEZIRKE, formatDate, same, topicsOf, type DetailView, type ListItem, type Localized, type Scope, type Step, type TimelineStep } from "@workspace/shared-kernel"
 
 import { ensureFresh, type FeedKey } from "./ingest"
-import { glossaryKind, type KindLabel } from "./kinds"
+import { glossaryKind, partiesOf, trackOf, type KindLabel, type Track } from "./kinds"
 import { kindLabels, papers } from "./schema"
 
 export { papers } from "./schema"
@@ -18,6 +18,90 @@ export function kindOf(kind: string | null, aiKinds: KindMap): KindLabel | null 
 
 type Row = typeof papers.$inferSelect
 
+const STEP_OF: Record<Track, Step | undefined> = {
+  frage: "fragen",
+  antwort: "fragen",
+  antrag: "gefordert",
+  eingabe: "gefordert",
+  empfehlung: "beratung",
+  vorlage: "beratung",
+  info: undefined,
+}
+
+function joinParties(ps: string[]): string {
+  return ps.length <= 1 ? (ps[0] ?? "") : `${ps.slice(0, -1).join(", ")} + ${ps[ps.length - 1]}`
+}
+
+/** Who brought the paper in, in one phrase. Parties only when the paper names them as submitters. */
+function whoOf(track: Track | null, kind: string | null, parties: string[]): Localized | null {
+  const k = (kind ?? "").toLowerCase()
+  const p = joinParties(parties)
+  switch (track) {
+    case "antrag":
+      if (p) return { de: `Antrag von ${p}`, en: `Motion by ${p}` }
+      return k.includes("interfraktion") || k.includes("gemeinsam")
+        ? { de: "Antrag mehrerer Fraktionen", en: "Cross-party motion" }
+        : { de: "Antrag einer Fraktion", en: "Motion by a party group" }
+    case "eingabe":
+      return { de: "Anliegen von Bürger:innen", en: "Citizens' request" }
+    case "frage":
+      if (k.startsWith("große")) return p ? { de: `Große Anfrage von ${p}`, en: `Major question by ${p}` } : { de: "Große Anfrage einer Fraktion", en: "Major question by a party group" }
+      if (k.startsWith("auskunft")) return { de: "Frage der Bezirksversammlung", en: "Question by the district council" }
+      return p ? { de: `Frage aus der ${p}-Fraktion`, en: `Question from ${p}` } : { de: "Frage einer oder eines Abgeordneten", en: "Question by a council member" }
+    case "antwort":
+      return { de: "Antwort vom Amt", en: "Reply from the office" }
+    case "empfehlung":
+      return { de: "Empfehlung aus einem Ausschuss", en: "Committee recommendation" }
+    case "vorlage":
+      return { de: "Vorlage vom Bezirksamt", en: "Proposal by the district office" }
+    case "info":
+      return k.includes("vorsitz") ? { de: "Info von der Vorsitzenden", en: "Update from the chair" } : { de: "Info vom Amt", en: "Update from the office" }
+    default:
+      return null
+  }
+}
+
+/**
+ * The paper's timeline. Only the step this paper documents is "now"; everything after it is "later"
+ * and phrased as what can happen, never as what will. Steps before it are left out unless the
+ * paper itself implies them (a reply implies the question).
+ */
+function timelineOf(track: Track | null, date: string | undefined, bezirk: string | null): TimelineStep[] | undefined {
+  const on = date ? formatDate(date) : null
+  const bv: Localized = { de: `Bezirksversammlung${bezirk ? ` ${bezirk}` : ""}`, en: `District council${bezirk ? ` ${bezirk}` : ""}` }
+  const decide: TimelineStep = { label: { de: "Entschieden", en: "Decided" }, text: { de: `Die ${bv.de} stimmt ab.`, en: `The ${bv.en.toLowerCase()} votes.` }, state: "later" }
+  const doIt: TimelineStep = { label: { de: "Wird umgesetzt", en: "Being carried out" }, text: { de: "Nur wenn angenommen.", en: "Only if passed." }, state: "later" }
+  switch (track) {
+    case "frage":
+      return [
+        { label: { de: "Frage gestellt", en: "Question asked" }, text: on ? { de: `Am ${on.de}`, en: `On ${on.en}` } : undefined, state: "now" },
+        { label: { de: "Antwort", en: "Answer" }, text: { de: "Das Amt antwortet schriftlich, die Antwort wird öffentlich.", en: "The office answers in writing; the answer is public." }, state: "later" },
+      ]
+    case "antwort":
+      return [
+        { label: { de: "Frage gestellt", en: "Question asked" }, state: "done" },
+        { label: { de: "Beantwortet", en: "Answered" }, text: on ? { de: `Am ${on.de}`, en: `On ${on.en}` } : undefined, state: "now" },
+      ]
+    case "antrag":
+    case "eingabe":
+      return [
+        { label: { de: "Gefordert", en: "Requested" }, text: on ? { de: `Eingebracht am ${on.de}`, en: `Submitted on ${on.en}` } : undefined, state: "now" },
+        { label: { de: "In Beratung", en: "Under discussion" }, text: { de: "Kann folgen: Beratung in einem Ausschuss.", en: "May follow: discussion in a committee." }, state: "later" },
+        decide,
+        doIt,
+      ]
+    case "empfehlung":
+    case "vorlage":
+      return [
+        { label: { de: "In Beratung", en: "Under discussion" }, text: on ? { de: `Vorgelegt am ${on.de}`, en: `Tabled on ${on.en}` } : undefined, state: "now" },
+        decide,
+        doIt,
+      ]
+    default:
+      return undefined
+  }
+}
+
 export function toListItem(
   r: Row,
   why: "street" | "stadtteil" | "bezirk",
@@ -27,6 +111,13 @@ export function toListItem(
   const k = kindOf(r.kind, aiKinds)
   const kind: Localized = k?.label ?? same(r.kind ?? "Drucksache")
   const date = r.publishedAt?.toISOString().slice(0, 10)
+  const track = trackOf(r.kind)
+  const who = whoOf(track, r.kind, partiesOf(r.title, r.excerpt))
+  const topics = topicsOf(r.short?.de, r.title, r.excerpt, r.about?.de)
+  const answers = track === "frage" || track === "antwort"
+  const decider: Localized = answers
+    ? { de: "Bezirksamt oder Fachbehörde", en: "District office or state authority" }
+    : { de: `Bezirksversammlung${r.bezirk ? ` ${r.bezirk}` : ""}`, en: `District council${r.bezirk ? ` ${r.bezirk}` : ""}` }
   const whyLabel: Localized =
     why === "street"
       ? { de: `Erwähnt deine Straße (${ctx.street})`, en: `Mentions your street (${ctx.street})` }
@@ -34,6 +125,8 @@ export function toListItem(
         ? { de: `Betrifft deinen Stadtteil (${ctx.stadtteil})`, en: `About your neighbourhood (${ctx.stadtteil})` }
         : { de: "Aus deinem Bezirk", en: "From your district" }
   const facts: DetailView["facts"] = [
+    ...(who ? [{ label: { de: "Wer hat's eingebracht?", en: "Who brought it in?" }, value: who }] : []),
+    ...(track && track !== "info" ? [{ label: answers ? { de: "Wer antwortet?", en: "Who answers?" } : { de: "Wer entscheidet?", en: "Who decides?" }, value: decider }] : []),
     { label: { de: "Art", en: "Type" }, value: kind },
     ...(k ? [{ label: { de: "Was ist das?", en: "What is this?" }, value: k.explain }] : []),
     ...(r.kind && k && k.label.de !== r.kind ? [{ label: { de: "Offizielle Bezeichnung", en: "Official type" }, value: same(r.kind) }] : []),
@@ -47,6 +140,8 @@ export function toListItem(
     kind: { de: `Bezirksversammlung${r.bezirk ? ` ${r.bezirk}` : ""}`, en: `District council${r.bezirk ? ` ${r.bezirk}` : ""}` },
     title: r.short?.de ?? r.title,
     status: { label: kind, tone: r.kind === "Antrag" ? "open" : "neutral" },
+    topics,
+    timeline: timelineOf(track, date, r.bezirk),
     about: r.about ?? (r.excerpt ? same(r.excerpt) : undefined),
     aiDraft: (Boolean(r.about) && !r.reviewed) || undefined,
     facts,
@@ -57,9 +152,11 @@ export function toListItem(
     id: r.id,
     view,
     short: r.short ?? same(r.title),
+    step: track ? STEP_OF[track] : undefined,
+    topics,
     sub: {
-      de: [date ? formatDate(date).de : null, why === "street" ? "deine Straße" : null].filter(Boolean).join(" · "),
-      en: [date ? formatDate(date).en : null, why === "street" ? "your street" : null].filter(Boolean).join(" · "),
+      de: [who?.de, date ? formatDate(date).de : null, why === "street" ? "deine Straße" : null].filter(Boolean).join(" · "),
+      en: [who?.en, date ? formatDate(date).en : null, why === "street" ? "your street" : null].filter(Boolean).join(" · "),
     },
     scope: why === "bezirk" ? "bezirk" : "near",
     date,

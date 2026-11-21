@@ -99,3 +99,72 @@ export function glossaryKind(kind: string | null): KindLabel | null {
   const k = normaliseKind(kind)
   return GLOSSARY.find(([key]) => k.startsWith(key))?.[1] ?? null
 }
+
+// ---------------------------------------------------------------------------------------------
+// Track: where a paper stands and who is behind it, from its type alone (no outcome data yet).
+
+export type Track = "frage" | "antwort" | "antrag" | "eingabe" | "empfehlung" | "vorlage" | "info"
+
+/** Maps the ALLRIS paper type to a track. Order matters: more specific prefixes first. */
+const TRACKS: [string, Track][] = [
+  ["mitteilung", "info"],
+  ["bericht", "info"],
+  ["stellungnahme", "info"],
+  ["antwort", "antwort"],
+  ["große anfrage", "frage"],
+  ["kleine anfrage", "frage"],
+  ["auskunftsersuchen", "frage"],
+  ["anfrage", "frage"],
+  ["beschlussempfehlung", "empfehlung"],
+  ["beschlussvorlage", "vorlage"],
+  ["vorlage", "vorlage"],
+  ["eingabe", "eingabe"],
+  ["interfraktioneller antrag", "antrag"],
+  ["gemeinsamer antrag", "antrag"],
+  ["dringlichkeitsantrag", "antrag"],
+  ["dringlicher antrag", "antrag"],
+  ["antrag", "antrag"],
+]
+
+export function trackOf(kind: string | null): Track | null {
+  if (!kind) return null
+  const k = normaliseKind(kind)
+  return TRACKS.find(([key]) => k.startsWith(key))?.[1] ?? null
+}
+
+const PARTY: [RegExp, string][] = [
+  [/^spd$/i, "SPD"],
+  [/^cdu$/i, "CDU"],
+  [/^(grüne|grünen|gruene|gruenen|grüne-|bündnis)$/i, "Grüne"],
+  [/^(linke|linken|die linke)$/i, "Linke"],
+  [/^fdp$/i, "FDP"],
+  [/^afd$/i, "AfD"],
+  [/^volt$/i, "Volt"],
+  [/^bsw$/i, "BSW"],
+]
+
+function partyName(raw: string): string | null {
+  const w = raw.trim()
+  return PARTY.find(([re]) => re.test(w))?.[1] ?? null
+}
+
+/**
+ * Party groups named as submitters, e.g. "Antrag der SPD-Fraktion", "der GRÜNEN Fraktion",
+ * "Fraktionen von SPD und CDU". Only these phrasings count: a party mentioned in the text itself
+ * ("die SPD fordert …") is not taken as the submitter.
+ */
+export function partiesOf(...texts: (string | null | undefined)[]): string[] {
+  const text = texts.filter(Boolean).join(" ")
+  const found = new Set<string>()
+  for (const m of text.matchAll(/([A-Za-zÄÖÜäöü]+)[-\s]Fraktion\b/g)) {
+    const p = partyName(m[1]!)
+    if (p) found.add(p)
+  }
+  for (const m of text.matchAll(/Fraktion(?:en)?\s+(?:der\s+|von\s+)?((?:[A-Za-zÄÖÜäöü]+(?:,\s*|\s+und\s+|\s*\+\s*)?){1,5})/g)) {
+    for (const part of m[1]!.split(/,\s*|\s+und\s+|\s*\+\s*/)) {
+      const p = partyName(part)
+      if (p) found.add(p)
+    }
+  }
+  return [...found]
+}
