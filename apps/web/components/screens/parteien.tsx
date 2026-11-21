@@ -1,30 +1,42 @@
 "use client"
 
 import * as React from "react"
-import { ExternalLink } from "lucide-react"
-import type { ListItem, Localized } from "@workspace/shared-kernel"
+import Link from "next/link"
+import { ChevronRight, ExternalLink, MapPin, UserRound } from "lucide-react"
+import { TOPIC_LABEL, type ListItem, type Localized, type TopicKey } from "@workspace/shared-kernel"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
+import { TOPIC_ICON } from "@/components/item-icon"
 import { ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
 import { ScreenError, ScreenHeader, ScreenSkeleton, StaleNote } from "@/components/screen-state"
-import { StatusBadge } from "@/components/status-badge"
-import { useScreen } from "@/lib/use-screen"
+import { areaQuery, useScreen } from "@/lib/use-screen"
 
 type PartyCardData = { key: string; name: string; seats: number; mine: boolean; points: Localized[]; na: boolean }
-type Topic = { key: string; label: Localized; source: { label: Localized; url: string }; cards: PartyCardData[] }
-type Data = { mps: ListItem[]; topics: Topic[] }
+type Block = { key: string; label: Localized; source: { label: Localized; url: string }; cards: PartyCardData[] }
+type Group = { key: TopicKey; blocks: Block[] }
+type Data = { mps: ListItem[]; topics: Group[] }
+type Nearby = { items: ListItem[]; papers: ListItem[] }
+
+const ASK_URL = "https://www.abgeordnetenwatch.de"
+const CHIP =
+  "h-10 min-h-11 flex-none gap-1.5 rounded-full border bg-card px-3.5 text-sm data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
 
 export function ParteienScreen() {
   const { area, m, t } = useApp()
-  const wk = area!.wkBu
+  const a = area!
+  const wk = a.wkBu
   const { data, error, loading, stale, reload } = useScreen<Data>(`/api/screens/parteien?${wk ? `wkBu=${encodeURIComponent(wk)}` : ""}`)
-  const [topic, setTopic] = React.useState("wohnen")
-  const current = data?.topics.find((x) => x.key === topic) ?? data?.topics[0]
+  // Same request as Projekte "In der Nähe", so it's usually already cached.
+  const nearby = useScreen<Nearby>(`/api/screens/projekte?${areaQuery(a, { scope: "near" })}`)
+  const [topic, setTopic] = React.useState<TopicKey>("wohnen")
+  const current = data?.topics.find((g) => g.key === topic) ?? data?.topics[0]
+  const nearbyCount = current
+    ? [...(nearby.data?.items ?? []), ...(nearby.data?.papers ?? [])].filter((i) => i.topics?.includes(current.key)).length
+    : 0
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <ScreenHeader title={m.partiesTitle} />
       {stale ? <StaleNote /> : null}
       {loading && !data ? <ScreenSkeleton /> : null}
@@ -32,69 +44,122 @@ export function ParteienScreen() {
 
       {data ? (
         <>
-          <Section title={m.mpsTitle} hint={m.mpsSub(wk)}>
+          <Section title={m.mpsTitle} sub={m.mpsSub(wk)}>
             {data.mps.length ? <ListRows items={data.mps} /> : <p className="text-sm text-muted-foreground">{m.mpsNone}</p>}
+            <a
+              href={ASK_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-foreground px-4 text-sm font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              {m.askMps}
+              <ExternalLink aria-hidden className="size-4" />
+            </a>
           </Section>
 
           <Section title={m.topicsTitle} hint={m.topicsSub}>
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              value={current?.key}
-              onValueChange={(v) => v && setTopic(v)}
-              className="flex w-full flex-wrap justify-start"
-            >
-              {data.topics.map((x) => (
-                <ToggleGroupItem key={x.key} value={x.key} className="min-h-11 flex-none px-3">
-                  {t(x.label)}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
+            <div className="-mx-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+              <ToggleGroup
+                type="single"
+                value={current?.key}
+                aria-label={m.topicAria}
+                onValueChange={(v) => v && setTopic(v as TopicKey)}
+                spacing={2}
+                className="flex-none"
+              >
+                {data.topics.map((g) => {
+                  const Icon = TOPIC_ICON[g.key]
+                  return (
+                    <ToggleGroupItem key={g.key} value={g.key} className={CHIP} aria-label={t(TOPIC_LABEL[g.key].long)}>
+                      <Icon aria-hidden className="size-4" strokeWidth={1.75} />
+                      {t(TOPIC_LABEL[g.key].short)}
+                    </ToggleGroupItem>
+                  )
+                })}
+              </ToggleGroup>
+            </div>
 
-            {current ? (
-              <div className="flex flex-col gap-3">
-                {current.cards.map((c) => (
-                  <Card key={c.key} className="gap-2 py-4">
-                    <CardHeader className="px-4">
-                      <CardTitle className="flex items-baseline justify-between gap-3">
-                        <span>{c.name}</span>
-                        <span className="text-xs font-normal text-muted-foreground">
-                          {c.seats} {m.seats}
-                        </span>
-                      </CardTitle>
-                      {c.mine ? (
-                        <div>
-                          <StatusBadge tone="open">{m.yourMp}</StatusBadge>
-                        </div>
-                      ) : null}
-                    </CardHeader>
-                    <CardContent className="px-4 text-sm">
-                      {c.na ? (
-                        <p className="text-muted-foreground">– {m.naParty}</p>
-                      ) : (
-                        <ul className="list-disc space-y-1 pl-5">
-                          {c.points.map((p) => (
-                            <li key={p.de}>{t(p)}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </CardContent>
-                  </Card>
-                ))}
-                <a
-                  href={current.source.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex min-h-11 items-center gap-1 text-xs text-muted-foreground underline"
-                >
-                  {t(current.source.label)}
-                  <ExternalLink aria-hidden className="size-3" />
-                </a>
-              </div>
+            {current && nearbyCount > 0 ? (
+              <Link
+                href={`/projekte?thema=${current.key}`}
+                className="flex min-h-11 items-center gap-2.5 rounded-xl bg-secondary px-3 py-2.5 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                <MapPin aria-hidden className="size-4 shrink-0 text-primary" />
+                <span className="flex-1">{m.nearbyTopic(nearbyCount, t(TOPIC_LABEL[current.key].short))}</span>
+                <ChevronRight aria-hidden className="size-4" />
+              </Link>
             ) : null}
+
+            {current?.blocks.map((b) => (
+              <PartyBlock key={b.key} block={b} titled={current.blocks.length > 1} />
+            ))}
           </Section>
         </>
       ) : null}
     </div>
+  )
+}
+
+/** One source topic: a neutral block per party, ordered by seats, first point visible, the rest on tap. */
+function PartyBlock({ block, titled }: { block: Block; titled: boolean }) {
+  const { t } = useApp()
+  const max = Math.max(...block.cards.map((c) => c.seats), 1)
+
+  return (
+    <div className="flex flex-col gap-2">
+      {titled ? <h3 className="pt-1 font-semibold">{t(block.label)}</h3> : null}
+      {block.cards.map((c) => (
+        <PartyCard key={c.key} card={c} max={max} />
+      ))}
+      <a href={block.source.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1 text-xs text-muted-foreground underline">
+        {t(block.source.label)}
+        <ExternalLink aria-hidden className="size-3" />
+      </a>
+    </div>
+  )
+}
+
+function PartyCard({ card: c, max }: { card: PartyCardData; max: number }) {
+  const { m, t } = useApp()
+  const [open, setOpen] = React.useState(false)
+  const [first, ...rest] = c.points
+
+  return (
+    <article className="flex flex-col gap-2 rounded-xl border bg-card p-3.5">
+      <div className="flex items-center gap-3">
+        <h4 className="min-w-20 font-semibold">{c.name}</h4>
+        {/* Seats as a neutral bar: same colour for every party, so nothing reads as a preference. */}
+        <span role="img" aria-label={m.seatsAria(c.name, c.seats)} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
+          <span className="absolute inset-y-0 left-0 rounded-full bg-muted-foreground" style={{ width: `${Math.round((c.seats / max) * 100)}%` }} />
+        </span>
+        <span aria-hidden className="font-mono text-xs whitespace-nowrap text-muted-foreground">
+          {c.seats} {m.seats}
+        </span>
+      </div>
+      {c.mine ? (
+        <span className="flex items-center gap-1.5 self-start rounded-full border px-2 py-0.5 text-xs font-medium">
+          <UserRound aria-hidden className="size-3" />
+          {m.yourMp}
+        </span>
+      ) : null}
+      {c.na || !first ? (
+        <p className="text-sm text-muted-foreground">{m.naParty}</p>
+      ) : (
+        <>
+          <p className="text-[15px] leading-relaxed">{t(first)}</p>
+          {open ? rest.map((p) => <p key={p.de} className="text-[15px] leading-relaxed">{t(p)}</p>) : null}
+          {rest.length ? (
+            <button
+              type="button"
+              className="min-h-11 self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
+              aria-expanded={open}
+              onClick={() => setOpen((o) => !o)}
+            >
+              {open ? m.fewerPoints : m.morePoints(rest.length)}
+            </button>
+          ) : null}
+        </>
+      )}
+    </article>
   )
 }
