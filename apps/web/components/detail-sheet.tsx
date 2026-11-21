@@ -1,8 +1,25 @@
 "use client"
 
 import * as React from "react"
-import { ArrowLeft, ExternalLink, FileText, Loader2, Sparkles } from "lucide-react"
-import type { DetailView, Localized } from "@workspace/shared-kernel"
+import {
+  ArrowLeft,
+  Building,
+  Bus,
+  CalendarDays,
+  ChevronDown,
+  Clock,
+  Euro,
+  ExternalLink,
+  FileText,
+  Landmark,
+  Loader2,
+  MapPin,
+  Navigation,
+  Sparkles,
+  Users,
+  type LucideIcon,
+} from "lucide-react"
+import type { DetailView, Localized, Stage } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@workspace/ui/components/collapsible"
@@ -14,7 +31,6 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@workspace/ui/components/drawer"
-import { Separator } from "@workspace/ui/components/separator"
 import { StatusBadge } from "@/components/status-badge"
 import { useApp } from "@/components/providers"
 
@@ -25,6 +41,72 @@ type SourceView = {
   text: string | null
   status: "ok" | "pdf" | "unavailable"
   verbatimOnly: boolean
+}
+
+/** Icons for the fact tiles, keyed by the German label the domains use. Facts without one still show, just without an icon. */
+const FACT_ICON: Record<string, LucideIcon> = {
+  "Wann?": CalendarDays,
+  "Wie lange?": Clock,
+  "Für welchen Zeitraum?": Clock,
+  "Wie weit weg?": Navigation,
+  "Wo?": MapPin,
+  "Wahlkreis": MapPin,
+  "Bus und Bahn?": Bus,
+  "Wer macht das?": Building,
+  "Wer zahlt?": Building,
+  "Wer bekommt es?": Building,
+  "Welcher Bezirk?": Building,
+  "Wie viel Geld?": Euro,
+  "Art": FileText,
+  "Wie viele machen mit?": Users,
+  "Partei": Landmark,
+}
+/** Facts that belong in "Alle Details" even when short: references and explanations, not things to see at a glance. */
+const DETAIL_ONLY = new Set([
+  "Offizieller Titel",
+  "Offizieller Name",
+  "Offizielle Bezeichnung",
+  "Nummer im Bezirk",
+  "Name des Plans",
+  "Warum du das siehst",
+  "Was ist das?",
+  "Gut zu wissen",
+])
+const MAX_TILES = 4
+const TILE_MAX_CHARS = 40
+
+const STEPS: Stage[] = ["planned", "underway", "done"]
+const STEP_FILL: Record<Stage, string> = {
+  planned: "bg-stage-planned-dot",
+  underway: "bg-stage-underway-dot",
+  done: "bg-stage-done-dot",
+}
+const STEP_TEXT: Record<Stage, string> = {
+  planned: "text-stage-planned",
+  underway: "text-stage-underway",
+  done: "text-stage-done",
+}
+
+/** Where a project stands, as three steps instead of a sentence. */
+function StageSteps({ stage }: { stage: Stage }) {
+  const { m } = useApp()
+  const at = STEPS.indexOf(stage)
+  return (
+    <div role="img" aria-label={m.stepsAria(m.legend[stage])} className="flex flex-col gap-1.5">
+      <div className="flex gap-1.5">
+        {STEPS.map((s, i) => (
+          <span key={s} className={`h-1.5 flex-1 rounded-full ${i <= at ? STEP_FILL[stage] : "bg-secondary"}`} />
+        ))}
+      </div>
+      <div className="flex justify-between text-xs text-muted-foreground">
+        {STEPS.map((s) => (
+          <span key={s} className={s === stage ? `font-semibold ${STEP_TEXT[stage]}` : undefined}>
+            {m.legend[s]}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 /** The one bottom sheet (PRD): renders any DetailView; the official source opens inside it, the link out comes last. */
@@ -45,6 +127,9 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
   }
 
   const link = view?.officialLink
+  const facts = view?.facts ?? []
+  const tiles = facts.filter((f) => !DETAIL_ONLY.has(f.label.de) && t(f.value).length <= TILE_MAX_CHARS).slice(0, MAX_TILES)
+  const rest = facts.filter((f) => !tiles.includes(f))
   const browserButton = link ? (
     <Button asChild variant="outline" className="min-h-11 w-full justify-between">
       <a href={link.url} target="_blank" rel="noreferrer">
@@ -130,13 +215,16 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
           </>
         ) : view ? (
           <>
-            <DrawerHeader className="text-left!">
-              <DrawerDescription>{t(view.kind)}</DrawerDescription>
-              <DrawerTitle className="text-lg leading-snug">{view.title}</DrawerTitle>
-              <div className="flex flex-wrap gap-2 pt-1">
-                {view.status ? <StatusBadge tone={view.status.tone}>{t(view.status.label)}</StatusBadge> : null}
-                {view.badges?.includes("grant") ? <StatusBadge tone="grant">{m.grantBadge}</StatusBadge> : null}
-              </div>
+            <DrawerHeader className="gap-2 text-left!">
+              {view.stage ? <StageSteps stage={view.stage} /> : null}
+              <DrawerDescription className="pt-1">{t(view.kind)}</DrawerDescription>
+              <DrawerTitle className="text-2xl leading-tight">{view.title}</DrawerTitle>
+              {view.status || view.badges?.length ? (
+                <div className="flex flex-wrap gap-2">
+                  {view.status ? <StatusBadge tone={view.status.tone}>{t(view.status.label)}</StatusBadge> : null}
+                  {view.badges?.includes("grant") ? <StatusBadge tone="grant">{m.grantBadge}</StatusBadge> : null}
+                </div>
+              ) : null}
             </DrawerHeader>
 
             <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto px-4 pb-2 text-sm">
@@ -148,19 +236,63 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
                 </Button>
               ) : null}
 
-              {view.about ? (
-                <section>
-                  <h3 className="mb-1 font-semibold">{m.sheetAbout}</h3>
-                  <p className="leading-relaxed">{t(view.about)}</p>
-                </section>
+              {view.about ? <p className="text-base leading-relaxed">{t(view.about)}</p> : null}
+
+              {tiles.length ? (
+                <dl className="grid grid-cols-2 gap-2">
+                  {tiles.map((f, i) => {
+                    const Icon = FACT_ICON[f.label.de]
+                    return (
+                      <div key={i} className="flex flex-col gap-1 rounded-xl border bg-card p-3">
+                        {Icon ? <Icon aria-hidden className="size-5 text-stage-underway" strokeWidth={1.75} /> : null}
+                        <dt className="text-xs text-muted-foreground">{t(f.label)}</dt>
+                        <dd className="font-semibold">{t(f.value)}</dd>
+                      </div>
+                    )
+                  })}
+                </dl>
               ) : null}
 
               {view.forYou ? (
-                <section className="rounded-lg bg-act-bg p-3">
-                  <h3 className="mb-1 font-semibold text-act">{m.sheetForYou}</h3>
-                  <p className="leading-relaxed">{t(view.forYou)}</p>
+                <section className="rounded-xl bg-stage-underway-bg p-3">
+                  <h3 className="mb-0.5 text-sm font-semibold text-stage-underway">{m.sheetForYou}</h3>
+                  <p className="text-base leading-relaxed">{t(view.forYou)}</p>
                 </section>
               ) : null}
+
+              {/* Transparency stays complete, but on demand: every remaining fact, the source and its licence. */}
+              <Collapsible className="border-y">
+                <CollapsibleTrigger className="group flex min-h-12 w-full items-center justify-between text-left font-medium">
+                  {m.sheetDetails}
+                  <ChevronDown aria-hidden className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+                </CollapsibleTrigger>
+                <CollapsibleContent className="flex flex-col gap-3 pb-3">
+                  {rest.length ? (
+                    <dl className="divide-y">
+                      {rest.map((f, i) => (
+                        <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 py-2">
+                          <dt className="text-muted-foreground">{t(f.label)}</dt>
+                          <dd>{t(f.value)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : null}
+                  {link && !link.pdf ? (
+                    <Button className="min-h-11 w-full justify-between" variant="secondary" onClick={() => openSource(view)}>
+                      <span>
+                        {m.sourceOpen} · {m.link[link.owner]}
+                      </span>
+                      <FileText aria-hidden />
+                    </Button>
+                  ) : null}
+                  {!link ? <p className="text-muted-foreground">{m.sheetNoLink}</p> : null}
+                  {view.sources[0]?.licence ? (
+                    <p className="text-xs text-muted-foreground">
+                      {m.source}: {view.sources.map((s) => s.licence).filter(Boolean).join("; ")}
+                    </p>
+                  ) : null}
+                </CollapsibleContent>
+              </Collapsible>
 
               {view.aiDraft ? (
                 <p className="flex gap-2 text-xs text-muted-foreground">
@@ -168,48 +300,18 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
                   {m.aiDraft}
                 </p>
               ) : null}
-
-              {view.facts.length ? (
-                <section>
-                  <h3 className="mb-1 font-semibold">{m.sheetFacts}</h3>
-                  <dl className="divide-y">
-                    {view.facts.map((f, i) => (
-                      <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 py-2">
-                        <dt className="text-muted-foreground">{t(f.label)}</dt>
-                        <dd>{t(f.value)}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </section>
-              ) : null}
-
-              <Separator />
-              <section className="flex flex-col gap-2">
-                <h3 className="font-semibold">{m.sheetMore}</h3>
-                {link ? (
-                  <>
-                    {link.pdf ? null : (
-                      <Button className="min-h-11 w-full justify-between" variant="secondary" onClick={() => openSource(view)}>
-                        <span>
-                          {m.sourceOpen} · {m.link[link.owner]}
-                        </span>
-                        <FileText aria-hidden />
-                      </Button>
-                    )}
-                    {browserButton}
-                  </>
-                ) : (
-                  <p className="text-muted-foreground">{m.sheetNoLink}</p>
-                )}
-                {view.sources[0]?.licence ? (
-                  <p className="text-xs text-muted-foreground">
-                    {m.source}: {view.sources.map((s) => s.licence).filter(Boolean).join("; ")}
-                  </p>
-                ) : null}
-              </section>
             </div>
 
             <DrawerFooter>
+              {link ? (
+                <Button asChild className="min-h-12 w-full">
+                  <a href={link.url} target="_blank" rel="noreferrer">
+                    {m.link[link.owner]}
+                    {link.pdf ? ` · ${m.pdf}` : ""}
+                    <ExternalLink aria-hidden />
+                  </a>
+                </Button>
+              ) : null}
               <Button variant="ghost" className="min-h-11" onClick={onClose}>
                 {m.sheetClose}
               </Button>

@@ -2,25 +2,24 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { CalendarClock, ChevronDown, ChevronRight, Clock, MessageCircle } from "lucide-react"
-import { addDaysIso, todayIso, type ListItem, type NextUp, type Scope } from "@workspace/shared-kernel"
+import { CalendarClock, ChevronRight, Clock, MapPin, MessageCircle } from "lucide-react"
+import { addDaysIso, todayIso, type ListItem, type NextUp, type Scope, type Stage } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu"
 import { Empty, EmptyDescription, EmptyHeader } from "@workspace/ui/components/empty"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@workspace/ui/components/item"
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
-import { AreaMap } from "@/components/area-map"
+import { AreaMap, DOT } from "@/components/area-map"
 import { InfiniteRows, ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
-import { ScreenError, ScreenHeader, ScreenSkeleton, StaleNote, Stand } from "@/components/screen-state"
+import { ScreenError, ScreenSkeleton, StaleNote, Stand } from "@/components/screen-state"
 import { areaQuery, useScreen } from "@/lib/use-screen"
 
 type Data = { items: ListItem[]; nextUp: NextUp[]; papers: ListItem[]; stand: string | null }
@@ -41,7 +40,7 @@ export function ProjekteScreen() {
   const [period, setPeriod] = React.useState<Period>("365")
   const a = area!
   const { data, error, loading, stale, reload } = useScreen<Data>(`/api/screens/projekte?${areaQuery(a, { scope })}`)
-  const join = useScreen<JoinData>(`/api/screens/mitreden?${areaQuery(a)}`)
+  const joinData = useScreen<JoinData>(`/api/screens/mitreden?${areaQuery(a)}`)
 
   // Running projects and plans in progress always show; the period filters papers and finished work.
   const cutoff = period === "all" ? "" : addDaysIso(todayIso(), -Number(period))
@@ -62,66 +61,40 @@ export function ProjekteScreen() {
   const total = lists.planned.length + lists.underway.length + lists.done.length + lists.papers.length
   const mapItems = category === "all" || category === "papers" ? [...lists.planned, ...lists.underway, ...lists.done] : lists[category]
 
-  return (
-    <div className="flex flex-col gap-5">
-      <div className="flex items-start justify-between gap-3">
-        <ScreenHeader title={m.projTitle} sub={m.projSub(a.street)} />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="min-h-11 shrink-0" aria-label={m.scopeAria}>
-              {m.scope[scope]}
-              <ChevronDown aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuRadioGroup value={scope} onValueChange={(v) => setScope(v as Scope)}>
-              {SCOPES.map((s) => (
-                <DropdownMenuRadioItem key={s} value={s} className="min-h-11">
-                  {m.scope[s]}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+  const join = joinData.data
+  const joinTotal = join ? join.live.length + join.plans.length : 0
+  const count = (c: Category) => (c === "all" ? total : lists[c].length)
+  const open = (it: ListItem) => openSheet({ ...it.view, stage: it.view.stage ?? it.stage })
 
-      <div className="flex flex-col gap-2">
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="sr-only">{m.projTitle}</h1>
+
+      {/* Where + how far: one row instead of a title, a sentence and a dropdown. */}
+      <div className="flex items-center gap-2">
+        <p className="flex min-w-0 flex-1 items-center gap-1.5 font-semibold">
+          <MapPin aria-hidden className="size-4 shrink-0 text-primary" />
+          <span className="truncate">{a.street}</span>
+        </p>
         <ToggleGroup
           type="single"
-          variant="outline"
-          value={category}
-          aria-label={m.categoryAria}
-          onValueChange={(v) => v && setCategory(v as Category)}
-          className="flex w-full flex-wrap justify-start"
+          value={scope}
+          aria-label={m.scopeAria}
+          onValueChange={(v) => v && setScope(v as Scope)}
+          className="rounded-xl bg-secondary p-1"
+          spacing={1}
         >
-          {CATEGORIES.map((c) => (
-            <ToggleGroupItem key={c} value={c} className="min-h-11 flex-none px-3">
-              {m.category[c]}
-              {c !== "all" && data ? <span className="text-muted-foreground tabular-nums">{lists[c].length}</span> : null}
+          {SCOPES.map((s) => (
+            <ToggleGroupItem
+              key={s}
+              value={s}
+              aria-label={m.scope[s]}
+              className="min-h-11 rounded-lg px-2.5 text-sm text-muted-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm"
+            >
+              {m.scopeShort[s]}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <div className="flex items-center gap-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="min-h-11" aria-label={m.timeAria}>
-                <Clock aria-hidden />
-                {m.time[period]}
-                <ChevronDown aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuRadioGroup value={period} onValueChange={(v) => setPeriod(v as Period)}>
-                {PERIODS.map((p) => (
-                  <DropdownMenuRadioItem key={p} value={p} className="min-h-11">
-                    {m.time[p]}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-        <p className="text-xs text-muted-foreground">{m.timeHint}</p>
       </div>
 
       {stale ? <StaleNote /> : null}
@@ -130,50 +103,87 @@ export function ProjekteScreen() {
 
       {data ? (
         <>
-          {data.nextUp.length ? (
-            <Card className="gap-3 py-4">
-              <CardHeader className="px-4">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <CalendarClock aria-hidden className="size-4" />
-                  {m.nextTitle}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-1 px-4">
-                {data.nextUp.map((n) => {
-                  const it = items.find((i) => i.id === n.ref)
-                  return (
-                    <button
-                      key={n.ref + n.date}
-                      type="button"
-                      className="min-h-11 text-left text-sm underline-offset-4 hover:underline"
-                      onClick={() => it && openSheet(it.view)}
-                    >
-                      {t(n.text)}
-                    </button>
-                  )
-                })}
-              </CardContent>
-            </Card>
+          {/* The one thing to act on comes first. Neutral: only counts, no project singled out. */}
+          {join && joinTotal > 0 ? (
+            <Link
+              href="/mitreden"
+              className="flex min-h-16 items-center gap-3 rounded-2xl bg-primary px-4 py-3 text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15">
+                <MessageCircle className="size-5" />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="font-semibold">{m.joinCount(join.live.length, join.plans.length)}</span>
+                <span className="text-sm opacity-90">{m.joinCta}</span>
+              </span>
+              <ChevronRight aria-hidden className="size-5" />
+            </Link>
           ) : null}
 
-          {join.data ? (
-            <Item asChild variant="outline" className="bg-act-bg">
-              <Link href="/mitreden">
-                <ItemMedia variant="icon" className="bg-background text-act">
-                  <MessageCircle aria-hidden />
-                </ItemMedia>
-                <ItemContent>
-                  <ItemTitle>{m.joinNow}</ItemTitle>
-                  <ItemDescription>{m.joinTeaser(join.data.live.length, join.data.plans.length)}</ItemDescription>
-                </ItemContent>
-                <ItemActions>
-                  <ChevronRight aria-hidden />
-                </ItemActions>
-              </Link>
-            </Item>
-          ) : null}
+          {/* Stage chips with counts double as the map legend; the period sits at the end. */}
+          <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+            <ToggleGroup
+              type="single"
+              value={category}
+              aria-label={m.categoryAria}
+              onValueChange={(v) => v && setCategory(v as Category)}
+              spacing={2}
+              className="flex-none"
+            >
+              {CATEGORIES.map((c) => (
+                <ToggleGroupItem
+                  key={c}
+                  value={c}
+                  className="h-10 min-h-11 flex-none gap-1.5 rounded-full border bg-card px-3.5 text-sm data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
+                >
+                  {c in DOT ? <span aria-hidden className={`size-2.5 rounded-full ${DOT[c as Stage]}`} /> : null}
+                  {m.category[c]}
+                  <span className="tabular-nums opacity-70">{count(c)}</span>
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" className="size-11 shrink-0 rounded-full" aria-label={`${m.timeAria}: ${m.time[period]}`}>
+                  <Clock aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-w-64">
+                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{m.timeHint}</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={period} onValueChange={(v) => setPeriod(v as Period)}>
+                  {PERIODS.map((p) => (
+                    <DropdownMenuRadioItem key={p} value={p} className="min-h-11">
+                      {m.time[p]}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
 
           <AreaMap items={mapItems} home={{ lat: a.lat, lon: a.lon }} zoom={scope === "near" ? 13.4 : scope === "bezirk" ? 12 : 10.5} />
+
+          {data.nextUp.length ? (
+            <Section title={m.nextTitle}>
+              <ul className="flex flex-col">
+                {data.nextUp.slice(0, 3).map((n) => {
+                  const it = items.find((i) => i.id === n.ref)
+                  return (
+                    <li key={n.ref + n.date}>
+                      <button
+                        type="button"
+                        className="flex min-h-11 w-full items-start gap-2 py-1.5 text-left text-sm underline-offset-4 hover:underline"
+                        onClick={() => it && open(it)}
+                      >
+                        <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                        {t(n.text)}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Section>
+          ) : null}
 
           {total === 0 ? (
             <Empty className="border">
@@ -186,10 +196,10 @@ export function ProjekteScreen() {
           {category === "all"
             ? (["planned", "underway", "done", "papers"] as const).map((c) =>
                 lists[c].length ? (
-                  <Section key={c} title={m.category[c]} hint={hints[c]}>
+                  <Section key={c} title={m.sectionTitle[c]} hint={hints[c]} count={lists[c].length}>
                     <ListRows items={lists[c].slice(0, PREVIEW)} />
                     {lists[c].length > PREVIEW ? (
-                      <Button variant="outline" className="min-h-11 self-start" onClick={() => setCategory(c)}>
+                      <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => setCategory(c)}>
                         {m.showAll(lists[c].length)}
                         <ChevronRight aria-hidden />
                       </Button>
@@ -198,7 +208,7 @@ export function ProjekteScreen() {
                 ) : null
               )
             : (
-              <Section title={m.category[category]} hint={hints[category]}>
+              <Section title={m.sectionTitle[category]} hint={hints[category]} count={lists[category].length}>
                 {lists[category].length ? (
                   <InfiniteRows items={lists[category]} />
                 ) : (
