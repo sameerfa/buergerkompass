@@ -1,7 +1,5 @@
-import { ComingSoon } from "@/components/coming-soon"
-import { getMessages } from "@/lib/i18n"
+import { ProjekteScreen } from "@/components/screens/projekte"
 
-export default async function Page() {
-  const { m } = await getMessages()
-  return <ComingSoon title={m.soonTitle} text={m.soon.projekte} />
+export default function Page() {
+  return <ProjekteScreen />
 }

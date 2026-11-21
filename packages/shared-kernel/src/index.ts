@@ -53,6 +53,8 @@ export type DetailView = {
   action?: { label: Localized; url: string }
   /** Labels phrased as plain questions. */
   facts: { label: Localized; value: Localized }[]
+  /** True when about/forYou/short are an unreviewed AI draft: the sheet labels it "automatisch zusammengefasst". */
+  aiDraft?: boolean
   /** Rendered last. */
   officialLink?: { url: string; owner: "city" | "official" | "portal"; pdf: boolean }
   sources: SourceRef[]
@@ -68,4 +70,132 @@ export function roundPoint(lat: number, lon: number): { lat: number; lon: number
 
 export function t(text: Localized, lang: Lang): string {
   return text[lang]
+}
+
+export const BEZIRKE = [
+  "Hamburg-Mitte",
+  "Altona",
+  "Eimsbüttel",
+  "Hamburg-Nord",
+  "Wandsbek",
+  "Bergedorf",
+  "Harburg",
+] as const
+
+export type Bezirk = (typeof BEZIRKE)[number]
+
+/** "Hamburg-Mitte" → "hamburg-mitte", "Eimsbüttel" → "eimsbuettel" (the slug bv-hh.de uses). */
+export function bezirkSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/ß/g, "ss")
+    .replace(/[^a-z0-9]+/g, "-")
+}
+
+/**
+ * What the phone keeps after onboarding (localStorage). The house number never leaves the
+ * device after the one lookup; screens send only the rounded point and these keys.
+ */
+export type AreaInfo = {
+  /** "Musterweg 1", shown in Profil only. */
+  label: string
+  street: string
+  postcode: string | null
+  stadtteil: string | null
+  bezirk: string
+  lat: number
+  lon: number
+  wkBu: string | null
+  wkBt: string | null
+  wkBv: string | null
+  pk: string | null
+  school: string | null
+  finanzamt: string | null
+  amtsgericht: string | null
+}
+
+export function areaKeys(a: AreaInfo): AreaKey[] {
+  const keys: AreaKey[] = [{ kind: "bezirk", id: a.bezirk }]
+  if (a.stadtteil) keys.push({ kind: "stadtteil", id: a.stadtteil })
+  if (a.wkBu) keys.push({ kind: "wk_bu", id: a.wkBu })
+  if (a.wkBt) keys.push({ kind: "wk_bt", id: a.wkBt })
+  if (a.wkBv) keys.push({ kind: "wk_bv", id: a.wkBv })
+  if (a.pk) keys.push({ kind: "pk", id: a.pk })
+  if (a.school) keys.push({ kind: "school", id: a.school })
+  if (a.finanzamt) keys.push({ kind: "finanzamt", id: a.finanzamt })
+  return keys
+}
+
+/** Metres between two WGS84 points (haversine), for display only. */
+export function distanceM(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  const R = 6371000
+  const toRad = (d: number) => (d * Math.PI) / 180
+  const dLat = toRad(b.lat - a.lat)
+  const dLon = toRad(b.lon - a.lon)
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(h))
+}
+
+/** "ca. 1,2 km" / "approx. 1.2 km"; under 1 km in 100 m steps. */
+export function formatDistance(m: number): Localized {
+  if (m < 950) {
+    const r = Math.max(100, Math.round(m / 100) * 100)
+    return { de: `ca. ${r} m`, en: `approx. ${r} m` }
+  }
+  const km = Math.round(m / 100) / 10
+  return {
+    de: `ca. ${km.toLocaleString("de-DE")} km`,
+    en: `approx. ${km.toLocaleString("en-GB")} km`,
+  }
+}
+
+/** The list-row projection of a DetailView plus what lists and the map need. */
+export type ListItem = {
+  id: string
+  view: DetailView
+  stage?: Stage
+  /** Short friendly title for lists; falls back to view.title. */
+  short?: Localized
+  /** One sub-line under the title in lists. */
+  sub?: Localized
+  point?: { lat: number; lon: number }
+  distanceM?: number
+  scope: Scope
+  /** ISO date used by the time filter (start of works, date of a paper...). */
+  date?: string
+  /** Running things always show, whatever the time filter says. */
+  ongoing?: boolean
+  /** Representation only: the MP's party, to mark "Partei einer deiner Abgeordneten". */
+  party?: string | null
+}
+
+export type NextUp = { date: string; text: Localized; ref: string }
+
+/** "2026-12-04" → { de: "4. Dez. 2026", en: "4 Dec 2026" }; style "month" → "Dez. 2026". Dates are Hamburg-local calendar dates. */
+export function formatDate(iso: string, style: "day" | "month" | "dayShort" = "day"): Localized {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`)
+  const opts: Intl.DateTimeFormatOptions =
+    style === "month"
+      ? { month: "short", year: "numeric", timeZone: "Europe/Berlin" }
+      : style === "dayShort"
+        ? { day: "numeric", month: "short", timeZone: "Europe/Berlin" }
+        : { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Berlin" }
+  return { de: d.toLocaleDateString("de-DE", opts), en: d.toLocaleDateString("en-GB", opts) }
+}
+
+export function same(text: string): Localized {
+  return { de: text, en: text }
+}
+
+export function todayIso(): string {
+  return new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
+}
+
+export function addDaysIso(iso: string, days: number): string {
+  const d = new Date(`${iso}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
 }

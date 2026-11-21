@@ -1,0 +1,125 @@
+import { and, desc, eq, isNull, like, sql } from "drizzle-orm"
+import { XMLParser } from "fast-xml-parser"
+import { db } from "@workspace/db"
+import { fetchWithRetry } from "@workspace/db/http"
+import { isStale, sourceRuns, track, triedWithin } from "@workspace/db/ops"
+import { draftPaper, hasDrafts, textHash } from "@workspace/drafts"
+import { bezirkSlug } from "@workspace/shared-kernel"
+
+import { papers } from "./schema"
+
+const BVHH = "https://bv-hh.de"
+export const FRESH_MS = 60 * 60 * 1000 // bv-hh caches its feed for 15 min; one hour is plenty for us
+
+export type FeedKey = { kind: "quarter" | "street" | "bezirk"; value: string }
+
+export function feedId(k: FeedKey) {
+  return `bvhh:${k.kind}:${k.value}`
+}
+
+export function feedUrl(k: FeedKey): string {
+  if (k.kind === "quarter") return `${BVHH}/feed.rss?quarters[]=${encodeURIComponent(k.value)}`
+  if (k.kind === "street") return `${BVHH}/feed.rss?streets[]=${encodeURIComponent(k.value)}`
+  return `${BVHH}/feed.rss?district=${encodeURIComponent(bezirkSlug(k.value))}`
+}
+
+type RssItem = { title?: string; link?: string; guid?: string | { "#text": string }; pubDate?: string; description?: string; category?: string }
+
+/** "23-1344 — Sitzbänke für …" → number + title. Description is "Bezirk · excerpt". */
+export function parseItem(it: RssItem) {
+  const raw = (it.title ?? "").trim()
+  const m = raw.match(/^(\S+)\s+[—–-]\s+(.*)$/)
+  const desc = (it.description ?? "").trim()
+  const dm = desc.match(/^([^·]+?)\s+·\s+([\s\S]*)$/)
+  const link = typeof it.link === "string" ? it.link : typeof it.guid === "string" ? it.guid : it.guid?.["#text"]
+  return {
+    id: link ?? raw,
+    number: m?.[1] ?? null,
+    title: (m?.[2] ?? raw).trim(),
+    kind: it.category ?? null,
+    bezirk: dm?.[1]?.trim() ?? (desc || null),
+    excerpt: dm?.[2]?.trim() ?? null,
+    publishedAt: it.pubDate ? new Date(it.pubDate) : null,
+  }
+}
+
+export function parseFeed(xml: string) {
+  const doc = new XMLParser({ ignoreAttributes: true }).parse(xml) as { rss?: { channel?: { item?: RssItem | RssItem[] } } }
+  const items = doc.rss?.channel?.item
+  return (Array.isArray(items) ? items : items ? [items] : []).map(parseItem).filter((p) => p.id && p.title)
+}
+
+/** Fetches one feed and merges its papers; tags them with the Stadtteil or street they came through. */
+export async function refreshFeed(k: FeedKey, timeoutMs = 8000, tries = 2) {
+  return track(feedId(k), async () => {
+    const res = await fetchWithRetry(feedUrl(k), { headers: { accept: "application/rss+xml" } }, tries, timeoutMs)
+    if (!res.ok) throw new Error(`${res.status} for ${feedUrl(k)}`)
+    const list = parseFeed(await res.text())
+    for (const p of list) {
+      const tagSt = k.kind === "quarter" ? [k.value] : []
+      const tagStr = k.kind === "street" ? [k.value] : []
+      await db()
+        .insert(papers)
+        .values({ ...p, stadtteile: tagSt, streets: tagStr })
+        .onConflictDoUpdate({
+          target: papers.id,
+          set: {
+            title: sql`excluded.title`,
+            kind: sql`excluded.kind`,
+            excerpt: sql`excluded.excerpt`,
+            stadtteile: sql`(select array(select distinct unnest(${papers.stadtteile} || excluded.stadtteile)))`,
+            streets: sql`(select array(select distinct unnest(${papers.streets} || excluded.streets)))`,
+          },
+        })
+    }
+    return list.length
+  })
+}
+
+/** Refresh on demand: only feeds older than an hour, never blocking a screen for long. */
+export async function ensureFresh(keys: FeedKey[]) {
+  const stale = []
+  for (const k of keys) {
+    if ((await isStale(feedId(k), FRESH_MS)) && !(await triedWithin(feedId(k), 5 * 60 * 1000))) stale.push(k)
+  }
+  await Promise.all(stale.map((k) => refreshFeed(k, 4000, 1)))
+}
+
+/** Daily tick: every feed someone looked at in the last 30 days. */
+export async function refreshVisitedFeeds() {
+  const rows = await db()
+    .select({ id: sourceRuns.id })
+    .from(sourceRuns)
+    .where(and(like(sourceRuns.id, "bvhh:%"), sql`${sourceRuns.lastRunAt} > now() - interval '30 days'`))
+  const out = []
+  for (const r of rows) {
+    const [, kind, ...rest] = r.id.split(":")
+    out.push(await refreshFeed({ kind: kind as FeedKey["kind"], value: rest.join(":") }))
+  }
+  return out
+}
+
+const MAX_DRAFTS_PER_RUN = 40
+
+export async function draftNewPapers() {
+  if (!hasDrafts()) return { id: "decisions:drafts", ok: true, skipped: true }
+  return track("decisions:drafts", async () => {
+    const rows = await db()
+      .select()
+      .from(papers)
+      .where(and(isNull(papers.short), eq(papers.reviewed, false)))
+      .orderBy(desc(papers.publishedAt))
+      .limit(MAX_DRAFTS_PER_RUN)
+    let n = 0
+    for (const r of rows) {
+      const d = await draftPaper({ kind: r.kind ?? "Drucksache", title: r.title, excerpt: r.excerpt ?? "" })
+      if (!d) continue
+      await db()
+        .update(papers)
+        .set({ short: d.short, about: d.about, textHash: textHash(r.title, r.excerpt) })
+        .where(eq(papers.id, r.id))
+      n++
+    }
+    return n
+  })
+}

@@ -1,0 +1,72 @@
+// Regression tests for the parts that read outside formats. If a source changes shape, these fail first.
+//   pnpm test
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import * as XLSX from "xlsx"
+
+import { parseAddress } from "../packages/domains/area/src/index"
+import { parseSalary, estimate } from "../packages/domains/budget/src/index"
+import { parseFeed } from "../packages/domains/decisions/src/ingest"
+import { isPublicRecipient, parseGrants } from "../packages/domains/funding/src/ingest"
+import { deDate, planName } from "../packages/domains/projects/src/ingest"
+import { constituencyNo, fractionName } from "../packages/domains/representation/src/ingest"
+import { formatDistance } from "../packages/shared-kernel/src/index"
+
+test("address input → street + number", () => {
+  assert.deepEqual(parseAddress("Musterweg 1"), { street: "Musterweg", number: "24" })
+  assert.deepEqual(parseAddress("Eiffestraße 60 a"), { street: "Eiffestraße", number: "60a" })
+  assert.deepEqual(parseAddress("Max-Brauer-Allee, 100"), { street: "Max-Brauer-Allee", number: "100" })
+  assert.equal(parseAddress("Musterweg"), null)
+})
+
+test("bv-hh RSS item (format of app/views/feeds/show.rss.builder)", () => {
+  const xml = `<?xml version="1.0"?><rss version="2.0"><channel><title>x</title>
+    <item><title>23-1344 — Sitzbänke für die westliche Carl-Petersen-Straße</title>
+    <link>https://bv-hh.de/hamburg-mitte/documents/123</link><guid isPermaLink="true">https://bv-hh.de/hamburg-mitte/documents/123</guid>
+    <pubDate>Tue, 20 Jan 2026 10:00:00 +0100</pubDate><description>Hamburg-Mitte · Im westlichen Teil sollen Bänke stehen.</description>
+    <category>Antrag</category></item></channel></rss>`
+  const [p] = parseFeed(xml)
+  assert.equal(p?.number, "23-1344")
+  assert.equal(p?.title, "Sitzbänke für die westliche Carl-Petersen-Straße")
+  assert.equal(p?.bezirk, "Hamburg-Mitte")
+  assert.equal(p?.excerpt, "Im westlichen Teil sollen Bänke stehen.")
+  assert.equal(p?.kind, "Antrag")
+  assert.equal(p?.id, "https://bv-hh.de/hamburg-mitte/documents/123")
+})
+
+test("grants: latest decision per INEZ wins, recoveries drop out", () => {
+  const rows = [
+    ["INEZ-Nummer", "Bescheiddatum", "Bescheidart", "Zuwendungsempfänger", "Behörde", "Zuwendungszweck", "Zuwendungssumme"],
+    ["A1", "01.02.2025", "Zuwendungsbescheid", "Kulturladen e.V.", "Bezirksamt Hamburg-Mitte", "Kulturarbeit", 1000],
+    ["A1", "01.06.2025", "Änderungsbescheid", "Kulturladen e.V.", "Bezirksamt Hamburg-Mitte", "Kulturarbeit", 1500],
+    ["B2", "01.02.2025", "Zuwendungsbescheid", "Max Mustermann", "Behörde für Kultur und Medien", "Stipendium", 500],
+    ["B2", "01.09.2025", "Rückforderungsbescheid", "Max Mustermann", "Behörde für Kultur und Medien", "Stipendium", 500],
+  ]
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Daten")
+  const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer
+  const out = parseGrants(buf)
+  assert.equal(out.length, 1)
+  assert.equal(out[0]?.amount, 1500)
+  assert.equal(out[0]?.decidedOn, "2025-06-01")
+  assert.equal(isPublicRecipient("Max Mustermann"), false)
+  assert.equal(isPublicRecipient("Stadtteilinitiative Hamm e.V."), true)
+})
+
+test("source field helpers", () => {
+  assert.equal(deDate("31.12.2026"), "2026-12-31")
+  assert.equal(planName("Barmbek-Nord44"), "Barmbek-Nord 44")
+  assert.equal(fractionName("SPD (Hamburg 2025 - 2029)"), "SPD")
+  assert.equal(constituencyNo("1 - Hamburg-Mitte (Bürgerschaftswahl Hamburg 2025)"), "1")
+})
+
+test("salary input and tax estimate match the prototype (45k → 869 € for schools)", () => {
+  assert.equal(parseSalary("45.000,50"), 45000)
+  assert.equal(Math.round(estimate(45000).byArea.find((a) => a.key === "schule")!.amount), 869)
+})
+
+test("distance labels", () => {
+  assert.equal(formatDistance(430).de, "ca. 400 m")
+  assert.equal(formatDistance(954).de, "ca. 1 km")
+  assert.equal(formatDistance(1234).en, "approx. 1.2 km")
+})

@@ -1,0 +1,200 @@
+import { and, eq, isNull, lt, sql } from "drizzle-orm"
+import { db } from "@workspace/db"
+import { HH_API, ogcFeatures } from "@workspace/db/http"
+import { track } from "@workspace/db/ops"
+import { draftProject, hasDrafts, textHash } from "@workspace/drafts"
+
+import { items } from "./schema"
+
+type BaustelleProps = {
+  titel?: string
+  organisation?: string
+  anlass?: string
+  umfang?: string
+  baubeginn?: string
+  bauende?: string
+  mehrwert?: string
+  istoepnveingeschraenkt?: boolean
+  oevnveinschraenkungen?: string
+  internetlink?: string
+  hatinternetlink?: boolean
+  umleitungsbeschreibung?: string
+  einschraenkungsbegruendung?: string
+  parkraumeinschraenkung?: string
+  letzteaktualisierung?: string
+}
+
+type BplanProps = { plan?: string; hotlink_iv?: string; feststellung?: string }
+
+/** "01.04.2020" → "2020-04-01" */
+export function deDate(v?: string): string | null {
+  const m = v?.match(/^(\d{2})\.(\d{2})\.(\d{4})/)
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : null
+}
+
+/** "Barmbek-Nord44" → "Barmbek-Nord 44", "Hamm3" → "Hamm 3" */
+export function planName(raw: string): string {
+  return raw.replace(/\s*(\d+)\s*$/, " $1").trim()
+}
+
+const MAX_DRAFTS_PER_RUN = 25
+
+/** All construction sites (~140). Stage from the dates; sites that vanish become "done". */
+export async function ingestBaustellen() {
+  return track("projects:baustellen", async () => {
+    const runStart = new Date()
+    const today = runStart.toISOString().slice(0, 10)
+    let n = 0
+    for await (const page of ogcFeatures<BaustelleProps>(`${HH_API}/baustellen/collections/baustelle/items?f=json&limit=500`)) {
+      for (const f of page) {
+        if (!f.geometry || f.id === undefined) continue
+        const p = f.properties
+        const gj = JSON.stringify(f.geometry)
+        const endsOn = deDate(p.bauende)
+        const stage = endsOn && endsOn < today ? "done" : "underway"
+        const geom = sql`ST_SetSRID(ST_GeomFromGeoJSON(${gj}), 4326)`
+        const pt = sql`ST_PointOnSurface(ST_SetSRID(ST_GeomFromGeoJSON(${gj}), 4326))`
+        await db()
+          .insert(items)
+          .values({
+            id: `bs:${f.id}`,
+            source: "baustelle",
+            stage,
+            title: p.titel ?? "Baustelle",
+            org: p.organisation ?? null,
+            startsOn: deDate(p.baubeginn),
+            endsOn,
+            link: p.hatinternetlink === false ? null : (p.internetlink ?? null),
+            lat: sql`ST_Y(${pt})` as unknown as number,
+            lon: sql`ST_X(${pt})` as unknown as number,
+            geom: geom as unknown as string,
+            props: p as Record<string, unknown>,
+            lastSeen: runStart,
+            goneAt: null,
+          })
+          .onConflictDoUpdate({
+            target: items.id,
+            set: {
+              stage: sql`excluded.stage`,
+              title: sql`excluded.title`,
+              org: sql`excluded.org`,
+              startsOn: sql`excluded.starts_on`,
+              endsOn: sql`excluded.ends_on`,
+              link: sql`excluded.link`,
+              lat: sql`excluded.lat`,
+              lon: sql`excluded.lon`,
+              geom: sql`excluded.geom`,
+              props: sql`excluded.props`,
+              lastSeen: runStart,
+              goneAt: null,
+            },
+          })
+        n++
+      }
+    }
+    if (n === 0) throw new Error("no construction sites returned")
+    // Gone from Bauweiser = finished (or cancelled): keep it as "Schon da".
+    await db()
+      .update(items)
+      .set({ goneAt: runStart, stage: "done" })
+      .where(and(eq(items.source, "baustelle"), lt(items.lastSeen, runStart), isNull(items.goneAt)))
+    await fillBezirk()
+    return n
+  })
+}
+
+/** Development plans in progress (~130). Plans that leave the list are finished or stopped. */
+export async function ingestBplaene() {
+  return track("projects:bplaene", async () => {
+    const runStart = new Date()
+    let n = 0
+    for await (const page of ogcFeatures<BplanProps>(`${HH_API}/bplaene/collections/prosin_imverfahren/items?f=json&limit=500`)) {
+      for (const f of page) {
+        const plan = f.properties.plan
+        if (!f.geometry || !plan) continue
+        const gj = JSON.stringify(f.geometry)
+        const geom = sql`ST_SetSRID(ST_GeomFromGeoJSON(${gj}), 4326)`
+        const pt = sql`ST_PointOnSurface(ST_SetSRID(ST_GeomFromGeoJSON(${gj}), 4326))`
+        await db()
+          .insert(items)
+          .values({
+            id: `bp:${plan}`,
+            source: "bplan",
+            stage: "planned",
+            title: planName(plan),
+            link: f.properties.hotlink_iv ?? null,
+            lat: sql`ST_Y(${pt})` as unknown as number,
+            lon: sql`ST_X(${pt})` as unknown as number,
+            geom: geom as unknown as string,
+            props: f.properties as Record<string, unknown>,
+            lastSeen: runStart,
+          })
+          .onConflictDoUpdate({
+            target: items.id,
+            set: {
+              stage: "planned",
+              link: sql`excluded.link`,
+              lat: sql`excluded.lat`,
+              lon: sql`excluded.lon`,
+              geom: sql`excluded.geom`,
+              props: sql`excluded.props`,
+              lastSeen: runStart,
+              goneAt: null,
+            },
+          })
+        n++
+      }
+    }
+    if (n === 0) throw new Error("no development plans returned")
+    await db()
+      .update(items)
+      .set({ goneAt: runStart, stage: "done" })
+      .where(and(eq(items.source, "bplan"), lt(items.lastSeen, runStart), isNull(items.goneAt)))
+    await fillBezirk()
+    return n
+  })
+}
+
+/** Bezirk via the polygons from the Area domain's table (same database, read-only join). */
+async function fillBezirk() {
+  await db().execute(sql`
+    update projects.items i set bezirk = b.name
+    from area.bezirke b
+    where i.bezirk is null and ST_Intersects(b.geom, ST_SetSRID(ST_MakePoint(i.lon, i.lat), 4326))`)
+}
+
+/** Plain-language drafts for construction sites whose official text is new or changed. Capped per run to bound cost. */
+export async function draftNewProjects() {
+  if (!hasDrafts()) return { id: "projects:drafts", ok: true, skipped: true }
+  return track("projects:drafts", async () => {
+    const rows = await db()
+      .select()
+      .from(items)
+      .where(and(eq(items.source, "baustelle"), isNull(items.goneAt), eq(items.reviewed, false)))
+    let done = 0
+    for (const r of rows) {
+      if (done >= MAX_DRAFTS_PER_RUN) break
+      const p = r.props as BaustelleProps
+      const text = [
+        p.anlass && `Anlass: ${p.anlass}`,
+        p.umfang && `Umfang/Einschränkungen: ${p.umfang}`,
+        p.oevnveinschraenkungen && `Bus und Bahn: ${p.oevnveinschraenkungen}`,
+        p.umleitungsbeschreibung && `Umleitung: ${p.umleitungsbeschreibung}`,
+        p.mehrwert && `Nutzen: ${p.mehrwert}`,
+        `Zeitraum: ${p.baubeginn ?? "?"} bis ${p.bauende ?? "?"}`,
+      ]
+        .filter(Boolean)
+        .join("\n")
+      const hash = textHash(r.title, text)
+      if (hash === r.textHash) continue
+      const d = await draftProject({ kind: "Baustelle", title: r.title, text })
+      if (!d) continue
+      await db()
+        .update(items)
+        .set({ short: d.short, about: d.about, forYou: d.forYou, textHash: hash })
+        .where(eq(items.id, r.id))
+      done++
+    }
+    return done
+  })
+}

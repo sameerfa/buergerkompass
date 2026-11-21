@@ -7,15 +7,29 @@
     "dev": "turbo dev",
     "lint": "turbo lint",
     "format": "turbo format",
-    "typecheck": "turbo typecheck"
+    "typecheck": "turbo typecheck",
+    "db:migrate": "pnpm --filter @workspace/db migrate",
+    "db:generate": "pnpm --filter @workspace/db generate",
+    "seed:dev": "tsx fixtures/Musterweg-24/seed.ts",
+    "import:addresses": "tsx packages/domains/area/scripts/import-addresses.ts",
+    "test": "tsx --test tests/*.test.ts"
   },
   "devDependencies": {
     "@workspace/eslint-config": "workspace:*",
     "@workspace/typescript-config": "workspace:*",
     "prettier": "^3.8.1",
     "prettier-plugin-tailwindcss": "^0.7.2",
+    "tsx": "^4.23.15",
     "turbo": "^2.8.8",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "@workspace/db": "workspace:*",
+    "@workspace/area": "workspace:*",
+    "@workspace/projects": "workspace:*",
+    "@workspace/decisions": "workspace:*",
+    "@workspace/funding": "workspace:*",
+    "@workspace/participation": "workspace:*",
+    "@workspace/representation": "workspace:*",
+    "xlsx": "^0.18.5"
   },
   "packageManager": "pnpm@9.0.6",
   "engines": {

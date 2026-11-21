@@ -1,0 +1,153 @@
+import { and, sql } from "drizzle-orm"
+import { db } from "@workspace/db"
+import { fetchJson, HH_API, type Feature } from "@workspace/db/http"
+import type { AreaInfo } from "@workspace/shared-kernel"
+
+import { addresses, bezirke, streets } from "./schema"
+
+export type HouseProps = {
+  strassenname: string
+  hausnummer: string
+  postleitzahl?: string
+  bezirke: string
+  postOrtsteil?: string
+  ortsteil?: string
+  wahlkreisbu?: string
+  wahlkreisbt?: string
+  wahlkreis_bv?: string
+  polizeikommissariat?: string
+  grundschule?: string
+  finanzamt?: string
+  amtsgericht_name?: string
+}
+
+/** "Musterweg 1", "Eiffestraße 60a", "Max-Brauer-Allee, 100" → street + number. */
+export function parseAddress(input: string): { street: string; number: string } | null {
+  const m = input.trim().match(/^(.*?\D)[\s,]+(\d+\s*[a-zA-Z]?)$/)
+  if (!m || !m[1] || !m[2]) return null
+  return { street: m[1].replace(/[\s,]+$/, "").trim(), number: m[2].replace(/\s+/g, "").toLowerCase() }
+}
+
+function toRow(f: Feature<HouseProps>) {
+  const p = f.properties
+  const coords = (f.geometry?.coordinates ?? []) as number[]
+  const lon = Number(coords[0])
+  const lat = Number(coords[1])
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null
+  return {
+    id: String(f.id ?? `${p.strassenname};${p.hausnummer}`),
+    street: p.strassenname,
+    number: String(p.hausnummer).toLowerCase(),
+    postcode: p.postleitzahl ?? null,
+    stadtteil: p.postOrtsteil ?? null,
+    ortsteil: p.ortsteil ?? null,
+    bezirk: p.bezirke,
+    wkBu: p.wahlkreisbu ?? null,
+    wkBt: p.wahlkreisbt ?? null,
+    wkBv: p.wahlkreis_bv ?? null,
+    pk: p.polizeikommissariat ?? null,
+    school: p.grundschule ?? null,
+    finanzamt: p.finanzamt ?? null,
+    amtsgericht: p.amtsgericht_name ?? null,
+    lat,
+    lon,
+    geom: sql`ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326)` as unknown as string,
+  }
+}
+
+export async function upsertHouses(features: Feature<HouseProps>[]): Promise<number> {
+  const rows = features.map(toRow).filter((r): r is NonNullable<ReturnType<typeof toRow>> => r !== null)
+  if (rows.length === 0) return 0
+  await db()
+    .insert(addresses)
+    .values(rows)
+    .onConflictDoUpdate({
+      target: addresses.id,
+      set: {
+        street: sql`excluded.street`,
+        number: sql`excluded.number`,
+        postcode: sql`excluded.postcode`,
+        stadtteil: sql`excluded.stadtteil`,
+        ortsteil: sql`excluded.ortsteil`,
+        bezirk: sql`excluded.bezirk`,
+        wkBu: sql`excluded.wk_bu`,
+        wkBt: sql`excluded.wk_bt`,
+        wkBv: sql`excluded.wk_bv`,
+        pk: sql`excluded.pk`,
+        school: sql`excluded.school`,
+        finanzamt: sql`excluded.finanzamt`,
+        amtsgericht: sql`excluded.amtsgericht`,
+        lat: sql`excluded.lat`,
+        lon: sql`excluded.lon`,
+        geom: sql`excluded.geom`,
+        updatedAt: sql`now()`,
+      },
+    })
+  return rows.length
+}
+
+function toAreaInfo(r: typeof addresses.$inferSelect): AreaInfo {
+  return {
+    label: `${r.street} ${r.number}`,
+    street: r.street,
+    postcode: r.postcode,
+    stadtteil: r.stadtteil,
+    bezirk: r.bezirk,
+    lat: r.lat,
+    lon: r.lon,
+    wkBu: r.wkBu,
+    wkBt: r.wkBt,
+    wkBv: r.wkBv,
+    pk: r.pk,
+    school: r.school,
+    finanzamt: r.finanzamt,
+    amtsgericht: r.amtsgericht,
+  }
+}
+
+/**
+ * Address → AreaInfo. Our own table first; on a miss, one request to the city's
+ * address service, cached for everyone after. Nothing about the caller is stored.
+ */
+export async function resolveAddress(street: string, number: string): Promise<AreaInfo | null> {
+  const where = and(sql`lower(${addresses.street}) = lower(${street})`, sql`lower(${addresses.number}) = lower(${number})`)
+  const hit = await db().select().from(addresses).where(where).limit(1)
+  if (hit[0]) return toAreaInfo(hit[0])
+
+  const url = `${HH_API}/gages_vereinfacht/collections/hauskoordinaten/items?f=json&limit=5&strassenname=${encodeURIComponent(street)}&hausnummer=${encodeURIComponent(number)}`
+  const fc = await fetchJson<{ features: Feature<HouseProps>[] }>(url)
+  if (!fc.features?.length) return null
+  await upsertHouses(fc.features)
+  const again = await db().select().from(addresses).where(where).limit(1)
+  return again[0] ? toAreaInfo(again[0]) : null
+}
+
+/** Street suggestions for the onboarding search box. */
+export async function suggestStreets(q: string, limit = 8): Promise<{ name: string; label: string | null }[]> {
+  const term = q.trim()
+  if (term.length < 2) return []
+  const rows = await db()
+    .selectDistinctOn([streets.name], { name: streets.name, label: streets.label })
+    .from(streets)
+    .where(sql`lower(${streets.name}) like ${term.toLowerCase().replace(/[%_]/g, "") + "%"}`)
+    .orderBy(streets.name)
+    .limit(limit)
+  return rows
+}
+
+/** Which Bezirk a point is in (null outside Hamburg or before the polygons are loaded). */
+export async function bezirkAt(lat: number, lon: number): Promise<string | null> {
+  const rows = await db()
+    .select({ name: bezirke.name })
+    .from(bezirke)
+    .where(sql`ST_Contains(${bezirke.geom}, ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326))`)
+    .limit(1)
+  return rows[0]?.name ?? null
+}
+
+export async function hasBezirke(): Promise<boolean> {
+  const rows = await db().select({ n: sql<number>`count(*)::int` }).from(bezirke)
+  return (rows[0]?.n ?? 0) > 0
+}
+
+export { addresses, bezirke, streets } from "./schema"

@@ -5,13 +5,22 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build",
+    "build": "node ../../packages/db/migrate.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@workspace/area": "workspace:^",
+    "@workspace/budget": "workspace:^",
+    "@workspace/db": "workspace:^",
+    "@workspace/decisions": "workspace:^",
+    "@workspace/drafts": "workspace:^",
+    "@workspace/funding": "workspace:^",
+    "@workspace/participation": "workspace:^",
+    "@workspace/projects": "workspace:^",
+    "@workspace/representation": "workspace:^",
     "@workspace/shared-kernel": "workspace:^",
     "@workspace/ui": "workspace:*",
     "geist": "^1.9.2",

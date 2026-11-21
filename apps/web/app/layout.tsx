@@ -4,6 +4,7 @@ import { GeistMono } from "geist/font/mono"
 
 import "@workspace/ui/globals.css"
 import { Toaster } from "@workspace/ui/components/sonner"
+import { AppProviders } from "@/components/providers"
 import { ThemeProvider } from "@/components/theme-provider"
 import { getLang } from "@/lib/i18n"
 
@@ -33,7 +34,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     >
       <body>
         <ThemeProvider defaultTheme="light" enableSystem={false}>
-          {children}
+          <AppProviders lang={lang}>{children}</AppProviders>
           <Toaster />
         </ThemeProvider>
       </body>

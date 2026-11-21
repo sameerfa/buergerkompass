@@ -10,9 +10,9 @@ export default async function Page() {
   const { m } = await getMessages()
 
   return (
-    <div className="flex flex-col gap-4">
+    <main className="mx-auto flex min-h-svh max-w-md flex-col gap-4 px-4 py-6">
       <Button asChild variant="outline" className="min-h-11 self-start">
-        <Link href="/profil">
+        <Link href="/">
           <ArrowLeft aria-hidden />
           {m.back}
         </Link>
@@ -21,6 +21,6 @@ export default async function Page() {
       <Card className="border-dashed">
         <CardContent className="text-sm text-muted-foreground">{m.impressumTbd}</CardContent>
       </Card>
-    </div>
+    </main>
   )
 }

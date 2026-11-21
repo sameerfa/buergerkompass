@@ -1,7 +1,5 @@
-import { ComingSoon } from "@/components/coming-soon"
-import { getMessages } from "@/lib/i18n"
+import { SteuergeldScreen } from "@/components/screens/steuergeld"
 
-export default async function Page() {
-  const { m } = await getMessages()
-  return <ComingSoon title={m.soonTitle} text={m.soon.steuergeld} />
+export default function Page() {
+  return <SteuergeldScreen />
 }

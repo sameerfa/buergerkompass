@@ -1,0 +1,65 @@
+import { eq, sql } from "drizzle-orm"
+import { integer, pgSchema, text, timestamp } from "drizzle-orm/pg-core"
+
+import { db } from "./index"
+
+export const ops = pgSchema("ops")
+
+/** One row per source + key (e.g. "bvhh" + "Hamm"): when it was last fetched and how it went. */
+export const sourceRuns = ops.table("source_runs", {
+  id: text("id").primaryKey(),
+  lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+  lastOkAt: timestamp("last_ok_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  items: integer("items"),
+  etag: text("etag"),
+})
+
+export async function lastOk(id: string): Promise<Date | null> {
+  const rows = await db().select({ at: sourceRuns.lastOkAt }).from(sourceRuns).where(eq(sourceRuns.id, id))
+  return rows[0]?.at ?? null
+}
+
+export async function isStale(id: string, maxAgeMs: number): Promise<boolean> {
+  const at = await lastOk(id)
+  return !at || Date.now() - at.getTime() > maxAgeMs
+}
+
+/** Runs an ingest step, records success or failure, never throws (one broken source must not stop the others). */
+export async function track(id: string, run: () => Promise<number>): Promise<{ id: string; ok: boolean; items?: number; error?: string }> {
+  const now = new Date()
+  try {
+    const items = await run()
+    await db()
+      .insert(sourceRuns)
+      .values({ id, lastRunAt: now, lastOkAt: now, lastError: null, items })
+      .onConflictDoUpdate({ target: sourceRuns.id, set: { lastRunAt: now, lastOkAt: now, lastError: null, items } })
+    return { id, ok: true, items }
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e)
+    await db()
+      .insert(sourceRuns)
+      .values({ id, lastRunAt: now, lastError: error })
+      .onConflictDoUpdate({ target: sourceRuns.id, set: { lastRunAt: now, lastError: error } })
+      .catch(() => {})
+    console.error(`[ingest] ${id} failed:`, error)
+    return { id, ok: false, error }
+  }
+}
+
+/** "Stand" date for a source, shown under each section. */
+export async function standOf(prefix: string): Promise<Date | null> {
+  const rows = await db()
+    .select({ at: sql<Date | null>`max(${sourceRuns.lastOkAt})` })
+    .from(sourceRuns)
+    .where(sql`${sourceRuns.id} like ${prefix + "%"}`)
+  const v = rows[0]?.at
+  return v ? new Date(v) : null
+}
+
+/** True if any attempt (ok or failed) ran within the window: stops a broken source from slowing every request. */
+export async function triedWithin(id: string, ms: number): Promise<boolean> {
+  const rows = await db().select({ at: sourceRuns.lastRunAt }).from(sourceRuns).where(eq(sourceRuns.id, id))
+  const at = rows[0]?.at
+  return Boolean(at && Date.now() - at.getTime() < ms)
+}

@@ -1,0 +1,48 @@
+import { NextResponse } from "next/server"
+import { ingestBezirke, ingestStreets } from "@workspace/area/ingest"
+import { draftNewPapers, refreshVisitedFeeds } from "@workspace/decisions/ingest"
+import { ingestGrants } from "@workspace/funding/ingest"
+import { ingestDipas } from "@workspace/participation/ingest"
+import { draftNewProjects, ingestBaustellen, ingestBplaene } from "@workspace/projects/ingest"
+import { ingestMandates } from "@workspace/representation/ingest"
+
+// The daily tick (ADR-003): Vercel Cron calls this once a day with CRON_SECRET.
+// Each step records its own success in ops.source_runs; one broken source doesn't stop the rest.
+export const maxDuration = 300
+export const dynamic = "force-dynamic"
+
+const STEPS: [string, () => Promise<unknown>][] = [
+  ["area:bezirke", () => ingestBezirke()],
+  ["area:streets", () => ingestStreets()],
+  ["projects:baustellen", () => ingestBaustellen()],
+  ["projects:bplaene", () => ingestBplaene()],
+  ["participation:dipas", () => ingestDipas()],
+  ["representation:mandates", () => ingestMandates()],
+  ["decisions:feeds", () => refreshVisitedFeeds()],
+  ["funding:grants", () => ingestGrants()],
+  ["projects:drafts", () => draftNewProjects()],
+  ["decisions:drafts", () => draftNewPapers()],
+]
+
+export async function GET(req: Request) {
+  const secret = process.env.CRON_SECRET
+  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 })
+  }
+  const only = new URL(req.url).searchParams.get("only")
+  const started = Date.now()
+  const results: unknown[] = []
+  for (const [id, run] of STEPS) {
+    if (only && !id.startsWith(only)) continue
+    if (Date.now() - started > 270_000) {
+      results.push({ id, ok: false, error: "out of time, runs tomorrow" })
+      continue
+    }
+    try {
+      results.push(await run())
+    } catch (e) {
+      results.push({ id, ok: false, error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+  return NextResponse.json({ ms: Date.now() - started, results })
+}

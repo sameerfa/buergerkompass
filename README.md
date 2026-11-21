@@ -1,39 +1,70 @@
 # Bürgerkompass
 
-What's happening around your Hamburg address, explained simply. Installable web app (Next.js on Vercel).
+What's happening around your Hamburg address, explained simply. Installable web app (Next.js on Vercel, free plan).
 Product, architecture and MVP scope live in the PRD doc (tabs: PRD, MVP, Domain split, Architecture review, Design review).
 
-## Run
+## Run locally
 
 ```sh
 pnpm install
-pnpm dev        # http://localhost:3000
-pnpm build && pnpm typecheck
+cp .env.example apps/web/.env.local   # fill DATABASE_URL at least
+pnpm db:migrate                        # creates PostGIS + all tables
+pnpm dev                               # http://localhost:3000
 ```
 
-Node ≥ 20, pnpm 9 (`corepack enable` picks the version from `package.json`).
+No city data yet? Either call the daily tick once (`curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/daily`)
+or, against a **local** Postgres only, load the Musterweg 1 fixture: `pnpm seed:dev`.
+
+Checks: `pnpm typecheck`, `pnpm test` (parsers for every outside format), `pnpm build`.
+
+## How it works
+
+- **Onboarding**: the address is looked up once (`POST /api/address/resolve`): our own table first, the city's
+  address service on a miss, cached after. The phone keeps the result (localStorage); screens only send the point
+  rounded to ~100 m plus area keys (ADR-004).
+- **Screens** read `GET /api/screens/{projekte,mitreden,steuergeld,parteien}`, cached at Vercel's edge per rounded point.
+  The tax estimate runs on the phone; the salary never leaves it.
+- **Data** comes in once a day via Vercel Cron → `/api/cron/daily` (ADR-003). Council papers (bv-hh) also refresh on
+  demand when older than an hour. Every source logs its last run in `ops.source_runs`; the screens show "Stand".
+- **Drafts** (ADR-006): with `OPENAI_API_KEY`, construction sites and council papers get plain-language drafts at
+  ingest, labelled "automatisch zusammengefasst". Never for DIPAS texts (licence) or party positions.
 
 ## Layout
 
 ```
-apps/web/                 Next.js app (App Router), PWA manifest, screens under app/(screens)/
-packages/shared-kernel/   AreaKey, Scope, Stage, SourceRef, Localized, Ref, DetailView (the bottom-sheet contract)
-packages/ui/              shadcn/ui components + theme tokens (globals.css)
+apps/web/                    Next.js app: screens in app/(screens)/, onboarding in app/start/, API in app/api/
+packages/shared-kernel/      AreaKey, Scope, Stage, Localized, DetailView (the bottom-sheet contract), ListItem
+packages/db/                 Postgres client, migrations (drizzle/), ingest helpers (http, ops)
+packages/drafts/             OpenAI plain-language drafts (server-only)
+packages/domains/
+  area/                      addresses, streets, Bezirk polygons (api.hamburg.de, dl-de/by-2.0)
+  projects/                  construction sites + development plans (api.hamburg.de)
+  decisions/                 district council papers (bv-hh.de RSS)
+  participation/             DIPAS surveys + ways to have a say
+  funding/                   grants (Transparenzportal, CC0)
+  budget/                    2027 draft budget + tax estimate (pure, no DB)
+  representation/            MPs (abgeordnetenwatch, CC0) + party positions (editorial)
+packages/ui/                 shadcn/ui + mapcn components and theme tokens (globals.css)
+fixtures/Musterweg-24/   local-dev seed from the prototype
+tests/                       parser regression tests
 ```
 
-Domain packages (area, projects, funding, budget, decisions, participation, representation) get added as each build step lands.
+Each domain: `schema.ts` (its own Postgres schema), `ingest.ts` (source adapters), `index.ts` (public API, `toListItem`/DetailView).
+After changing a schema: `pnpm db:generate`, commit the new file in `packages/db/drizzle/`.
 
 ## UI rule: nothing handwritten
 
 Components come from the shadcn CLI, never written by hand:
 
 ```sh
-cd apps/web && pnpm dlx shadcn@latest add <component>       # shadcn/ui, lands in packages/ui
-cd apps/web && pnpm dlx shadcn@latest add @uiarc/<component> # Arc (uiarc.dev), free tier
+cd apps/web && pnpm dlx shadcn@latest add <component>        # shadcn/ui → packages/ui
+cd apps/web && pnpm dlx shadcn@latest add @uiarc/<component>  # Arc (uiarc.dev), free tier
 ```
 
-Map: mapcn (MapLibre, shadcn-style). Theme tokens (stage colours, action green) live in `packages/ui/src/styles/globals.css`; components use them as `bg-stage-planned-bg text-stage-planned` etc.
+Map: mapcn (MapLibre + CARTO tiles, no key). Theme tokens (stage colours, action green) live in
+`packages/ui/src/styles/globals.css`; use them as `bg-stage-planned-bg text-stage-planned` etc.
 
 ## Build order (PRD → MVP)
 
-1. Skeleton ✅ 2. Area 3. Projekte 4. Decisions 5. Mitreden 6. Steuergeld 7. Parteien 8. Drafts + freshness 9. Check
+1. Skeleton ✅ 2. Area ✅ 3. Projekte ✅ 4. Decisions ✅ 5. Mitreden ✅ 6. Steuergeld ✅ 7. Parteien ✅
+8. Drafts + freshness ✅ 9. Check against live data (needs the deployed app: the city APIs aren't reachable from the dev sandbox)
