@@ -7,9 +7,9 @@ import { Map, MapControls, MapMarker, MarkerContent } from "@workspace/ui/compon
 import { useApp } from "@/components/providers"
 
 const DOT: Record<Stage, string> = {
-  planned: "bg-stage-planned",
-  underway: "bg-stage-underway",
-  done: "bg-stage-done",
+  planned: "bg-stage-planned-dot",
+  underway: "bg-stage-underway-dot",
+  done: "bg-stage-done-dot",
 }
 
 export function AreaMap({ items, home, zoom = 13.2 }: { items: ListItem[]; home: { lat: number; lon: number }; zoom?: number }) {
