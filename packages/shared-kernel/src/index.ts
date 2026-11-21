@@ -62,7 +62,7 @@ export type DetailView = {
   timeline?: TimelineStep[]
   status?: { label: Localized; tone: StatusTone }
   /** Funding adds this to Projects items, never a stage. */
-  badges?: "grant"[]
+  badges?: ("grant" | "near")[]
   /** Editorial plain-language text. */
   about?: Localized
   /** Only when data supports it (display open, survey live). */

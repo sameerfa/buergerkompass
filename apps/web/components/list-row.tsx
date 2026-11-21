@@ -49,6 +49,7 @@ export function ListRow({ item }: { item: ListItem }) {
               {v.status && v.ref.domain !== "decisions" ? (
                 <StatusBadge tone={item.stage && item.stage !== "underway" ? item.stage : v.status.tone}>{t(v.status.label)}</StatusBadge>
               ) : null}
+              {v.badges?.includes("near") ? <StatusBadge tone="near">{m.nearBadge}</StatusBadge> : null}
               {v.badges?.includes("grant") ? <StatusBadge tone="grant">{m.grantBadge}</StatusBadge> : null}
             </div>
           ) : null}
