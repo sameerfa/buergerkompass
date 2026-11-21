@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 
-// Onboarding (address → area keys) lands here in build step 2; until then start on Projekte.
+// Start on Heute: what's new near you, then one tap into the details.
 export default function Page() {
-  redirect("/projekte")
+  redirect("/heute")
 }
