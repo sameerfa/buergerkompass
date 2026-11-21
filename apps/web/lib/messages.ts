@@ -92,6 +92,7 @@ export const messages = {
     sourceVerbatim: "Text so, wie ihn die Stadt veröffentlicht hat.",
     empty: "In diesem Umkreis gerade nichts.",
     grantBadge: "€ Zuschuss",
+    nearBadge: "In deiner Nähe",
     youAreHere: "Du",
     legend: { planned: "Geplant", underway: "Läuft", done: "Fertig" },
     infoAria: "Was heißt das?",
@@ -135,14 +136,11 @@ export const messages = {
     schoolEnd: (amt: string, school: string | null) =>
       `Rechnerisch gehen davon ${amt} in Schule, Familie und Ausbildung${school ? `, z. B. in die ${school} bei dir` : ""}.`,
     caveat: "Grob gerechnet, keine Quittung.",
-    inDistrict: "Zuschüsse von deinem Bezirksamt",
+    inDistrict: "Zuschüsse bei dir",
     districtLine: (bezirk: string, year: number, n: number, sum: string) =>
       `Das Bezirksamt ${bezirk} hat ${year} ${n.toLocaleString("de-DE")}-mal Geld an Vereine und Projekte vergeben, zusammen ${sum}.`,
-    grantsWhat: "Geld, das Vereine und Projekte bekommen und nicht zurückzahlen müssen.",
-    grantsTop: (year: number) => `Die größten Zuschüsse ${year}`,
-    grantsNear: "Beispiele aus deiner Nähe",
-    grantsNearHint: "Gefunden über Stadtteil- und Straßennamen, also nicht vollständig.",
-    grantsNone: "Noch keine Zuschüsse mit deinem Stadtteil im Namen gefunden.",
+    grantsWhat: "Geld, das Vereine und Projekte bekommen und nicht zurückzahlen müssen. „In deiner Nähe“ heißt: Dein Stadtteil oder deine Straße steht im Zuschuss. Das findet nicht alles.",
+    grantsTop: (year: number) => `Größte Zuschüsse des Bezirksamts ${year}`,
     grantsSrc: "Quelle: Transparenzportal Hamburg (CC0).",
     srcLink: "Zur Quelle",
 
@@ -276,6 +274,7 @@ export const messages = {
     sourceVerbatim: "Text as published by the city.",
     empty: "Nothing in this area right now.",
     grantBadge: "€ Grant",
+    nearBadge: "Near you",
     youAreHere: "You",
     legend: { planned: "Planned", underway: "Running", done: "Done" },
     infoAria: "What does this mean?",
@@ -319,14 +318,11 @@ export const messages = {
     schoolEnd: (amt: string, school: string | null) =>
       `On paper, ${amt} of that goes to schools, families and training${school ? `, e.g. the ${school} near you` : ""}.`,
     caveat: "A rough estimate, not a receipt.",
-    inDistrict: "Grants from your district office",
+    inDistrict: "Grants near you",
     districtLine: (bezirk: string, year: number, n: number, sum: string) =>
       `In ${year} the ${bezirk} district office gave money to clubs and projects ${n.toLocaleString("en-GB")} times, ${sum} in total.`,
-    grantsWhat: "Money clubs and projects get and don't have to pay back.",
-    grantsTop: (year: number) => `The biggest grants in ${year}`,
-    grantsNear: "Examples near you",
-    grantsNearHint: "Found via neighbourhood and street names, so not complete.",
-    grantsNone: "No grants naming your neighbourhood found yet.",
+    grantsWhat: "Money clubs and projects get and don't have to pay back. \"Near you\" means the grant names your neighbourhood or street, so it doesn't find everything.",
+    grantsTop: (year: number) => `Biggest grants of the district office in ${year}`,
     grantsSrc: "Source: Hamburg Transparency Portal (CC0).",
     srcLink: "Source",
 
