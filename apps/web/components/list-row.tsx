@@ -1,37 +1,34 @@
 "use client"
 
 import * as React from "react"
-import { ChevronRight } from "lucide-react"
+import { ChevronRight, Info } from "lucide-react"
 import type { ListItem } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemFooter,
-  ItemGroup,
-  ItemTitle,
-} from "@workspace/ui/components/item"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@workspace/ui/components/item"
+import { ItemIcon } from "@/components/item-icon"
 import { useApp } from "@/components/providers"
 import { StatusBadge } from "@/components/status-badge"
 
-/** One row: tap opens the bottom sheet; the plain-language summary can be read in full right here. */
+/**
+ * One row, scannable at a glance: stage icon, short title, one line of facts, status.
+ * The plain-language summary lives in the bottom sheet, one tap away.
+ */
 export function ListRow({ item }: { item: ListItem }) {
   const { t, m, openSheet } = useApp()
-  const [open, setOpen] = React.useState(false)
   const v = item.view
-  const about = t(v.about)
 
   return (
-    <Item variant="outline" size="sm" className="bg-card">
-      <button type="button" className="flex min-h-11 w-full items-start gap-2.5 text-left" onClick={() => openSheet(v)}>
-        <ItemContent className="gap-1.5">
-          <ItemTitle className="w-auto leading-snug">{t(item.short) || v.title}</ItemTitle>
-          {item.sub ? <ItemDescription className="line-clamp-none">{t(item.sub)}</ItemDescription> : null}
+    <Item asChild variant="outline" size="sm" className="bg-card">
+      <button type="button" className="min-h-14 w-full text-left" onClick={() => openSheet({ ...v, stage: v.stage ?? item.stage })}>
+        <ItemMedia>
+          <ItemIcon stage={item.stage} domain={v.ref.domain} />
+        </ItemMedia>
+        <ItemContent className="min-w-0 gap-1">
+          <ItemTitle className="line-clamp-2 w-auto leading-snug">{t(item.short) || v.title}</ItemTitle>
+          {item.sub ? <ItemDescription className="line-clamp-1">{t(item.sub)}</ItemDescription> : null}
           {v.status || v.badges?.length ? (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
               {v.status ? (
                 <StatusBadge tone={item.stage && item.stage !== "underway" ? item.stage : v.status.tone}>{t(v.status.label)}</StatusBadge>
               ) : null}
@@ -43,22 +40,6 @@ export function ListRow({ item }: { item: ListItem }) {
           <ChevronRight aria-hidden className="text-muted-foreground" />
         </ItemActions>
       </button>
-      {about ? (
-        <ItemFooter className="flex-col items-start gap-1">
-          <ItemDescription className={open ? "line-clamp-none text-foreground/80" : "line-clamp-2 text-foreground/80"}>{about}</ItemDescription>
-          {about.length > 110 ? (
-            <Button
-              variant="link"
-              size="sm"
-              className="h-auto min-h-8 px-0"
-              aria-expanded={open}
-              onClick={() => setOpen((o) => !o)}
-            >
-              {open ? m.readLess : m.readMore}
-            </Button>
-          ) : null}
-        </ItemFooter>
-      ) : null}
     </Item>
   )
 }
@@ -102,16 +83,54 @@ export function InfiniteRows({ items, page = 15 }: { items: ListItem[]; page?: n
   )
 }
 
-export function Section({ title, hint, children, action }: { title: string; hint?: string; children: React.ReactNode; action?: React.ReactNode }) {
+/**
+ * A titled block. The title and the count carry the meaning; the explanation (`hint`)
+ * sits behind a small info button so lists don't open with a paragraph.
+ */
+export function Section({
+  title,
+  hint,
+  count,
+  children,
+  action,
+}: {
+  title: string
+  hint?: string
+  count?: number
+  children: React.ReactNode
+  action?: React.ReactNode
+}) {
+  const { m } = useApp()
+  const [showHint, setShowHint] = React.useState(false)
+  const hintId = React.useId()
+
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <h2 className="font-semibold">{title}</h2>
-          {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-1">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          {count !== undefined ? <span className="pl-1 text-sm text-muted-foreground tabular-nums">{count}</span> : null}
+          {hint ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11 text-muted-foreground"
+              aria-label={m.infoAria}
+              aria-expanded={showHint}
+              aria-controls={hintId}
+              onClick={() => setShowHint((o) => !o)}
+            >
+              <Info aria-hidden />
+            </Button>
+          ) : null}
         </div>
         {action}
       </div>
+      {hint && showHint ? (
+        <p id={hintId} className="-mt-1 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
       {children}
     </section>
   )

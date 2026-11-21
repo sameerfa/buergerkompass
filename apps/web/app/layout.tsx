@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next"
-import { GeistSans } from "geist/font/sans"
-import { GeistMono } from "geist/font/mono"
+import { Fraunces, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google"
 
 import "@workspace/ui/globals.css"
 import { Toaster } from "@workspace/ui/components/sonner"
@@ -8,7 +7,11 @@ import { AppProviders } from "@/components/providers"
 import { ThemeProvider } from "@/components/theme-provider"
 import { getLang } from "@/lib/i18n"
 
-// Font is a placeholder until the theme font is picked (PRD → MVP → Decisions and checks).
+// Theme fonts (PRD §7): Fraunces for headings, IBM Plex Sans for text, IBM Plex Mono for numbers and file references.
+const heading = Fraunces({ subsets: ["latin"], weight: ["500", "600"], variable: "--font-fraunces", display: "swap" })
+const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-plex-sans", display: "swap" })
+const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400"], variable: "--font-plex-mono", display: "swap" })
+
 export const metadata: Metadata = {
   title: "Bürgerkompass",
   description: "Was in deiner Gegend in Hamburg passiert, einfach erklärt.",
@@ -18,8 +21,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f1e7" },
+    { media: "(prefers-color-scheme: dark)", color: "#1a1713" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -33,7 +36,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html
       lang={lang}
       suppressHydrationWarning
-      className={`${GeistSans.variable} ${GeistMono.variable} font-sans antialiased`}
+      className={`${heading.variable} ${sans.variable} ${mono.variable} font-sans antialiased`}
     >
       <body>
         <ThemeProvider>

@@ -7,96 +7,105 @@
 @source "../../../components/**/*.{ts,tsx}";
 @source "../**/*.{ts,tsx}";
 
+/* Bürgerkompass theme (PRD §7): warm paper ground, brick red accent, petrol for progress, ochre for "planned".
+   Text colours are picked to pass 4.5:1 on their own backgrounds. */
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --background: #f6f1e7;
+    --foreground: #1f1b16;
+    --card: #fffdf8;
+    --card-foreground: #1f1b16;
+    --popover: #fffdf8;
+    --popover-foreground: #1f1b16;
+    --primary: #a32e27;
+    --primary-foreground: #fffdf8;
+    --secondary: #eae2d3;
+    --secondary-foreground: #1f1b16;
+    --muted: #efe8db;
+    --muted-foreground: #5e564b;
+    --accent: #eae2d3;
+    --accent-foreground: #1f1b16;
+    --destructive: #b3261e;
+    --border: #e4dacb;
+    --input: #d9cfbe;
+    --ring: #a32e27;
+    --chart-1: #1b6b64;
+    --chart-2: #a8781f;
+    --chart-3: #a32e27;
+    --chart-4: #5e564b;
+    --chart-5: #8a8278;
+    --radius: 0.875rem;
+    --sidebar: #fffdf8;
+    --sidebar-foreground: #1f1b16;
+    --sidebar-primary: #a32e27;
+    --sidebar-primary-foreground: #fffdf8;
+    --sidebar-accent: #eae2d3;
+    --sidebar-accent-foreground: #1f1b16;
+    --sidebar-border: #e4dacb;
+    --sidebar-ring: #a32e27;
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
+    --background: #1a1713;
+    --foreground: #f1ebdf;
+    --card: #24201b;
+    --card-foreground: #f1ebdf;
+    --popover: #24201b;
+    --popover-foreground: #f1ebdf;
+    --primary: #e8857b;
+    --primary-foreground: #1a1713;
+    --secondary: #322c25;
+    --secondary-foreground: #f1ebdf;
+    --muted: #2c2721;
+    --muted-foreground: #b5ab9c;
+    --accent: #322c25;
+    --accent-foreground: #f1ebdf;
+    --destructive: #f2b8b5;
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --ring: #e8857b;
+    --chart-1: #7ccbc1;
+    --chart-2: #e2b866;
+    --chart-3: #e8857b;
+    --chart-4: #b5ab9c;
+    --chart-5: #8a8278;
+    --sidebar: #24201b;
+    --sidebar-foreground: #f1ebdf;
+    --sidebar-primary: #e8857b;
+    --sidebar-primary-foreground: #1a1713;
+    --sidebar-accent: #322c25;
+    --sidebar-accent-foreground: #f1ebdf;
     --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --sidebar-ring: #e8857b;
 }
 
-/* Bürgerkompass tokens (PRD → MVP → Design system). Stage colours are used for map dots and pills alike. */
+/* Stage colours: one colour per stage, used for map dots, row icons, chips and pills alike.
+   "act" marks everything where you can have your say right now. */
 :root {
-    --stage-planned: #7a4b00;
-    --stage-planned-bg: #f6eee4;
-    --stage-underway: #1f3aa6;
-    --stage-underway-bg: #eef1fc;
-    --stage-done: #333333;
-    --stage-done-bg: #ececec;
-    --act: #1d6b3f;
-    --act-bg: #e7f4ec;
+    --stage-planned: #7a5512;
+    --stage-planned-dot: #a8781f;
+    --stage-planned-bg: #f2e6cc;
+    --stage-underway: #1b6b64;
+    --stage-underway-dot: #1b6b64;
+    --stage-underway-bg: #ddedea;
+    --stage-done: #554e45;
+    --stage-done-dot: #8a8278;
+    --stage-done-bg: #e9e3d8;
+    --act: #a32e27;
+    --act-bg: #f3e1dc;
 }
 
 .dark {
-    --stage-planned: #e9b96e;
-    --stage-planned-bg: #3a2b14;
-    --stage-underway: #a9bbff;
-    --stage-underway-bg: #1d2752;
-    --stage-done: #d4d4d4;
-    --stage-done-bg: #2e2e2e;
-    --act: #86dca9;
-    --act-bg: #14301f;
+    --stage-planned: #e2b866;
+    --stage-planned-dot: #e2b866;
+    --stage-planned-bg: #3a2e17;
+    --stage-underway: #7ccbc1;
+    --stage-underway-dot: #7ccbc1;
+    --stage-underway-bg: #15312e;
+    --stage-done: #cfc6b8;
+    --stage-done-dot: #8a8278;
+    --stage-done-bg: #2e2a25;
+    --act: #f0948a;
+    --act-bg: #3a1d1a;
 }
 
 @theme inline {
@@ -140,12 +149,18 @@
     --color-sidebar-ring: var(--sidebar-ring);
     --color-stage-planned: var(--stage-planned);
     --color-stage-planned-bg: var(--stage-planned-bg);
+    --color-stage-planned-dot: var(--stage-planned-dot);
     --color-stage-underway: var(--stage-underway);
     --color-stage-underway-bg: var(--stage-underway-bg);
+    --color-stage-underway-dot: var(--stage-underway-dot);
     --color-stage-done: var(--stage-done);
     --color-stage-done-bg: var(--stage-done-bg);
+    --color-stage-done-dot: var(--stage-done-dot);
     --color-act: var(--act);
     --color-act-bg: var(--act-bg);
+    --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+    --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+    --font-heading: var(--font-fraunces), Georgia, serif;
 }
 
 @layer base {
@@ -154,6 +169,9 @@
     }
   body {
     @apply bg-background text-foreground;
+    }
+  h1, h2, [data-slot="drawer-title"] {
+    @apply font-heading tracking-tight;
     }
   .maplibregl-popup-content {
     @apply bg-transparent! shadow-none! p-0! rounded-none!;

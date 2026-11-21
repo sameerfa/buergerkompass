@@ -25,7 +25,7 @@ export function ParteienScreen() {
 
   return (
     <div className="flex flex-col gap-5">
-      <ScreenHeader title={m.partiesTitle} sub={m.partiesSub} />
+      <ScreenHeader title={m.partiesTitle} />
       {stale ? <StaleNote /> : null}
       {loading && !data ? <ScreenSkeleton /> : null}
       {error ? <ScreenError onRetry={reload} /> : null}

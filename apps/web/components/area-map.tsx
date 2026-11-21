@@ -6,10 +6,11 @@ import type { ListItem, Stage } from "@workspace/shared-kernel"
 import { Map, MapControls, MapMarker, MarkerContent } from "@workspace/ui/components/map"
 import { useApp } from "@/components/providers"
 
-const DOT: Record<Stage, string> = {
-  planned: "bg-stage-planned",
-  underway: "bg-stage-underway",
-  done: "bg-stage-done",
+/** Stage dot colours, shared with the stage chips on the Projekte screen (they double as the legend). */
+export const DOT: Record<Stage, string> = {
+  planned: "bg-stage-planned-dot",
+  underway: "bg-stage-underway-dot",
+  done: "bg-stage-done-dot",
 }
 
 export function AreaMap({ items, home, zoom = 13.2 }: { items: ListItem[]; home: { lat: number; lon: number }; zoom?: number }) {
@@ -19,7 +20,7 @@ export function AreaMap({ items, home, zoom = 13.2 }: { items: ListItem[]; home:
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="h-64 overflow-hidden rounded-xl border">
+      <div className="h-44 overflow-hidden rounded-2xl border">
         <Map center={[home.lon, home.lat]} zoom={zoom} theme={resolvedTheme === "dark" ? "dark" : "light"}>
           <MapControls showZoom />
           <MapMarker longitude={home.lon} latitude={home.lat}>
@@ -30,7 +31,7 @@ export function AreaMap({ items, home, zoom = 13.2 }: { items: ListItem[]; home:
             </MarkerContent>
           </MapMarker>
           {pins.map((p) => (
-            <MapMarker key={p.id} longitude={p.point!.lon} latitude={p.point!.lat} onClick={() => openSheet(p.view)}>
+            <MapMarker key={p.id} longitude={p.point!.lon} latitude={p.point!.lat} onClick={() => openSheet({ ...p.view, stage: p.view.stage ?? p.stage })}>
               <MarkerContent>
                 <button
                   type="button"
@@ -43,14 +44,6 @@ export function AreaMap({ items, home, zoom = 13.2 }: { items: ListItem[]; home:
             </MapMarker>
           ))}
         </Map>
-      </div>
-      <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-        {(Object.keys(DOT) as Stage[]).map((s) => (
-          <span key={s} className="flex items-center gap-1.5">
-            <span className={`block size-2.5 rounded-full ${DOT[s]}`} />
-            {m.legend[s]}
-          </span>
-        ))}
       </div>
     </div>
   )

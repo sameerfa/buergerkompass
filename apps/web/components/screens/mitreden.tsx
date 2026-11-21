@@ -19,7 +19,7 @@ export function MitredenScreen() {
 
   return (
     <div className="flex flex-col gap-5">
-      <ScreenHeader title={m.joinTitle} sub={m.joinSub} />
+      <ScreenHeader title={m.joinTitle} />
       {stale ? <StaleNote /> : null}
       {loading && !data ? <ScreenSkeleton /> : null}
       {error ? <ScreenError onRetry={reload} /> : null}

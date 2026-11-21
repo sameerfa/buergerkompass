@@ -50,8 +50,8 @@ export function Stand({ iso }: { iso: string | null | undefined }) {
 export function ScreenHeader({ title, sub }: { title: string; sub?: string }) {
   return (
     <div>
-      <h1 className="text-xl font-bold">{title}</h1>
-      {sub ? <p className="text-sm text-muted-foreground">{sub}</p> : null}
+      <h1 className="text-2xl font-semibold">{title}</h1>
+      {sub ? <p className="mt-0.5 text-sm text-muted-foreground">{sub}</p> : null}
     </div>
   )
 }

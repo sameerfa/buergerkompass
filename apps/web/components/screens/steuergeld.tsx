@@ -40,7 +40,7 @@ export function SteuergeldScreen() {
 
   return (
     <div className="flex flex-col gap-5">
-      <ScreenHeader title={m.taxTitle} sub={m.taxSub} />
+      <ScreenHeader title={m.taxTitle} />
 
       <div className="flex flex-col gap-2">
         <label htmlFor="salary" className="text-sm font-medium">
@@ -60,6 +60,7 @@ export function SteuergeldScreen() {
           }}
           className="h-11 text-base"
         />
+        <p className="text-xs text-muted-foreground">{m.salaryPrivate}</p>
       </div>
 
       <Card className="gap-2 py-4">
