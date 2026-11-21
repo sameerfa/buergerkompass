@@ -1,7 +1,31 @@
-import { CircleCheck, Construction, Euro, FileText, MessageCircle, PencilRuler, UserRound, type LucideIcon } from "lucide-react"
-import type { Domain, Stage } from "@workspace/shared-kernel"
+import {
+  Bike,
+  CircleCheck,
+  Construction,
+  Euro,
+  FileText,
+  GraduationCap,
+  HeartHandshake,
+  House,
+  MessageCircle,
+  PencilRuler,
+  TreeDeciduous,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react"
+import type { Domain, Stage, TopicKey } from "@workspace/shared-kernel"
 
-/** One icon + colour per stage (theme tokens), else one icon per domain. Shown in list rows and the sheet. */
+/** One icon per topic (PRD taxonomy). Shown in rows, topic chips and the sheet's topic tag. */
+export const TOPIC_ICON: Record<TopicKey, LucideIcon> = {
+  wohnen: House,
+  verkehr: Bike,
+  familie: GraduationCap,
+  klima: TreeDeciduous,
+  geld: Euro,
+  leben: HeartHandshake,
+}
+
+/** Fallbacks when an item has no topic: one icon + colour per stage, else one icon per domain. */
 const STAGE: Record<Stage, { icon: LucideIcon; tile: string }> = {
   planned: { icon: PencilRuler, tile: "bg-stage-planned-bg text-stage-planned" },
   underway: { icon: Construction, tile: "bg-stage-underway-bg text-stage-underway" },
@@ -16,8 +40,22 @@ const DOMAIN: Record<Domain, { icon: LucideIcon; tile: string }> = {
   representation: { icon: UserRound, tile: "bg-secondary text-secondary-foreground" },
 }
 
-export function ItemIcon({ stage, domain, className = "" }: { stage?: Stage; domain: Domain; className?: string }) {
-  const { icon: Icon, tile } = stage ? STAGE[stage] : DOMAIN[domain]
+export function ItemIcon({
+  topic,
+  stage,
+  domain,
+  className = "",
+}: {
+  topic?: TopicKey
+  stage?: Stage
+  domain: Domain
+  className?: string
+}) {
+  const { icon: Icon, tile } = topic
+    ? { icon: TOPIC_ICON[topic], tile: "bg-secondary text-secondary-foreground" }
+    : stage
+      ? STAGE[stage]
+      : DOMAIN[domain]
   return (
     <span aria-hidden className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${tile} ${className}`}>
       <Icon className="size-5" strokeWidth={1.75} />

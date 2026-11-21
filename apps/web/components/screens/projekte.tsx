@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { CalendarClock, ChevronRight, Clock, MapPin, MessageCircle } from "lucide-react"
-import { addDaysIso, todayIso, type ListItem, type NextUp, type Scope, type Stage } from "@workspace/shared-kernel"
+import { addDaysIso, todayIso, TOPIC_LABEL, TOPICS, type ListItem, type NextUp, type Scope, type Step, type TopicKey } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -16,7 +16,8 @@ import {
 } from "@workspace/ui/components/dropdown-menu"
 import { Empty, EmptyDescription, EmptyHeader } from "@workspace/ui/components/empty"
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
-import { AreaMap, DOT } from "@/components/area-map"
+import { AreaMap } from "@/components/area-map"
+import { TOPIC_ICON } from "@/components/item-icon"
 import { InfiniteRows, ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
 import { ScreenError, ScreenSkeleton, StaleNote, Stand } from "@/components/screen-state"
@@ -26,17 +27,27 @@ type Data = { items: ListItem[]; nextUp: NextUp[]; papers: ListItem[]; stand: st
 type JoinData = { live: ListItem[]; plans: ListItem[] }
 
 const SCOPES: Scope[] = ["near", "bezirk", "city"]
-type Category = "all" | "planned" | "underway" | "done" | "papers"
-const CATEGORIES: Category[] = ["all", "planned", "underway", "done", "papers"]
+/** Filter buckets: the steps, plus "info" for updates from the office that are no step at all. */
+type Bucket = Step | "info"
+/** Questions are their own track, so they sit apart from the ladder in the filter. */
+const LADDER: Bucket[] = ["gefordert", "beratung", "entschieden", "umsetzung", "fertig", "info"]
+/** Order of the sections in the "Alles" view: what affects you now first. */
+const SECTIONS: Bucket[] = ["umsetzung", "beratung", "gefordert", "entschieden", "fragen", "fertig", "info"]
 type Period = "30" | "180" | "365" | "all"
 const PERIODS: Period[] = ["30", "180", "365", "all"]
-/** In the "Alles" view each section shows this many, with a link to see the whole category. */
+/** In the "Alles" view each section shows this many, with a link to see the whole bucket. */
 const PREVIEW = 5
+
+const CHIP =
+  "h-10 min-h-11 flex-none gap-1.5 rounded-full border bg-card px-3.5 text-sm data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
+
+const bucketOf = (i: ListItem): Bucket => i.step ?? "info"
 
 export function ProjekteScreen() {
   const { area, m, t, openSheet } = useApp()
   const [scope, setScope] = React.useState<Scope>("near")
-  const [category, setCategory] = React.useState<Category>("all")
+  const [topic, setTopic] = React.useState<TopicKey | "all">("all")
+  const [step, setStep] = React.useState<Bucket | "all">("all")
   const [period, setPeriod] = React.useState<Period>("365")
   const a = area!
   const { data, error, loading, stale, reload } = useScreen<Data>(`/api/screens/projekte?${areaQuery(a, { scope })}`)
@@ -46,25 +57,23 @@ export function ProjekteScreen() {
   const cutoff = period === "all" ? "" : addDaysIso(todayIso(), -Number(period))
   const inPeriod = (i: ListItem) => !cutoff || i.ongoing || !i.date || i.date >= cutoff
   const items = data?.items ?? []
-  const lists: Record<Exclude<Category, "all">, ListItem[]> = {
-    planned: items.filter((i) => i.stage === "planned"),
-    underway: items.filter((i) => i.stage === "underway"),
-    done: items.filter((i) => i.stage === "done").filter(inPeriod),
-    papers: (data?.papers ?? []).filter(inPeriod),
-  }
-  const hints: Record<Exclude<Category, "all">, string> = {
-    planned: m.plannedHint,
-    underway: m.worksHint,
-    done: m.doneHint,
-    papers: m.papersHint,
-  }
-  const total = lists.planned.length + lists.underway.length + lists.done.length + lists.papers.length
-  const mapItems = category === "all" || category === "papers" ? [...lists.planned, ...lists.underway, ...lists.done] : lists[category]
+  const all = [...items, ...(data?.papers ?? [])].filter(inPeriod)
+
+  // Each filter's counts follow the other filter, so a chip never promises items that aren't there.
+  const ofTopic = (k: TopicKey | "all") => (k === "all" ? all : all.filter((i) => i.topics?.includes(k)))
+  const ofStep = (list: ListItem[], b: Bucket | "all") => (b === "all" ? list : list.filter((i) => bucketOf(i) === b))
+  const topicCount = (k: TopicKey | "all") => ofStep(ofTopic(k), step).length
+  const stepCount = (b: Bucket | "all") => ofStep(ofTopic(topic), b).length
+  const visible = ofStep(ofTopic(topic), step)
+  const total = visible.length
+  const inBucket = (b: Bucket) => visible.filter((i) => bucketOf(i) === b)
+  const topics = TOPICS.filter((k) => k === topic || topicCount(k) > 0)
+  const ladder = LADDER.filter((b) => b === step || stepCount(b) > 0)
+  const mapItems = visible.filter((i) => i.point && i.stage)
 
   const join = joinData.data
   const joinTotal = join ? join.live.length + join.plans.length : 0
-  const count = (c: Category) => (c === "all" ? total : lists[c].length)
-  const open = (it: ListItem) => openSheet({ ...it.view, stage: it.view.stage ?? it.stage })
+  const open = (it: ListItem) => openSheet({ ...it.view, stage: it.view.stage ?? it.stage, topics: it.view.topics ?? it.topics })
 
   return (
     <div className="flex flex-col gap-4">
@@ -120,45 +129,82 @@ export function ProjekteScreen() {
             </Link>
           ) : null}
 
-          {/* Stage chips with counts double as the map legend; the period sits at the end. */}
-          <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-            <ToggleGroup
-              type="single"
-              value={category}
-              aria-label={m.categoryAria}
-              onValueChange={(v) => v && setCategory(v as Category)}
-              spacing={2}
-              className="flex-none"
-            >
-              {CATEGORIES.map((c) => (
-                <ToggleGroupItem
-                  key={c}
-                  value={c}
-                  className="h-10 min-h-11 flex-none gap-1.5 rounded-full border bg-card px-3.5 text-sm data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
-                >
-                  {c in DOT ? <span aria-hidden className={`size-2.5 rounded-full ${DOT[c as Stage]}`} /> : null}
-                  {m.category[c]}
-                  <span className="tabular-nums opacity-70">{count(c)}</span>
+          {/* Two filters, both visible: what it's about, then where it stands. */}
+          <div className="flex flex-col gap-1.5">
+            <p className="text-xs font-semibold text-muted-foreground">{m.topicTitle}</p>
+            <div className="-mx-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+              <ToggleGroup
+                type="single"
+                value={topic}
+                aria-label={m.topicAria}
+                onValueChange={(v) => setTopic((v || "all") as TopicKey | "all")}
+                spacing={2}
+                className="flex-none"
+              >
+                <ToggleGroupItem value="all" className={CHIP}>
+                  {m.topicAll}
+                  <span className="tabular-nums opacity-70">{topicCount("all")}</span>
                 </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="size-11 shrink-0 rounded-full" aria-label={`${m.timeAria}: ${m.time[period]}`}>
-                  <Clock aria-hidden />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="max-w-64">
-                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{m.timeHint}</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={period} onValueChange={(v) => setPeriod(v as Period)}>
-                  {PERIODS.map((p) => (
-                    <DropdownMenuRadioItem key={p} value={p} className="min-h-11">
-                      {m.time[p]}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                {topics.map((k) => {
+                  const Icon = TOPIC_ICON[k]
+                  return (
+                    <ToggleGroupItem key={k} value={k} className={CHIP} aria-label={t(TOPIC_LABEL[k].long)}>
+                      <Icon aria-hidden className="size-4" strokeWidth={1.75} />
+                      {t(TOPIC_LABEL[k].short)}
+                      <span className="tabular-nums opacity-70">{topicCount(k)}</span>
+                    </ToggleGroupItem>
+                  )
+                })}
+              </ToggleGroup>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <p className="text-xs font-semibold text-muted-foreground">{m.stepTitle}</p>
+            <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+              <ToggleGroup
+                type="single"
+                value={step}
+                aria-label={m.stepAria}
+                onValueChange={(v) => setStep((v || "all") as Bucket | "all")}
+                spacing={2}
+                className="flex-none"
+              >
+                <ToggleGroupItem value="all" className={CHIP}>
+                  {m.stepAll}
+                </ToggleGroupItem>
+                {step === "fragen" || stepCount("fragen") > 0 ? (
+                  <ToggleGroupItem value="fragen" className={`${CHIP} border-dashed`}>
+                    {m.stepChip.fragen}
+                    <span className="tabular-nums opacity-70">{stepCount("fragen")}</span>
+                  </ToggleGroupItem>
+                ) : null}
+                {ladder.length ? <span aria-hidden className="mx-0.5 h-6 w-px shrink-0 bg-border" /> : null}
+                {ladder.map((b) => (
+                  <ToggleGroupItem key={b} value={b} className={CHIP}>
+                    {m.stepChip[b]}
+                    <span className="tabular-nums opacity-70">{stepCount(b)}</span>
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon" className="size-11 shrink-0 rounded-full" aria-label={`${m.timeAria}: ${m.time[period]}`}>
+                    <Clock aria-hidden />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-w-64">
+                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{m.timeHint}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={period} onValueChange={(v) => setPeriod(v as Period)}>
+                    {PERIODS.map((p) => (
+                      <DropdownMenuRadioItem key={p} value={p} className="min-h-11">
+                        {m.time[p]}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
 
           <AreaMap items={mapItems} home={{ lat: a.lat, lon: a.lon }} zoom={scope === "near" ? 13.4 : scope === "bezirk" ? 12 : 10.5} />
@@ -193,24 +239,25 @@ export function ProjekteScreen() {
             </Empty>
           ) : null}
 
-          {category === "all"
-            ? (["planned", "underway", "done", "papers"] as const).map((c) =>
-                lists[c].length ? (
-                  <Section key={c} title={m.sectionTitle[c]} hint={hints[c]} count={lists[c].length}>
-                    <ListRows items={lists[c].slice(0, PREVIEW)} />
-                    {lists[c].length > PREVIEW ? (
-                      <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => setCategory(c)}>
-                        {m.showAll(lists[c].length)}
+          {step === "all"
+            ? SECTIONS.map((b) => {
+                const list = inBucket(b)
+                return list.length ? (
+                  <Section key={b} title={m.stepSection[b]} hint={m.stepHint[b]} count={list.length}>
+                    <ListRows items={list.slice(0, PREVIEW)} />
+                    {list.length > PREVIEW ? (
+                      <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => setStep(b)}>
+                        {m.showAll(list.length)}
                         <ChevronRight aria-hidden />
                       </Button>
                     ) : null}
                   </Section>
                 ) : null
-              )
+              })
             : (
-              <Section title={m.sectionTitle[category]} hint={hints[category]} count={lists[category].length}>
-                {lists[category].length ? (
-                  <InfiniteRows items={lists[category]} />
+              <Section title={m.stepSection[step]} hint={m.stepHint[step]} count={visible.length}>
+                {visible.length ? (
+                  <InfiniteRows items={visible} />
                 ) : (
                   <Empty className="border">
                     <EmptyHeader>
