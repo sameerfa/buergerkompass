@@ -7,6 +7,7 @@ import * as XLSX from "xlsx"
 import { parseAddress } from "../packages/domains/area/src/index"
 import { parseSalary, estimate } from "../packages/domains/budget/src/index"
 import { parseFeed } from "../packages/domains/decisions/src/ingest"
+import { glossaryKind } from "../packages/domains/decisions/src/kinds"
 import { isPublicRecipient, parseGrants } from "../packages/domains/funding/src/ingest"
 import { deDate, planName } from "../packages/domains/projects/src/ingest"
 import { constituencyNo, fractionName, parseMemberTable } from "../packages/domains/representation/src/ingest"
@@ -96,4 +97,20 @@ test("Wikipedia member table: columns by header, hidden sort keys, rowspans", ()
   assert.equal(out[2]?.constituencyNo, "1")
   assert.equal(out[2]?.listPosition, null)
   assert.equal(out[3]?.constituencyNo, null)
+})
+
+// Every paper type seen in the live bv-hh feed (Nov 2026) must get a plain-language label without AI;
+// prefix order matters, so check the tricky ones land on the right entry.
+test("paper types: all live kinds have a plain label", () => {
+  const live = [
+    "Mitteilungsvorlage Bezirksamt", "Mitteilungsvorlage vorsitzendes Mitglied", "Mitteilung öffentlich", "Vorlage öffentlich",
+    "Antrag öffentlich", "Antrag", "Kleine Anfrage nach § 24 BezVG", "Beschlussempfehlung Ausschuss", "Anfrage nach § 27 BezVG",
+    "gemeinsamer Antrag", "Dringlichkeitsantrag", "Kleine Anfrage gem. § 24 BezVG", "Antwort zu Anfragen",
+    "Antwort/Stellungnahme gem. § 27 BezVG", "Beschlussvorlage", "Große Anfrage nach § 24 BezVG", "Eingabe",
+  ]
+  for (const k of live) assert.ok(glossaryKind(k), k)
+  assert.equal(glossaryKind("Mitteilungsvorlage Bezirksamt")?.label.de, "Info vom Bezirksamt")
+  assert.equal(glossaryKind("Mitteilungsvorlage vorsitzendes Mitglied")?.label.de, "Info von der Vorsitzenden")
+  assert.equal(glossaryKind("Große Anfrage nach § 24 BezVG")?.label.de, "Große Frage an das Amt")
+  assert.equal(glossaryKind("Beschlussvorlage")?.label.de, "Vorschlag zum Abstimmen")
 })
