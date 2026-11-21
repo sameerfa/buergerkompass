@@ -32,9 +32,13 @@ export function deDate(v?: string): string | null {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null
 }
 
-/** "Barmbek-Nord44" → "Barmbek-Nord 44", "Hamm3" → "Hamm 3" */
+/** "Barmbek-Nord44" → "Barmbek-Nord 44", "Marienthal37-Eilbek16" → "Marienthal 37 / Eilbek 16" */
 export function planName(raw: string): string {
-  return raw.replace(/\s*(\d+)\s*$/, " $1").trim()
+  return raw
+    .replace(/([A-Za-zÄÖÜäöüß])(\d)/g, "$1 $2")
+    .replace(/(\d)\s*-\s*(?=[A-Za-zÄÖÜäöüß])/g, "$1 / ")
+    .replace(/\s+/g, " ")
+    .trim()
 }
 
 const MAX_DRAFTS_PER_RUN = 25
@@ -133,6 +137,7 @@ export async function ingestBplaene() {
             target: items.id,
             set: {
               stage: "planned",
+              title: sql`excluded.title`,
               link: sql`excluded.link`,
               lat: sql`excluded.lat`,
               lon: sql`excluded.lon`,

@@ -56,6 +56,7 @@ test("grants: latest decision per INEZ wins, recoveries drop out", () => {
 test("source field helpers", () => {
   assert.equal(deDate("31.12.2026"), "2026-12-31")
   assert.equal(planName("Barmbek-Nord44"), "Barmbek-Nord 44")
+  assert.equal(planName("Marienthal37-Eilbek16"), "Marienthal 37 / Eilbek 16")
   assert.equal(fractionName("SPD (Hamburg 2025 - 2029)"), "SPD")
   assert.equal(constituencyNo("1 - Hamburg-Mitte (Bürgerschaftswahl Hamburg 2025)"), "1")
 })
