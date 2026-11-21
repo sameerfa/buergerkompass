@@ -2,9 +2,14 @@ import { channelsFor, surveysFor } from "@workspace/participation"
 import { projectsFor } from "@workspace/projects"
 import { standOf } from "@workspace/db/ops"
 
+import { refreshInBackground, SOURCES } from "@/lib/server/refresh"
 import { cached, handle, readArea } from "@/lib/server/http"
 
+// Long enough for the background refresh (after()) to finish an import.
+export const maxDuration = 300
+
 export async function GET(req: Request) {
+  refreshInBackground(SOURCES.dipas, SOURCES.bplaene)
   return handle(async () => {
     const a = readArea(new URL(req.url))
     const [surveys, projects, stand] = await Promise.all([

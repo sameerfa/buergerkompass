@@ -1,8 +1,13 @@
 import { mpsFor, partyCards, partyKey, seatsByParty, topicSource, TOPIC_LABELS, TOPIC_ORDER, type PartyKey } from "@workspace/representation"
 
+import { refreshInBackground, SOURCES } from "@/lib/server/refresh"
 import { cached, handle } from "@/lib/server/http"
 
+// Long enough for the background refresh (after()) to finish an import.
+export const maxDuration = 300
+
 export async function GET(req: Request) {
+  refreshInBackground(SOURCES.mandates)
   return handle(async () => {
     const wkBu = new URL(req.url).searchParams.get("wkBu")?.slice(0, 4) || null
     const [mps, seats] = await Promise.all([mpsFor(wkBu), seatsByParty()])

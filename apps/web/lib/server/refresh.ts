@@ -1,0 +1,43 @@
+import "server-only"
+
+import { after } from "next/server"
+import { ingestBezirke, ingestStreets } from "@workspace/area/ingest"
+import { ingestGrants } from "@workspace/funding/ingest"
+import { ingestDipas } from "@workspace/participation/ingest"
+import { draftNewProjects, ingestBaustellen, ingestBplaene } from "@workspace/projects/ingest"
+import { ingestMandates } from "@workspace/representation/ingest"
+import { isStale, markTried, triedWithin } from "@workspace/db/ops"
+
+const DAY = 24 * 3600 * 1000
+
+type Source = { id: string; maxAge: number; run: () => Promise<unknown> }
+
+/** Sources a screen depends on, with how old they may get before a visit refreshes them (ADR-003: daily tick + refresh on demand). */
+export const SOURCES = {
+  bezirke: { id: "area:bezirke", maxAge: 365 * DAY, run: () => ingestBezirke(true) },
+  streets: { id: "area:streets", maxAge: 30 * DAY, run: () => ingestStreets(true) },
+  baustellen: { id: "projects:baustellen", maxAge: 2 * DAY, run: async () => { await ingestBaustellen(); await draftNewProjects() } },
+  bplaene: { id: "projects:bplaene", maxAge: 2 * DAY, run: () => ingestBplaene() },
+  dipas: { id: "participation:dipas", maxAge: 2 * DAY, run: () => ingestDipas() },
+  mandates: { id: "representation:mandates", maxAge: 8 * DAY, run: () => ingestMandates(true) },
+  grants: { id: "funding:grants", maxAge: 8 * DAY, run: () => ingestGrants(true) },
+} satisfies Record<string, Source>
+
+/**
+ * After the response is sent, refresh any of these sources that are missing or too old.
+ * The visitor never waits; a failing source is retried at most every 15 minutes.
+ * This is also how a fresh deployment fills its database: the first visit loads the data.
+ */
+export function refreshInBackground(...sources: Source[]) {
+  after(async () => {
+    for (const s of sources) {
+      try {
+        if (!(await isStale(s.id, s.maxAge)) || (await triedWithin(s.id, 15 * 60 * 1000))) continue
+        await markTried(s.id)
+        await s.run()
+      } catch (e) {
+        console.error(`[refresh] ${s.id}:`, e instanceof Error ? e.message : e)
+      }
+    }
+  })
+}

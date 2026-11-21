@@ -12,7 +12,7 @@ pnpm db:migrate                        # creates PostGIS + all tables
 pnpm dev                               # http://localhost:3000
 ```
 
-No city data yet? Either call the daily tick once (`curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/daily`)
+No city data yet? Open the app once (the first screen visit loads its sources), call the daily tick (`curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/daily`)
 or, against a **local** Postgres only, load the Musterweg 1 fixture: `pnpm seed:dev`.
 
 Checks: `pnpm typecheck`, `pnpm test` (parsers for every outside format), `pnpm build`.
@@ -24,8 +24,9 @@ Checks: `pnpm typecheck`, `pnpm test` (parsers for every outside format), `pnpm 
   rounded to ~100 m plus area keys (ADR-004).
 - **Screens** read `GET /api/screens/{projekte,mitreden,steuergeld,parteien}`, cached at Vercel's edge per rounded point.
   The tax estimate runs on the phone; the salary never leaves it.
-- **Data** comes in once a day via Vercel Cron → `/api/cron/daily` (ADR-003). Council papers (bv-hh) also refresh on
-  demand when older than an hour. Every source logs its last run in `ops.source_runs`; the screens show "Stand".
+- **Data** comes in once a day via Vercel Cron → `/api/cron/daily` (ADR-003), and on demand: a screen request whose
+  sources are missing or too old refreshes them after the response (`after()`), so a fresh deployment fills itself on
+  the first visit. Council papers (bv-hh) refresh when older than an hour. Every source logs its last run in `ops.source_runs`; the screens show "Stand".
 - **Drafts** (ADR-006): with `OPENAI_API_KEY`, construction sites and council papers get plain-language drafts at
   ingest, labelled "automatisch zusammengefasst". Never for DIPAS texts (licence) or party positions.
 

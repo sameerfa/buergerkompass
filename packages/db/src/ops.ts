@@ -63,3 +63,12 @@ export async function triedWithin(id: string, ms: number): Promise<boolean> {
   const at = rows[0]?.at
   return Boolean(at && Date.now() - at.getTime() < ms)
 }
+
+/** Claims a source for refreshing so concurrent visitors don't all start the same import. */
+export async function markTried(id: string): Promise<void> {
+  const now = new Date()
+  await db()
+    .insert(sourceRuns)
+    .values({ id, lastRunAt: now })
+    .onConflictDoUpdate({ target: sourceRuns.id, set: { lastRunAt: now } })
+}
