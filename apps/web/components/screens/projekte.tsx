@@ -134,7 +134,8 @@ export function ProjekteScreen() {
                 <ToggleGroupItem
                   key={c}
                   value={c}
-                  className="h-10 min-h-11 flex-none gap-1.5 rounded-full border bg-card px-3.5 text-sm data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
+                  data-empty={c !== "all" && count(c) === 0 ? "" : undefined}
+                  className="h-10 min-h-11 flex-none gap-1.5 rounded-full border bg-card px-3.5 text-sm data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[empty]:data-[state=off]:border-dashed data-[empty]:data-[state=off]:text-muted-foreground"
                 >
                   {c in DOT ? <span aria-hidden className={`size-2.5 rounded-full ${DOT[c as Stage]}`} /> : null}
                   {m.category[c]}

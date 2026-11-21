@@ -25,6 +25,10 @@ type BaustelleProps = {
 }
 
 type BplanProps = { plan?: string; hotlink_iv?: string; feststellung?: string }
+type BplanFestProps = { geltendes_planrecht?: string; planrecht?: string; begruendung?: string; feststellungsdatum?: string }
+
+/** Finished plans are shown this long after they took effect (same window as other finished items). */
+const DONE_YEARS = 2
 
 /** "01.04.2020" → "2020-04-01" */
 export function deDate(v?: string): string | null {
@@ -32,9 +36,14 @@ export function deDate(v?: string): string | null {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null
 }
 
-/** "Barmbek-Nord44" → "Barmbek-Nord 44", "Marienthal37-Eilbek16" → "Marienthal 37 / Eilbek 16" */
+/**
+ * "Barmbek-Nord44" → "Barmbek-Nord 44", "Marienthal37-Eilbek16" → "Marienthal 37 / Eilbek 16",
+ * "Blankenese20(1Aend)" → "Blankenese 20 (1. Änderung)", "Barmbek-Nord45(Aufhebung)" → "Barmbek-Nord 45 (Aufhebung)"
+ */
 export function planName(raw: string): string {
   return raw
+    .replace(/\((\d+)\s*Aend\)/g, "($1. Änderung)")
+    .replace(/\s*\(/g, " (")
     .replace(/([A-Za-zÄÖÜäöüß])(\d)/g, "$1 $2")
     .replace(/(\d)\s*-\s*(?=[A-Za-zÄÖÜäöüß])/g, "$1 / ")
     .replace(/\s+/g, " ")
@@ -136,7 +145,8 @@ export async function ingestBplaene() {
           .onConflictDoUpdate({
             target: items.id,
             set: {
-              stage: "planned",
+              // A plan already in force (ends_on = date it took effect) stays done.
+              stage: sql`case when ${items.endsOn} is not null then 'done' else 'planned' end`,
               title: sql`excluded.title`,
               link: sql`excluded.link`,
               lat: sql`excluded.lat`,
@@ -154,10 +164,77 @@ export async function ingestBplaene() {
     await db()
       .update(items)
       .set({ goneAt: runStart, stage: "done" })
-      .where(and(eq(items.source, "bplan"), lt(items.lastSeen, runStart), isNull(items.goneAt)))
+      .where(and(eq(items.source, "bplan"), lt(items.lastSeen, runStart), isNull(items.goneAt), isNull(items.endsOn)))
     await fillBezirk()
     return n
   })
+}
+
+/**
+ * Development plans that took effect in the last two years (bplaene/hh_hh_festgestellt, ~3000 in total
+ * back to the 1950s). Same id as the in-progress plan, so a plan moves from "planned" to "done".
+ * The API's CQL rejects comparisons on this date-shaped string field, so filter by year with LIKE.
+ */
+export async function ingestBplaeneFestgestellt() {
+  return track("projects:bplaene-fest", async () => {
+    const runStart = new Date()
+    const today = runStart.toISOString().slice(0, 10)
+    const cutoff = addYearsIso(today, -DONE_YEARS)
+    const years = Array.from({ length: DONE_YEARS + 1 }, (_, i) => Number(cutoff.slice(0, 4)) + i)
+    const filter = years.map((y) => `feststellungsdatum LIKE '${y}%'`).join(" OR ")
+    const url = `${HH_API}/bplaene/collections/hh_hh_festgestellt/items?f=json&limit=500&filter-lang=cql2-text&filter=${encodeURIComponent(filter)}`
+    let n = 0
+    for await (const page of ogcFeatures<BplanFestProps>(url)) {
+      for (const f of page) {
+        const p = f.properties
+        const plan = p.geltendes_planrecht
+        const inForce = p.feststellungsdatum?.slice(0, 10)
+        if (!f.geometry || !plan || !inForce || inForce < cutoff || inForce > today) continue
+        const gj = JSON.stringify(f.geometry)
+        const geom = sql`ST_SetSRID(ST_GeomFromGeoJSON(${gj}), 4326)`
+        const pt = sql`ST_PointOnSurface(ST_SetSRID(ST_GeomFromGeoJSON(${gj}), 4326))`
+        await db()
+          .insert(items)
+          .values({
+            id: `bp:${plan}`,
+            source: "bplan",
+            stage: "done",
+            title: planName(plan),
+            endsOn: inForce,
+            link: p.planrecht ?? null,
+            lat: sql`ST_Y(${pt})` as unknown as number,
+            lon: sql`ST_X(${pt})` as unknown as number,
+            geom: geom as unknown as string,
+            props: p as Record<string, unknown>,
+            lastSeen: runStart,
+          })
+          .onConflictDoUpdate({
+            target: items.id,
+            set: {
+              stage: "done",
+              title: sql`excluded.title`,
+              endsOn: sql`excluded.ends_on`,
+              link: sql`excluded.link`,
+              lat: sql`excluded.lat`,
+              lon: sql`excluded.lon`,
+              geom: sql`excluded.geom`,
+              props: sql`excluded.props`,
+              lastSeen: runStart,
+              goneAt: null,
+            },
+          })
+        n++
+      }
+    }
+    if (n === 0) throw new Error("no finished development plans returned")
+    await fillBezirk()
+    return n
+  })
+}
+
+/** "2026-11-21", -2 → "2024-11-21" */
+function addYearsIso(iso: string, years: number): string {
+  return `${Number(iso.slice(0, 4)) + years}${iso.slice(4)}`
 }
 
 /** Bezirk via the polygons from the Area domain's table (same database, read-only join). */

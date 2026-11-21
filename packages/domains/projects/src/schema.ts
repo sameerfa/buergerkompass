@@ -6,7 +6,8 @@ export const projects = pgSchema("projects")
 
 /**
  * Construction sites (Bauweiser, baustellen/baustelle) and development plans in progress
- * (bplaene/prosin_imverfahren). Both dl-de/by-2.0, "Freie und Hansestadt Hamburg".
+ * (bplaene/prosin_imverfahren) plus plans that took effect recently (bplaene/hh_hh_festgestellt;
+ * ends_on = the date the plan took effect). All dl-de/by-2.0, "Freie und Hansestadt Hamburg".
  * Items that disappear from the source are kept with gone_at set: that is how "Schon da" works.
  */
 export const items = projects.table(

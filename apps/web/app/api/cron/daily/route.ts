@@ -3,7 +3,7 @@ import { ingestBezirke, ingestStreets } from "@workspace/area/ingest"
 import { draftNewKinds, draftNewPapers, refreshVisitedFeeds } from "@workspace/decisions/ingest"
 import { ingestGrants } from "@workspace/funding/ingest"
 import { ingestDipas } from "@workspace/participation/ingest"
-import { draftNewProjects, ingestBaustellen, ingestBplaene } from "@workspace/projects/ingest"
+import { draftNewProjects, ingestBaustellen, ingestBplaene, ingestBplaeneFestgestellt } from "@workspace/projects/ingest"
 import { ingestMandates } from "@workspace/representation/ingest"
 
 // The daily tick (ADR-003): Vercel Cron calls this once a day with CRON_SECRET.
@@ -16,6 +16,7 @@ const STEPS: [string, () => Promise<unknown>][] = [
   ["area:streets", () => ingestStreets()],
   ["projects:baustellen", () => ingestBaustellen()],
   ["projects:bplaene", () => ingestBplaene()],
+  ["projects:bplaene-fest", () => ingestBplaeneFestgestellt()],
   ["participation:dipas", () => ingestDipas()],
   ["representation:mandates", () => ingestMandates()],
   ["decisions:feeds", () => refreshVisitedFeeds()],

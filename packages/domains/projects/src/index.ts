@@ -45,9 +45,10 @@ function orgLabel(org: string | null): Localized | undefined {
 
 function statusOf(r: Row, today: string): DetailView["status"] {
   if (r.source === "bplan") {
-    return r.stage === "done"
-      ? { label: { de: "Verfahren abgeschlossen", en: "Procedure finished" }, tone: "neutral" }
-      : { label: { de: "Wird noch geplant", en: "Still being planned" }, tone: "neutral" }
+    if (r.stage !== "done") return { label: { de: "Wird noch geplant", en: "Still being planned" }, tone: "neutral" }
+    if (!r.endsOn) return { label: { de: "Verfahren abgeschlossen", en: "Procedure finished" }, tone: "neutral" }
+    const m = formatDate(r.endsOn, "month")
+    return { label: { de: `Gilt seit ${m.de}`, en: `In force since ${m.en}` }, tone: "neutral" }
   }
   if (r.stage === "done") {
     const when = r.endsOn ?? r.goneAt?.toISOString().slice(0, 10)
@@ -70,21 +71,30 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
   const dist = formatDistance(r.dist)
   const draft = Boolean(r.about) && !r.reviewed
   if (r.source === "bplan") {
+    const done = r.stage === "done"
     const view: DetailView = {
       ref: { domain: "projects", id: r.id },
       kind: { de: `Bebauungsplan · ${r.title}`, en: `Development plan · ${r.title}` },
       title: r.title,
       status: statusOf(r, today),
-      about: {
-        de: "Ein Bebauungsplan legt fest, was auf einer Fläche gebaut werden darf. Dieser ist noch in Arbeit, gebaut wird hier noch nichts.",
-        en: "A development plan sets out what may be built on an area. This one is still being drawn up, nothing is being built yet.",
-      },
-      forYou: {
-        de: "Solange ein Plan in Arbeit ist, kannst du oft mitreden. Ob gerade ein Entwurf ausliegt, steht auf der Seite der Stadt.",
-        en: "While a plan is in progress you can often have a say. Whether a draft is open for comments right now is on the city's page.",
-      },
+      about: done
+        ? {
+            de: "Ein Bebauungsplan legt fest, was auf einer Fläche gebaut werden darf. Dieser ist fertig und gilt jetzt: Bauanträge hier richten sich nach ihm.",
+            en: "A development plan sets out what may be built on an area. This one is finished and now in force: building applications here must follow it.",
+          }
+        : {
+            de: "Ein Bebauungsplan legt fest, was auf einer Fläche gebaut werden darf. Dieser ist noch in Arbeit, gebaut wird hier noch nichts.",
+            en: "A development plan sets out what may be built on an area. This one is still being drawn up, nothing is being built yet.",
+          },
+      forYou: done
+        ? undefined
+        : {
+            de: "Solange ein Plan in Arbeit ist, kannst du oft mitreden. Ob gerade ein Entwurf ausliegt, steht auf der Seite der Stadt.",
+            en: "While a plan is in progress you can often have a say. Whether a draft is open for comments right now is on the city's page.",
+          },
       facts: [
         { label: { de: "Name des Plans", en: "Plan name" }, value: same(r.title) },
+        ...(done && r.endsOn ? [{ label: { de: "Gilt seit", en: "In force since" }, value: formatDate(r.endsOn) }] : []),
         ...(r.bezirk ? [{ label: { de: "Welcher Bezirk?", en: "Which district?" }, value: same(r.bezirk) }] : []),
         { label: { de: "Wie weit weg?", en: "How far away?" }, value: dist },
       ],
@@ -100,7 +110,7 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
       point: { lat: r.lat, lon: r.lon },
       distanceM: r.dist,
       scope: scopeOf(r),
-      date: r.firstSeen.toISOString().slice(0, 10),
+      date: r.endsOn ?? r.firstSeen.toISOString().slice(0, 10),
       ongoing: r.stage === "planned",
     }
   }
@@ -166,7 +176,7 @@ function scopeOf(r: Row): Scope {
 
 /**
  * One query per screen (ADR-004): everything in the radius, plus the Bezirk or the whole city
- * when asked. Finished items older than 2 years drop out. Also returns "Als Nächstes bei dir":
+ * when asked. Finished items older than 2 years (gone from the source, or ended / in force) drop out. Also returns "Als Nächstes bei dir":
  * works starting or ending in the next 3 weeks within the radius.
  */
 export async function projectsFor(opts: {
@@ -184,7 +194,9 @@ export async function projectsFor(opts: {
   const rows = await db()
     .select({ item: items, dist, inBezirk })
     .from(items)
-    .where(sql`${where} and (${items.goneAt} is null or ${items.goneAt} > now() - interval '2 years')`)
+    .where(
+      sql`${where} and (${items.stage} <> 'done' or coalesce(${items.goneAt}, ${items.endsOn}::timestamptz, now()) > now() - interval '2 years')`
+    )
     .orderBy(dist)
     .limit(1500)
   const today = todayIso()
