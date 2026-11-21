@@ -17,6 +17,6 @@ export async function GET(req: Request) {
       localGrants({ stadtteil: a.stadtteil, street: a.street }),
       standOf("funding:"),
     ])
-    return cached({ district, local, stand: stand?.toISOString() ?? null }, 3600)
+    return cached({ district, local, stand: stand?.toISOString() ?? null }, stand ? 3600 : 0)
   })
 }

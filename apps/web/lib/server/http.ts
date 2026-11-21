@@ -26,10 +26,15 @@ export function readArea(url: URL) {
   }
 }
 
-/** Cached at Vercel's edge per URL: 15 min fresh, then served stale for a day while refreshing. */
+/**
+ * Cached at Vercel's edge per URL: 15 min fresh, then served stale for a day while refreshing.
+ * Pass sMaxAge 0 while a screen's sources haven't loaded yet, so an empty first answer isn't cached.
+ */
 export function cached(data: unknown, sMaxAge = 900) {
   return NextResponse.json(data, {
-    headers: { "Cache-Control": `public, s-maxage=${sMaxAge}, stale-while-revalidate=86400` },
+    headers: {
+      "Cache-Control": sMaxAge > 0 ? `public, s-maxage=${sMaxAge}, stale-while-revalidate=86400` : "no-store",
+    },
   })
 }
 

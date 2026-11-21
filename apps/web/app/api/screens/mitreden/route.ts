@@ -24,6 +24,6 @@ export async function GET(req: Request) {
       plans,
       channels: channelsFor(a.bezirk, a.stadtteil),
       stand: stand?.toISOString() ?? null,
-    })
+    }, stand ? undefined : 0)
   })
 }

@@ -17,6 +17,6 @@ export async function GET(req: Request) {
       a.street ? papersFor({ scope: a.scope, bezirk: a.bezirk, stadtteil: a.stadtteil, street: a.street }) : Promise.resolve([]),
       standOf("projects:"),
     ])
-    return cached({ items: projects.items, nextUp: projects.nextUp, papers, stand: stand?.toISOString() ?? null })
+    return cached({ items: projects.items, nextUp: projects.nextUp, papers, stand: stand?.toISOString() ?? null }, stand ? undefined : 0)
   })
 }
