@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { ChevronDown, ExternalLink } from "lucide-react"
-import type { ListItem, Localized } from "@workspace/shared-kernel"
+import { TOPIC_LABEL, type ListItem, type Localized, type TopicKey } from "@workspace/shared-kernel"
 import { BUDGET_SOURCE, CALC_ROUGH, estimate, parseSalary } from "@workspace/budget"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card"
@@ -17,6 +17,7 @@ import { areaQuery, useScreen } from "@/lib/use-screen"
 
 type Data = {
   district: { year: number; count: number; sum: number; sumLabel: Localized } | null
+  breakdown: { year: number; topics: { key: TopicKey | "other"; sum: number; count: number }[]; top: ListItem[] } | null
   local: ListItem[]
   guess: Guess | null
   stand: string | null
@@ -39,6 +40,8 @@ export function SteuergeldScreen() {
   const max = Math.max(...e.byArea.map((x) => x.amount), 1)
   const school = e.byArea.find((x) => x.key === "schule")
   const { data } = useScreen<Data>(`/api/screens/steuergeld?${areaQuery(a)}`)
+  const breakdown = data?.breakdown ?? null
+  const topicMax = Math.max(...(breakdown?.topics.map((x) => x.sum) ?? []), 1)
 
   return (
     <div className="flex flex-col gap-5">
@@ -133,10 +136,39 @@ export function SteuergeldScreen() {
       {data?.district ? (
         <Section title={m.inDistrict} hint={m.grantsWhat}>
           <Card className="py-4">
-            <CardContent className="px-4 text-sm">
-              {m.districtLine(a.bezirk, data.district.year, data.district.count, t(data.district.sumLabel))}
+            <CardContent className="flex flex-col gap-2 px-4 text-sm">
+              <p>{m.districtLine(a.bezirk, data.district.year, data.district.count, t(data.district.sumLabel))}</p>
+              <p className="text-muted-foreground">{m.grantsOnly}</p>
             </CardContent>
           </Card>
+          {breakdown && breakdown.topics.length ? (
+            <div className="flex flex-col gap-3">
+              <h3 className="text-sm font-semibold">{m.grantsByTopic}</h3>
+              <ul className="flex flex-col gap-3">
+                {breakdown.topics.map((x) => {
+                  const label = x.key === "other" ? m.grantsOther : t(TOPIC_LABEL[x.key].long)
+                  return (
+                    <li key={x.key} className="flex flex-col gap-1">
+                      <div className="flex justify-between gap-3 text-sm">
+                        <span>
+                          {label} <span className="text-muted-foreground">· {m.grantsCount(x.count)}</span>
+                        </span>
+                        <span className="font-semibold tabular-nums">{fmt(x.sum)}</span>
+                      </div>
+                      <Progress value={(x.sum / topicMax) * 100} aria-label={label} />
+                    </li>
+                  )
+                })}
+              </ul>
+              <p className="text-xs text-muted-foreground">{m.topicAuto}</p>
+            </div>
+          ) : null}
+          {breakdown && breakdown.top.length ? (
+            <div className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold">{m.grantsTop(breakdown.year)}</h3>
+              <ListRows items={breakdown.top} />
+            </div>
+          ) : null}
         </Section>
       ) : null}
 

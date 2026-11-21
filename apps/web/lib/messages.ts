@@ -131,6 +131,11 @@ export const messages = {
     districtLine: (bezirk: string, year: number, n: number, sum: string) =>
       `Das Bezirksamt ${bezirk} hat ${year} ${n.toLocaleString("de-DE")}-mal Geld an Vereine und Projekte vergeben, zusammen ${sum}.`,
     grantsWhat: "Geld, das Vereine und Projekte bekommen und nicht zurückzahlen müssen.",
+    grantsOnly: "Das ist nur Fördergeld für Vereine und Projekte, nicht der ganze Haushalt. Straßen, Schulen und Personal bezahlt die Stadt über andere Posten.",
+    grantsByTopic: "Wofür?",
+    grantsOther: "Ohne klares Thema",
+    grantsCount: (n: number) => `${n.toLocaleString("de-DE")} ${n === 1 ? "Zuschuss" : "Zuschüsse"}`,
+    grantsTop: (year: number) => `Die größten Zuschüsse ${year}`,
     grantsNear: "Beispiele aus deiner Nähe",
     grantsNearHint: "Gefunden über Stadtteil- und Straßennamen, also nicht vollständig.",
     grantsNone: "Noch keine Zuschüsse mit deinem Stadtteil im Namen gefunden.",
@@ -306,6 +311,11 @@ export const messages = {
     districtLine: (bezirk: string, year: number, n: number, sum: string) =>
       `In ${year} the ${bezirk} district office gave money to clubs and projects ${n.toLocaleString("en-GB")} times, ${sum} in total.`,
     grantsWhat: "Money clubs and projects get and don't have to pay back.",
+    grantsOnly: "This is only funding for clubs and projects, not the whole budget. Roads, schools and staff are paid from other items.",
+    grantsByTopic: "What for?",
+    grantsOther: "No clear topic",
+    grantsCount: (n: number) => `${n.toLocaleString("en-GB")} ${n === 1 ? "grant" : "grants"}`,
+    grantsTop: (year: number) => `The biggest grants in ${year}`,
     grantsNear: "Examples near you",
     grantsNearHint: "Found via neighbourhood and street names, so not complete.",
     grantsNone: "No grants naming your neighbourhood found yet.",

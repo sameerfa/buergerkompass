@@ -2,6 +2,7 @@ import { desc, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
 import { formatDate, same, type DetailView, type ListItem, type Localized } from "@workspace/shared-kernel"
 
+import { splitByTopic, type TopicShare } from "./breakdown"
 import { guessOptions, isoWeek, seedOf } from "./guess"
 import { grants } from "./schema"
 
@@ -77,6 +78,25 @@ export async function districtTotals(bezirk: string) {
   return { year, count: rows[0]?.n ?? 0, sum: rows[0]?.sum ?? 0, sumLabel: millions(rows[0]?.sum ?? 0) }
 }
 
+/** Your Bezirksamt's grants in the latest year: what for (by topic) and the 5 biggest. Always filled when totals are. */
+export async function districtBreakdown(bezirk: string): Promise<{ year: number; topics: TopicShare[]; top: ListItem[] } | null> {
+  const where = sql`${grants.authority} ilike ${"%bezirksamt%"} and ${grants.authority} ilike ${"%" + bezirk + "%"}`
+  const yr = await db().select({ y: sql<number | null>`max(${grants.year})` }).from(grants).where(where)
+  const year = yr[0]?.y
+  if (!year) return null
+  const inYear = sql`${where} and ${grants.year} = ${year}`
+  const [rows, top] = await Promise.all([
+    db().select({ purpose: grants.purpose, amount: grants.amount }).from(grants).where(inYear),
+    db()
+      .select()
+      .from(grants)
+      .where(sql`${inYear} and ${grants.amount} is not null and coalesce(${grants.purpose}, '') !~* 'datenschutzw'`)
+      .orderBy(desc(grants.amount))
+      .limit(5),
+  ])
+  return { year, topics: splitByTopic(rows), top: top.map(toListItem) }
+}
+
 function escapeRegex(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
@@ -103,6 +123,7 @@ export async function localGrants(opts: { stadtteil: string | null; street: stri
 }
 
 export { guessOptions, isoWeek, roundNice, seedOf } from "./guess"
+export { splitByTopic, type TopicShare } from "./breakdown"
 
 /** What the "Schätz mal" card needs. `amount` is the real sum; options are rounded ("ca."). */
 export type WeeklyGuess = { week: string; item: ListItem; amount: number; year: number | null; options: number[]; answer: number }

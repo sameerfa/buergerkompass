@@ -1,4 +1,4 @@
-import { districtTotals, localGrants, weeklyGuess } from "@workspace/funding"
+import { districtBreakdown, districtTotals, localGrants, weeklyGuess } from "@workspace/funding"
 import { todayIso } from "@workspace/shared-kernel"
 import { standOf } from "@workspace/db/ops"
 
@@ -14,12 +14,13 @@ export async function GET(req: Request) {
   refreshInBackground(SOURCES.grants)
   return handle(async () => {
     const a = readArea(new URL(req.url))
-    const [district, local, guess, stand] = await Promise.all([
+    const [district, breakdown, local, guess, stand] = await Promise.all([
       districtTotals(a.bezirk),
+      districtBreakdown(a.bezirk),
       localGrants({ stadtteil: a.stadtteil, street: a.street }),
       weeklyGuess(a.bezirk, todayIso()),
       standOf("funding:"),
     ])
-    return cached({ district, local, guess, stand: stand?.toISOString() ?? null }, stand ? 3600 : 0)
+    return cached({ district, breakdown, local, guess, stand: stand?.toISOString() ?? null }, stand ? 3600 : 0)
   })
 }
