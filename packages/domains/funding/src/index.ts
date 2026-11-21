@@ -77,6 +77,21 @@ export async function districtTotals(bezirk: string) {
   return { year, count: rows[0]?.n ?? 0, sum: rows[0]?.sum ?? 0, sumLabel: millions(rows[0]?.sum ?? 0) }
 }
 
+/** The 5 biggest grants of your Bezirksamt in the latest year: concrete examples, always filled when totals are. */
+export async function districtTopGrants(bezirk: string, limit = 5): Promise<{ year: number; items: ListItem[] } | null> {
+  const where = sql`${grants.authority} ilike ${"%bezirksamt%"} and ${grants.authority} ilike ${"%" + bezirk + "%"}`
+  const yr = await db().select({ y: sql<number | null>`max(${grants.year})` }).from(grants).where(where)
+  const year = yr[0]?.y
+  if (!year) return null
+  const rows = await db()
+    .select()
+    .from(grants)
+    .where(sql`${where} and ${grants.year} = ${year} and ${grants.amount} is not null and coalesce(${grants.purpose}, '') !~* 'datenschutzw'`)
+    .orderBy(desc(grants.amount))
+    .limit(limit)
+  return { year, items: rows.map(toListItem) }
+}
+
 function escapeRegex(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }

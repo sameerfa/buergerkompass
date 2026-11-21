@@ -17,6 +17,7 @@ import { areaQuery, useScreen } from "@/lib/use-screen"
 
 type Data = {
   district: { year: number; count: number; sum: number; sumLabel: Localized } | null
+  topGrants: { year: number; items: ListItem[] } | null
   local: ListItem[]
   guess: Guess | null
   stand: string | null
@@ -41,6 +42,7 @@ export function SteuergeldScreen() {
   const perMio = budget.totalNet > 0 ? e.hamburg / budget.totalNet : 0
   const school = budget.groups.find((g) => g.id === "schule")
   const { data } = useScreen<Data>(`/api/screens/steuergeld?${areaQuery(a)}`)
+  const topGrants = data?.topGrants ?? null
 
   return (
     <div className="flex flex-col gap-5">
@@ -131,6 +133,12 @@ export function SteuergeldScreen() {
               {m.districtLine(a.bezirk, data.district.year, data.district.count, t(data.district.sumLabel))}
             </CardContent>
           </Card>
+          {topGrants && topGrants.items.length ? (
+            <div className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold">{m.grantsTop(topGrants.year)}</h3>
+              <ListRows items={topGrants.items} />
+            </div>
+          ) : null}
         </Section>
       ) : null}
 

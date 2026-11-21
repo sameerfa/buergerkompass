@@ -1,4 +1,4 @@
-// "Schätz mal" on Heute: the question must be stable per week and never give the answer away by position.
+// Funding on Steuergeld: the weekly "Schätz mal" question.
 //   pnpm test
 import assert from "node:assert/strict"
 import { test } from "node:test"
@@ -34,3 +34,4 @@ test("same week and Bezirk → same seed", () => {
   assert.equal(seedOf("2026-W47:Altona"), seedOf("2026-W47:Altona"))
   assert.notEqual(seedOf("2026-W47:Altona"), seedOf("2026-W48:Altona"))
 })
+
