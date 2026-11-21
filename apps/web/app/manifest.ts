@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Bürgerkompass",
     short_name: "Bürgerkompass",
     description: "Was in deiner Gegend in Hamburg passiert, einfach erklärt.",
-    start_url: "/projekte",
+    start_url: "/heute",
     display: "standalone",
     background_color: "#ffffff",
     theme_color: "#ffffff",

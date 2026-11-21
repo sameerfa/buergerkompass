@@ -2,6 +2,7 @@ import { desc, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
 import { formatDate, same, type DetailView, type ListItem, type Localized } from "@workspace/shared-kernel"
 
+import { guessOptions, isoWeek, seedOf } from "./guess"
 import { grants } from "./schema"
 
 export { grants } from "./schema"
@@ -99,4 +100,31 @@ export async function localGrants(opts: { stadtteil: string | null; street: stri
     .orderBy(desc(grants.amount))
     .limit(limit)
   return rows.map(toListItem)
+}
+
+export { guessOptions, isoWeek, roundNice, seedOf } from "./guess"
+
+/** What the "Schätz mal" card needs. `amount` is the real sum; options are rounded ("ca."). */
+export type WeeklyGuess = { week: string; item: ListItem; amount: number; year: number | null; options: number[]; answer: number }
+
+/**
+ * One real grant from your Bezirksamt per week (same question for everyone in the Bezirk that week).
+ * Only grants with a readable purpose and a sum between 1.000 € and 1 Mio. €, last 2 years.
+ */
+export async function weeklyGuess(bezirk: string, todayIso: string): Promise<WeeklyGuess | null> {
+  const week = isoWeek(todayIso)
+  const where = sql`${grants.authority} ilike ${"%bezirksamt%"} and ${grants.authority} ilike ${"%" + bezirk + "%"}
+    and ${grants.amount} between 1000 and 1000000
+    and ${grants.year} >= extract(year from now())::int - 2
+    and length(coalesce(${grants.purpose}, '')) between 12 and 140
+    and coalesce(${grants.purpose}, '') !~* 'datenschutzw'`
+  const n = await db().select({ n: sql<number>`count(*)::int` }).from(grants).where(where)
+  const count = n[0]?.n ?? 0
+  if (!count) return null
+  const seed = seedOf(`${week}:${bezirk}`)
+  const rows = await db().select().from(grants).where(where).orderBy(grants.inez).limit(1).offset(seed % count)
+  const r = rows[0]
+  if (!r || r.amount == null) return null
+  const { options, answer } = guessOptions(r.amount, seed)
+  return { week, item: toListItem(r), amount: r.amount, year: r.year, options, answer }
 }
