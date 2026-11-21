@@ -5,33 +5,30 @@ import { ChevronRight, Info } from "lucide-react"
 import type { ListItem } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemFooter,
-  ItemGroup,
-  ItemTitle,
-} from "@workspace/ui/components/item"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@workspace/ui/components/item"
+import { ItemIcon } from "@/components/item-icon"
 import { useApp } from "@/components/providers"
 import { StatusBadge } from "@/components/status-badge"
 
-/** One row: tap opens the bottom sheet; the plain-language summary can be read in full right here. */
+/**
+ * One row, scannable at a glance: stage icon, short title, one line of facts, status.
+ * The plain-language summary lives in the bottom sheet, one tap away.
+ */
 export function ListRow({ item }: { item: ListItem }) {
   const { t, m, openSheet } = useApp()
-  const [open, setOpen] = React.useState(false)
   const v = item.view
-  const about = t(v.about)
 
   return (
-    <Item variant="outline" size="sm" className="bg-card">
-      <button type="button" className="flex min-h-11 w-full items-start gap-2.5 text-left" onClick={() => openSheet(v)}>
-        <ItemContent className="gap-1.5">
-          <ItemTitle className="w-auto leading-snug">{t(item.short) || v.title}</ItemTitle>
-          {item.sub ? <ItemDescription className="line-clamp-none">{t(item.sub)}</ItemDescription> : null}
+    <Item asChild variant="outline" size="sm" className="bg-card">
+      <button type="button" className="min-h-14 w-full text-left" onClick={() => openSheet({ ...v, stage: v.stage ?? item.stage })}>
+        <ItemMedia>
+          <ItemIcon stage={item.stage} domain={v.ref.domain} />
+        </ItemMedia>
+        <ItemContent className="min-w-0 gap-1">
+          <ItemTitle className="line-clamp-2 w-auto leading-snug">{t(item.short) || v.title}</ItemTitle>
+          {item.sub ? <ItemDescription className="line-clamp-1">{t(item.sub)}</ItemDescription> : null}
           {v.status || v.badges?.length ? (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
               {v.status ? (
                 <StatusBadge tone={item.stage && item.stage !== "underway" ? item.stage : v.status.tone}>{t(v.status.label)}</StatusBadge>
               ) : null}
@@ -43,22 +40,6 @@ export function ListRow({ item }: { item: ListItem }) {
           <ChevronRight aria-hidden className="text-muted-foreground" />
         </ItemActions>
       </button>
-      {about ? (
-        <ItemFooter className="flex-col items-start gap-1">
-          <ItemDescription className={open ? "line-clamp-none text-foreground/80" : "line-clamp-2 text-foreground/80"}>{about}</ItemDescription>
-          {about.length > 110 ? (
-            <Button
-              variant="link"
-              size="sm"
-              className="h-auto min-h-8 px-0"
-              aria-expanded={open}
-              onClick={() => setOpen((o) => !o)}
-            >
-              {open ? m.readLess : m.readMore}
-            </Button>
-          ) : null}
-        </ItemFooter>
-      ) : null}
     </Item>
   )
 }

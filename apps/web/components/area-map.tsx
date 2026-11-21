@@ -30,7 +30,7 @@ export function AreaMap({ items, home, zoom = 13.2 }: { items: ListItem[]; home:
             </MarkerContent>
           </MapMarker>
           {pins.map((p) => (
-            <MapMarker key={p.id} longitude={p.point!.lon} latitude={p.point!.lat} onClick={() => openSheet(p.view)}>
+            <MapMarker key={p.id} longitude={p.point!.lon} latitude={p.point!.lat} onClick={() => openSheet({ ...p.view, stage: p.view.stage ?? p.stage })}>
               <MarkerContent>
                 <button
                   type="button"

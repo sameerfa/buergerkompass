@@ -42,6 +42,8 @@ export type DetailView = {
   /** e.g. "Bebauungsplan · Hamm 3", "Zuschuss aus Steuergeld" */
   kind: Localized
   title: string
+  /** Set by the list that opens the sheet (ListItem.stage), so the sheet can show the stage steps. */
+  stage?: Stage
   status?: { label: Localized; tone: StatusTone }
   /** Funding adds this to Projects items, never a stage. */
   badges?: "grant"[]
