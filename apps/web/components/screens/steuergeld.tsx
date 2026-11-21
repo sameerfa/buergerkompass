@@ -3,13 +3,13 @@
 import * as React from "react"
 import { ChevronDown, ExternalLink } from "lucide-react"
 import type { ListItem, Localized } from "@workspace/shared-kernel"
-import { BUDGET_SOURCE, CALC_ROUGH, estimate, parseSalary } from "@workspace/budget"
+import { buildBudgetTree, CALC_ROUGH, estimate, HH2027_SOURCE, parseSalary } from "@workspace/budget"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@workspace/ui/components/collapsible"
 import { Input } from "@workspace/ui/components/input"
-import { Progress } from "@workspace/ui/components/progress"
 import { GuessCard, type Guess } from "@/components/guess-card"
+import { BudgetSurplus, BudgetTree } from "@/components/budget-tree"
 import { ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
 import { ScreenHeader, Stand } from "@/components/screen-state"
@@ -36,8 +36,10 @@ export function SteuergeldScreen() {
   const e = estimate(gross)
   const fmt = (n: number) =>
     new Intl.NumberFormat(lang === "de" ? "de-DE" : "en-GB", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n)
-  const max = Math.max(...e.byArea.map((x) => x.amount), 1)
-  const school = e.byArea.find((x) => x.key === "schule")
+  // Net budget 2027 (draft): what taxes pay after fees and refunds. Your share per Mio. € of it.
+  const budget = React.useMemo(() => buildBudgetTree(), [])
+  const perMio = budget.totalNet > 0 ? e.hamburg / budget.totalNet : 0
+  const school = budget.groups.find((g) => g.id === "schule")
   const { data } = useScreen<Data>(`/api/screens/steuergeld?${areaQuery(a)}`)
 
   return (
@@ -75,21 +77,13 @@ export function SteuergeldScreen() {
         <CardContent className="px-4 text-sm text-muted-foreground">{m.monthLine(fmt(e.perMonth), fmt(e.tax))}</CardContent>
       </Card>
 
-      <Section title={m.byArea}>
-        <ul className="flex flex-col gap-3">
-          {e.byArea.map((x) => (
-            <li key={x.key} className="flex flex-col gap-1">
-              <div className="flex justify-between gap-3 text-sm">
-                <span>{t(x.name)}</span>
-                <span className="font-semibold tabular-nums">{fmt(x.amount)}</span>
-              </div>
-              <Progress value={(x.amount / max) * 100} aria-label={t(x.name)} />
-            </li>
-          ))}
-        </ul>
+      <Section title={m.byArea} sub={m.hhSub} hint={m.hhHint}>
+        <BudgetTree nodes={budget.groups} perMio={perMio} />
+        <BudgetSurplus items={budget.surplus} />
         <p className="text-xs text-muted-foreground">
-          {t(BUDGET_SOURCE.label)}{" "}
-          <a href={BUDGET_SOURCE.url} target="_blank" rel="noreferrer" className="underline">
+          {m.hhNote}{" "}
+          {t(HH2027_SOURCE.label)}{" "}
+          <a href={HH2027_SOURCE.url} target="_blank" rel="noreferrer" className="underline">
             {m.srcLink}
           </a>
         </p>
@@ -127,7 +121,7 @@ export function SteuergeldScreen() {
       </Collapsible>
 
       <p className="text-sm">{m.budgetNote}</p>
-      {school ? <p className="text-sm">{m.schoolEnd(fmt(school.amount), a.school)}</p> : null}
+      {school ? <p className="text-sm">{m.schoolEnd(fmt(school.net * perMio), a.school)}</p> : null}
       <p className="text-sm font-semibold">{m.caveat}</p>
 
       {data?.district ? (
