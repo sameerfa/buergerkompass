@@ -1,0 +1,88 @@
+# Vercel Hobby only builds pushes made by the account owner (sameerfa).
+# Pushes and merges by anyone else get BLOCKED there, so this workflow asks
+# the Vercel API to deploy the same commit with the owner's token instead.
+# Vercel still runs the build; this job only triggers it.
+# Pushes by sameerfa are skipped here, because Vercel's Git integration
+# already deploys those.
+#
+# Needs one repo secret: VERCEL_TOKEN (created at vercel.com/account/tokens).
+
+name: Vercel deploy (collaborators)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: vercel-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  VERCEL_TEAM_ID: team_xNuQX8R5PvDFR6Tz1J5gljyN
+  VERCEL_PROJECT_ID: prj_7u8TqNBWrmZRXDuVfArBp4T1EggO
+
+jobs:
+  deploy:
+    # Skip owner pushes and PRs from forks (forks get no secrets).
+    if: >-
+      github.actor != 'sameerfa' &&
+      (github.event_name == 'push' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Vercel deployment
+        id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          GIT_REF: ${{ github.event_name == 'push' && github.ref_name || github.event.pull_request.head.ref }}
+          GIT_SHA: ${{ github.event_name == 'push' && github.sha || github.event.pull_request.head.sha }}
+          TARGET: ${{ github.event_name == 'push' && 'production' || '' }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Repo secret VERCEL_TOKEN is missing (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+          body=$(jq -n \
+            --arg project "$VERCEL_PROJECT_ID" \
+            --arg ref "$GIT_REF" \
+            --arg sha "$GIT_SHA" \
+            --arg target "$TARGET" \
+            '{name: "burgerkompass", project: $project,
+              gitSource: {type: "github", org: "sameerfa", repo: "burgerkompass", ref: $ref, sha: $sha}}
+             + (if $target == "" then {} else {target: $target} end)')
+
+          res=$(curl -sS -w '\n%{http_code}' -X POST \
+            "https://api.vercel.com/v13/deployments?teamId=${VERCEL_TEAM_ID}&forceNew=1" \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "$body")
+          code=$(echo "$res" | tail -n1)
+          json=$(echo "$res" | sed '$d')
+
+          if [ "$code" -ge 300 ]; then
+            echo "::error::Vercel API returned $code: $(echo "$json" | jq -c '.error // .')"
+            exit 1
+          fi
+
+          url="https://$(echo "$json" | jq -r .url)"
+          inspector=$(echo "$json" | jq -r '.inspectorUrl // empty')
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deploying ${TARGET:-preview} for $GIT_REF@${GIT_SHA:0:7}: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ -n "$inspector" ] && echo "Build logs: $inspector" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Post preview link on the PR
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.deploy.outputs.url }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh pr comment ${{ github.event.pull_request.number }} --repo "$GITHUB_REPOSITORY" \
+            --body "Vercel preview for ${SHA:0:7}: $URL"
