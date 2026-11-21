@@ -17,7 +17,10 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -33,7 +36,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       className={`${GeistSans.variable} ${GeistMono.variable} font-sans antialiased`}
     >
       <body>
-        <ThemeProvider defaultTheme="light" enableSystem={false}>
+        <ThemeProvider>
           <AppProviders lang={lang}>{children}</AppProviders>
           <Toaster />
         </ThemeProvider>

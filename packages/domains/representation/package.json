@@ -14,7 +14,8 @@
   "dependencies": {
     "@workspace/db": "workspace:*",
     "@workspace/shared-kernel": "workspace:*",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "^0.45.4",
+    "node-html-parser": "^9.0.7"
   },
   "devDependencies": {
     "@types/node": "^25.1.0",

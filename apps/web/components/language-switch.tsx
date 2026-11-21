@@ -20,11 +20,11 @@ export function LanguageSwitch({ lang, label }: { lang: Lang; label: string }) {
         router.refresh()
       }}
     >
-      <ToggleGroupItem value="de" className="min-h-11 px-4">
-        Deutsch
+      <ToggleGroupItem value="de" aria-label="Deutsch" lang="de" className="min-h-11 min-w-14 px-4 font-semibold">
+        DE
       </ToggleGroupItem>
-      <ToggleGroupItem value="en" className="min-h-11 px-4">
-        English
+      <ToggleGroupItem value="en" aria-label="English" lang="en" className="min-h-11 min-w-14 px-4 font-semibold">
+        EN
       </ToggleGroupItem>
     </ToggleGroup>
   )

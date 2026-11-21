@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { Button } from "@workspace/ui/components/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { LanguageSwitch } from "@/components/language-switch"
+import { ThemeSwitch } from "@/components/theme-switch"
 import { useApp } from "@/components/providers"
 import { ScreenHeader } from "@/components/screen-state"
 
@@ -66,9 +67,18 @@ export function ProfilScreen() {
       <Card>
         <CardHeader>
           <CardTitle>{m.language}</CardTitle>
+          <CardAction>
+            <LanguageSwitch lang={lang} label={m.language} />
+          </CardAction>
+        </CardHeader>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{m.appearance}</CardTitle>
         </CardHeader>
         <CardContent>
-          <LanguageSwitch lang={lang} label={m.language} />
+          <ThemeSwitch labels={m.theme} />
         </CardContent>
       </Card>
 

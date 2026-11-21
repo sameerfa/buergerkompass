@@ -1,5 +1,6 @@
 "use client"
 
+import { useTheme } from "next-themes"
 import type { ListItem, Stage } from "@workspace/shared-kernel"
 
 import { Map, MapControls, MapMarker, MarkerContent } from "@workspace/ui/components/map"
@@ -13,12 +14,13 @@ const DOT: Record<Stage, string> = {
 
 export function AreaMap({ items, home, zoom = 13.2 }: { items: ListItem[]; home: { lat: number; lon: number }; zoom?: number }) {
   const { openSheet, t, m } = useApp()
+  const { resolvedTheme } = useTheme()
   const pins = items.filter((i) => i.point && i.stage).slice(0, 80)
 
   return (
     <div className="flex flex-col gap-2">
       <div className="h-64 overflow-hidden rounded-xl border">
-        <Map center={[home.lon, home.lat]} zoom={zoom} theme="light">
+        <Map center={[home.lon, home.lat]} zoom={zoom} theme={resolvedTheme === "dark" ? "dark" : "light"}>
           <MapControls showZoom />
           <MapMarker longitude={home.lon} latitude={home.lat}>
             <MarkerContent>

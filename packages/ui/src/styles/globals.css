@@ -88,6 +88,17 @@
     --act-bg: #e7f4ec;
 }
 
+.dark {
+    --stage-planned: #e9b96e;
+    --stage-planned-bg: #3a2b14;
+    --stage-underway: #a9bbff;
+    --stage-underway-bg: #1d2752;
+    --stage-done: #d4d4d4;
+    --stage-done-bg: #2e2e2e;
+    --act: #86dca9;
+    --act-bg: #14301f;
+}
+
 @theme inline {
     --color-background: var(--background);
     --color-foreground: var(--foreground);

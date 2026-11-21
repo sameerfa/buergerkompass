@@ -1,35 +1,107 @@
 import { sql } from "drizzle-orm"
+import { parse, type HTMLElement } from "node-html-parser"
 import { db } from "@workspace/db"
 import { fetchJson } from "@workspace/db/http"
 import { isStale, track } from "@workspace/db/ops"
 
 import { mandates } from "./schema"
 
-/** abgeordnetenwatch: Hamburg = parliament 3, "Hamburg 2025 - 2029" = period 162. */
-export const PERIOD = 162
-const API = `https://www.abgeordnetenwatch.de/api/v2/candidacies-mandates?parliament_period=${PERIOD}&type=mandate&range_end=1000`
+/**
+ * Bürgerschaft members per constituency.
+ *
+ * abgeordnetenwatch's API refuses server requests (403, Nov 2026) and the Bürgerschaft's own member pages
+ * don't name the Wahlkreis. German Wikipedia's member list does (name, Fraktion, Listenplatz, Wahlkreis),
+ * read through the MediaWiki API. Names, parties and constituencies are facts; we don't copy Wikipedia prose.
+ */
+export const WIKI_PAGE = "Liste der Mitglieder der Hamburgischen Bürgerschaft (23. Wahlperiode)"
+const API = `https://de.wikipedia.org/w/api.php?action=parse&format=json&formatversion=2&prop=text&redirects=1&page=${encodeURIComponent(WIKI_PAGE)}`
 
-type Mandate = {
-  id: number
-  label?: string
-  politician?: { id?: number; label?: string; abgeordnetenwatch_url?: string }
-  electoral_data?: {
-    list_position?: number | null
-    mandate_won?: string | null
-    constituency?: { id?: number; label?: string } | null
-  } | null
-  fraction_membership?: { fraction?: { label?: string }; valid_until?: string | null }[] | null
-  end_date?: string | null
+export type MemberRow = {
+  name: string
+  party: string | null
+  listPosition: number | null
+  constituencyNo: string | null
+  constituencyLabel: string | null
+  articleUrl: string | null
 }
 
-/** "SPD (Hamburg 2025 - 2029)" → "SPD" */
-export function fractionName(label?: string): string | null {
-  return label ? label.replace(/\s*\(.*\)\s*$/, "").trim() : null
+const clean = (s: string) => s.replace(/\[\d+\]/g, "").replace(/\s+/g, " ").trim()
+
+/** Text of a cell without hidden sort keys and footnote markers. */
+function cellText(td: HTMLElement): string {
+  const copy = parse(td.innerHTML)
+  copy.querySelectorAll('[style*="display:none"], .sortkey, sup.reference').forEach((e) => e.remove())
+  return clean(copy.text)
 }
 
-/** "1 - Hamburg-Mitte (Bürgerschaftswahl Hamburg 2025)" → "1" */
-export function constituencyNo(label?: string | null): string | null {
-  return label?.match(/^\s*(\d+)\b/)?.[1] ?? null
+/** "Fraktion" can be "Grüne", "GRÜNE", "SPD" … ; "fraktionslos" stays as written. */
+export function normaliseParty(raw: string): string | null {
+  const p = raw.trim()
+  if (!p || p === "−" || p === "-") return null
+  if (/^gr(ü|ue)ne$/i.test(p)) return "GRÜNE"
+  return p
+}
+
+/**
+ * Parses the member table: finds the wikitable whose header has "Name", "Fraktion" and "Wahlkreis",
+ * maps columns by header text (so column order changes don't break it) and handles rowspans.
+ */
+export function parseMemberTable(html: string): MemberRow[] {
+  const root = parse(html)
+  for (const table of root.querySelectorAll("table")) {
+    const headerRow = table.querySelectorAll("tr").find((tr) => tr.querySelectorAll("th").length > 0)
+    if (!headerRow) continue
+    const headers = headerRow.querySelectorAll("th").map((th) => cellText(th).toLowerCase())
+    const col = (word: string) => headers.findIndex((h) => h.startsWith(word))
+    const iName = col("name")
+    const iParty = col("fraktion")
+    const iList = col("listenplatz")
+    const iWk = col("wahlkreis")
+    if (iName < 0 || iParty < 0 || iWk < 0) continue
+
+    const out: MemberRow[] = []
+    const carry: { cell: HTMLElement; left: number }[] = []
+    for (const tr of table.querySelectorAll("tr")) {
+      if (tr === headerRow) continue
+      const tds = tr.querySelectorAll("td")
+      if (!tds.length) continue
+      // Rebuild the full row, filling in cells that span down from earlier rows.
+      const cells: HTMLElement[] = []
+      let k = 0
+      for (let c = 0; c < headers.length; c++) {
+        const spanned = carry[c]
+        if (spanned && spanned.left > 0) {
+          cells[c] = spanned.cell
+          spanned.left--
+          continue
+        }
+        const td = tds[k++]
+        if (!td) break
+        cells[c] = td
+        const rs = Number(td.getAttribute("rowspan") ?? 1)
+        carry[c] = { cell: td, left: rs > 1 ? rs - 1 : 0 }
+      }
+      const nameCell = cells[iName]
+      if (!nameCell) continue
+      const name = cellText(nameCell)
+      if (!name) continue
+      const href = nameCell.querySelector("a")?.getAttribute("href")
+      const wk = cells[iWk] ? cellText(cells[iWk]!) : ""
+      const wkNo = wk.match(/^(\d{1,2})\b/)?.[1] ?? null
+      const listRaw = iList >= 0 && cells[iList] ? cellText(cells[iList]!) : ""
+      const listNo = Number(listRaw.replace(/^0+/, ""))
+      out.push({
+        name,
+        party: normaliseParty(cells[iParty] ? cellText(cells[iParty]!) : ""),
+        listPosition: Number.isFinite(listNo) && listNo > 0 ? listNo : null,
+        constituencyNo: wkNo,
+        constituencyLabel: wkNo ? wk.replace(/^(\d{1,2})\s*/, "$1 - ") : null,
+        articleUrl: href && href.startsWith("/wiki/") ? `https://de.wikipedia.org${href}` : null,
+      })
+    }
+    if (out.length >= 100) return out
+  }
+  return []
 }
 
 /** Mandates change rarely: weekly is enough. */
@@ -38,22 +110,21 @@ export async function ingestMandates(force = false) {
     return { id: "representation:mandates", ok: true, skipped: true }
   }
   return track("representation:mandates", async () => {
-    const res = await fetchJson<{ data: Mandate[] }>(API)
-    let n = 0
-    for (const m of res.data ?? []) {
-      if (m.end_date) continue
-      const current = m.fraction_membership?.find((f) => !f.valid_until) ?? m.fraction_membership?.[0]
-      const label = m.electoral_data?.constituency?.label ?? null
+    const res = await fetchJson<{ parse?: { text?: string } }>(API)
+    const rows = parseMemberTable(res.parse?.text ?? "")
+    if (rows.length < 100) throw new Error(`member table not recognised (${rows.length} rows)`)
+    const now = new Date()
+    for (const r of rows) {
       const row = {
-        id: String(m.id),
-        name: m.politician?.label ?? m.label ?? "?",
-        party: fractionName(current?.fraction?.label),
-        constituencyNo: constituencyNo(label),
-        constituencyLabel: label ? label.replace(/\s*\(.*\)\s*$/, "") : null,
-        listPosition: m.electoral_data?.list_position ?? null,
-        mandateWon: m.electoral_data?.mandate_won ?? null,
-        profileUrl: m.politician?.abgeordnetenwatch_url ?? null,
-        updatedAt: new Date(),
+        id: `wiki:${r.name}`,
+        name: r.name,
+        party: r.party,
+        constituencyNo: r.constituencyNo,
+        constituencyLabel: r.constituencyLabel,
+        listPosition: r.listPosition,
+        mandateWon: r.constituencyNo ? "constituency" : "list",
+        profileUrl: r.articleUrl,
+        updatedAt: now,
       }
       await db()
         .insert(mandates)
@@ -61,19 +132,27 @@ export async function ingestMandates(force = false) {
         .onConflictDoUpdate({
           target: mandates.id,
           set: {
-            name: sql`excluded.name`,
             party: sql`excluded.party`,
             constituencyNo: sql`excluded.constituency_no`,
             constituencyLabel: sql`excluded.constituency_label`,
             listPosition: sql`excluded.list_position`,
             mandateWon: sql`excluded.mandate_won`,
             profileUrl: sql`excluded.profile_url`,
-            updatedAt: sql`excluded.updated_at`,
+            updatedAt: now,
           },
         })
-      n++
     }
-    if (n === 0) throw new Error("abgeordnetenwatch returned no mandates")
-    return n
+    // People who left the parliament drop out.
+    await db().execute(sql`delete from representation.mandates where updated_at < ${now}`)
+    return rows.length
   })
+}
+
+/** Kept for the parser tests and in case abgeordnetenwatch opens up again. */
+export function fractionName(label?: string): string | null {
+  return label ? label.replace(/\s*\(.*\)\s*$/, "").trim() : null
+}
+
+export function constituencyNo(label?: string | null): string | null {
+  return label?.match(/^\s*(\d+)\b/)?.[1] ?? null
 }

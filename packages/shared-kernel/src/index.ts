@@ -56,7 +56,7 @@ export type DetailView = {
   /** True when about/forYou/short are an unreviewed AI draft: the sheet labels it "automatisch zusammengefasst". */
   aiDraft?: boolean
   /** Rendered last. */
-  officialLink?: { url: string; owner: "city" | "official" | "portal"; pdf: boolean }
+  officialLink?: { url: string; owner: "city" | "official" | "portal" | "wikipedia"; pdf: boolean }
   sources: SourceRef[]
 }
 

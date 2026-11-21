@@ -32,13 +32,13 @@ export function toListItem(r: Row): ListItem {
       en: `Represents your constituency in the Hamburg parliament${r.party ? ` for the ${r.party}` : ""}.`,
     },
     forYou: {
-      de: "Du kannst öffentlich Fragen stellen. Die Antworten stehen auf abgeordnetenwatch.",
-      en: "You can ask questions in public. Answers are published on abgeordnetenwatch.",
+      de: "Du kannst Abgeordneten öffentlich Fragen stellen, zum Beispiel über abgeordnetenwatch.de, oder ihnen direkt schreiben.",
+      en: "You can ask MPs questions in public, for example via abgeordnetenwatch.de, or write to them directly.",
     },
-    action: r.profileUrl ? { label: { de: "Frag direkt ↗", en: "Ask directly ↗" }, url: r.profileUrl } : undefined,
+    action: { label: { de: "Frag auf abgeordnetenwatch ↗", en: "Ask on abgeordnetenwatch ↗" }, url: "https://www.abgeordnetenwatch.de" },
     facts,
-    officialLink: r.profileUrl ? { url: r.profileUrl, owner: "portal", pdf: false } : undefined,
-    sources: [{ url: "https://www.abgeordnetenwatch.de", fetchedAt: r.updatedAt.toISOString(), licence: "CC0" }],
+    officialLink: r.profileUrl ? { url: r.profileUrl, owner: "wikipedia", pdf: false } : undefined,
+    sources: [{ url: "https://de.wikipedia.org/wiki/Liste_der_Mitglieder_der_Hamburgischen_B%C3%BCrgerschaft_(23._Wahlperiode)", fetchedAt: r.updatedAt.toISOString(), licence: "Wikipedia (Mitgliederliste)" }],
   }
   return { id: `mp:${r.id}`, view, sub: same(r.party ?? ""), scope: "near", party: r.party }
 }

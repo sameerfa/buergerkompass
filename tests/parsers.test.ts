@@ -9,7 +9,7 @@ import { parseSalary, estimate } from "../packages/domains/budget/src/index"
 import { parseFeed } from "../packages/domains/decisions/src/ingest"
 import { isPublicRecipient, parseGrants } from "../packages/domains/funding/src/ingest"
 import { deDate, planName } from "../packages/domains/projects/src/ingest"
-import { constituencyNo, fractionName } from "../packages/domains/representation/src/ingest"
+import { constituencyNo, fractionName, parseMemberTable } from "../packages/domains/representation/src/ingest"
 import { formatDistance } from "../packages/shared-kernel/src/index"
 
 test("address input → street + number", () => {
@@ -70,4 +70,25 @@ test("distance labels", () => {
   assert.equal(formatDistance(430).de, "ca. 400 m")
   assert.equal(formatDistance(954).de, "ca. 1 km")
   assert.equal(formatDistance(1234).en, "approx. 1.2 km")
+})
+
+test("Wikipedia member table: columns by header, hidden sort keys, rowspans", () => {
+  const head = `<tr><th>Bild</th><th>Name</th><th>Fraktion</th><th>Listenplatz</th><th>Personenstimmen</th><th>Wahlkreis</th><th>Wahlkreisstimmen</th><th>Anmerkungen</th></tr>`
+  const row = (name: string, party: string, list: string, wk: string) =>
+    `<tr><td></td><td><span style="display:none">${name.split(" ").reverse().join(", ")}</span><a href="/wiki/${name.replace(/ /g, "_")}">${name}</a></td><td>${party}</td><td>${list}</td><td></td><td>${wk}</td><td></td><td></td></tr>`
+  const rows = [row("Julia Barth-Dworzynski", "SPD", "−", '<a href="/wiki/Wahlkreis_Hamburg-Mitte">1 Hamburg-Mitte</a>'), row("Lena Zagst", "Grüne", "09", "1 Hamburg-Mitte<sup class=\"reference\">[3]</sup>")]
+  for (let i = 0; i < 119; i++) rows.push(row(`Person ${i}`, "CDU", String(i + 1), "−"))
+  const out = parseMemberTable(`<table class="wikitable">${head}${rows.join("")}</table>`)
+  assert.equal(out.length, 121)
+  assert.deepEqual(out[0], {
+    name: "Julia Barth-Dworzynski",
+    party: "SPD",
+    listPosition: null,
+    constituencyNo: "1",
+    constituencyLabel: "1 - Hamburg-Mitte",
+    articleUrl: "https://de.wikipedia.org/wiki/Julia_Barth-Dworzynski",
+  })
+  assert.equal(out[1]?.party, "GRÜNE")
+  assert.equal(out[1]?.listPosition, 9)
+  assert.equal(out[2]?.constituencyNo, null)
 })

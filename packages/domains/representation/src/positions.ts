@@ -15,7 +15,7 @@ export const PARTIES: {
 } = {
       order: ["spd", "cdu", "gruene", "linke", "afd"],
       names: { spd: "SPD", cdu: "CDU", gruene: "GRÜNE", linke: "Die Linke", afd: "AfD" },
-      seats: { spd: 45, cdu: 26, gruene: 25, linke: 15, afd: 10 },
+      seats: { spd: 45, cdu: 26, gruene: 25, linke: 15, afd: 9 },
       topics: {
         bildung: {
           src: { de: "Quelle: ZDFheute, Überblick über die Parteien zur Bürgerschaftswahl, Feb. 2025.", en: "Source: ZDFheute, overview of the parties for the Bürgerschaft election, Feb 2025." },
