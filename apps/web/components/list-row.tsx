@@ -20,16 +20,21 @@ export function ListRow({ item }: { item: ListItem }) {
 
   return (
     <Item asChild variant="outline" size="sm" className="bg-card">
-      <button type="button" className="min-h-14 w-full text-left" onClick={() => openSheet({ ...v, stage: v.stage ?? item.stage })}>
+      <button
+        type="button"
+        className="min-h-14 w-full text-left"
+        onClick={() => openSheet({ ...v, stage: v.stage ?? item.stage, topics: v.topics ?? item.topics })}
+      >
         <ItemMedia>
-          <ItemIcon stage={item.stage} domain={v.ref.domain} />
+          <ItemIcon topic={item.topics?.[0]} stage={item.stage} domain={v.ref.domain} />
         </ItemMedia>
         <ItemContent className="min-w-0 gap-1">
           <ItemTitle className="line-clamp-2 w-auto leading-snug">{t(item.short) || v.title}</ItemTitle>
           {item.sub ? <ItemDescription className="line-clamp-1">{t(item.sub)}</ItemDescription> : null}
-          {v.status || v.badges?.length ? (
+          {/* Papers say who and what in the sub-line already; their type badge would repeat it. */}
+          {(v.status && v.ref.domain !== "decisions") || v.badges?.length ? (
             <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {v.status ? (
+              {v.status && v.ref.domain !== "decisions" ? (
                 <StatusBadge tone={item.stage && item.stage !== "underway" ? item.stage : v.status.tone}>{t(v.status.label)}</StatusBadge>
               ) : null}
               {v.badges?.includes("grant") ? <StatusBadge tone="grant">{m.grantBadge}</StatusBadge> : null}
