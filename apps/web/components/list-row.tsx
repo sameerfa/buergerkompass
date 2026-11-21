@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ChevronRight } from "lucide-react"
+import { ChevronRight, Info } from "lucide-react"
 import type { ListItem } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
@@ -102,16 +102,54 @@ export function InfiniteRows({ items, page = 15 }: { items: ListItem[]; page?: n
   )
 }
 
-export function Section({ title, hint, children, action }: { title: string; hint?: string; children: React.ReactNode; action?: React.ReactNode }) {
+/**
+ * A titled block. The title and the count carry the meaning; the explanation (`hint`)
+ * sits behind a small info button so lists don't open with a paragraph.
+ */
+export function Section({
+  title,
+  hint,
+  count,
+  children,
+  action,
+}: {
+  title: string
+  hint?: string
+  count?: number
+  children: React.ReactNode
+  action?: React.ReactNode
+}) {
+  const { m } = useApp()
+  const [showHint, setShowHint] = React.useState(false)
+  const hintId = React.useId()
+
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <h2 className="font-semibold">{title}</h2>
-          {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-1">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          {count !== undefined ? <span className="pl-1 text-sm text-muted-foreground tabular-nums">{count}</span> : null}
+          {hint ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11 text-muted-foreground"
+              aria-label={m.infoAria}
+              aria-expanded={showHint}
+              aria-controls={hintId}
+              onClick={() => setShowHint((o) => !o)}
+            >
+              <Info aria-hidden />
+            </Button>
+          ) : null}
         </div>
         {action}
       </div>
+      {hint && showHint ? (
+        <p id={hintId} className="-mt-1 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
       {children}
     </section>
   )
