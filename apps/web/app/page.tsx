@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 
-// Start on Heute: what's new near you, then one tap into the details.
+// Start on Projekte: what's happening around you, with the map.
 export default function Page() {
-  redirect("/heute")
+  redirect("/projekte")
 }

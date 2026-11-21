@@ -59,7 +59,7 @@ export function Onboarding() {
       if (!res.ok) return setError(m.addrNotFound)
       const { area } = (await res.json()) as { area: AreaInfo }
       setArea(area)
-      router.replace("/heute")
+      router.replace("/projekte")
     } catch {
       setError(m.loadError)
     } finally {

@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { CalendarClock, ChevronRight, Clock, MapPin, MessageCircle } from "lucide-react"
-import { addDaysIso, todayIso, TOPIC_LABEL, TOPICS, type ListItem, type NextUp, type Scope, type Step, type TopicKey } from "@workspace/shared-kernel"
+import { addDaysIso, formatDate, todayIso, TOPIC_LABEL, TOPICS, type ListItem, type NextUp, type Scope, type Step, type TopicKey } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -21,6 +21,7 @@ import { TOPIC_ICON } from "@/components/item-icon"
 import { InfiniteRows, ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
 import { ScreenError, ScreenSkeleton, StaleNote, Stand } from "@/components/screen-state"
+import { useLastVisit } from "@/lib/use-since"
 import { areaQuery, useScreen } from "@/lib/use-screen"
 
 type Data = { items: ListItem[]; nextUp: NextUp[]; papers: ListItem[]; stand: string | null }
@@ -37,6 +38,8 @@ type Period = "30" | "180" | "365" | "all"
 const PERIODS: Period[] = ["30", "180", "365", "all"]
 /** In the "Alles" view each section shows this many, with a link to see the whole bucket. */
 const PREVIEW = 5
+/** "Neu seit deinem letzten Besuch" shows this many before "Alle anzeigen". */
+const NEW_PREVIEW = 3
 
 const CHIP =
   "h-10 min-h-11 flex-none gap-1.5 rounded-full border bg-card px-3.5 text-sm data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
@@ -54,6 +57,8 @@ export function ProjekteScreen() {
   })
   const [step, setStep] = React.useState<Bucket | "all">("all")
   const [period, setPeriod] = React.useState<Period>("365")
+  const [showAllNew, setShowAllNew] = React.useState(false)
+  const lastVisit = useLastVisit()
   const a = area!
   const { data, error, loading, stale, reload } = useScreen<Data>(`/api/screens/projekte?${areaQuery(a, { scope })}`)
   const joinData = useScreen<JoinData>(`/api/screens/mitreden?${areaQuery(a)}`)
@@ -63,6 +68,13 @@ export function ProjekteScreen() {
   const inPeriod = (i: ListItem) => !cutoff || i.ongoing || !i.date || i.date >= cutoff
   const items = data?.items ?? []
   const all = [...items, ...(data?.papers ?? [])].filter(inPeriod)
+  // Everything dated after your last visit (none on the very first visit), independent of the filters.
+  const today = todayIso()
+  const fresh = lastVisit
+    ? [...items, ...(data?.papers ?? [])]
+        .filter((i) => i.date && i.date > lastVisit && i.date <= today)
+        .sort((x, y) => (y.date ?? "").localeCompare(x.date ?? ""))
+    : []
 
   // Each filter's counts follow the other filter, so a chip never promises items that aren't there.
   const ofTopic = (k: TopicKey | "all") => (k === "all" ? all : all.filter((i) => i.topics?.includes(k)))
@@ -132,6 +144,19 @@ export function ProjekteScreen() {
               </span>
               <ChevronRight aria-hidden className="size-5" />
             </Link>
+          ) : null}
+
+          {/* Only when there is something new: no empty block for people who come back rarely. */}
+          {lastVisit && fresh.length ? (
+            <Section title={m.newSince} sub={m.newSinceSub(t(formatDate(lastVisit, "dayShort")))} hint={m.newHint} count={fresh.length}>
+              <ListRows items={showAllNew ? fresh : fresh.slice(0, NEW_PREVIEW)} />
+              {fresh.length > NEW_PREVIEW && !showAllNew ? (
+                <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => setShowAllNew(true)}>
+                  {m.showAll(fresh.length)}
+                  <ChevronRight aria-hidden />
+                </Button>
+              ) : null}
+            </Section>
           ) : null}
 
           {/* Two filters, both visible: what it's about, then where it stands. */}

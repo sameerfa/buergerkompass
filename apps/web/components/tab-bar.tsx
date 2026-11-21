@@ -2,12 +2,11 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Euro, House, Landmark, MapPin, MessageCircle } from "lucide-react"
+import { Euro, Landmark, MapPin, MessageCircle } from "lucide-react"
 
 import { Tabs, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
 
 const TABS = [
-  { key: "heute", icon: House },
   { key: "projekte", icon: MapPin },
   { key: "mitreden", icon: MessageCircle },
   { key: "steuergeld", icon: Euro },

@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@work
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@workspace/ui/components/collapsible"
 import { Input } from "@workspace/ui/components/input"
 import { Progress } from "@workspace/ui/components/progress"
+import { GuessCard, type Guess } from "@/components/guess-card"
 import { ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
 import { ScreenHeader, Stand } from "@/components/screen-state"
@@ -17,6 +18,7 @@ import { areaQuery, useScreen } from "@/lib/use-screen"
 type Data = {
   district: { year: number; count: number; sum: number; sumLabel: Localized } | null
   local: ListItem[]
+  guess: Guess | null
   stand: string | null
 }
 
@@ -137,6 +139,9 @@ export function SteuergeldScreen() {
           </Card>
         </Section>
       ) : null}
+
+      {/* A real grant from your Bezirksamt, once a week: makes the sums above tangible. */}
+      {data?.guess ? <GuessCard key={data.guess.week} guess={data.guess} /> : null}
 
       {data ? (
         <Section title={m.grantsNear} hint={m.grantsNearHint}>
