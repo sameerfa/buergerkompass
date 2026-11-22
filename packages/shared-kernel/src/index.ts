@@ -28,6 +28,26 @@ import type { TopicKey } from "./topics"
  */
 export type Step = "fragen" | "gefordert" | "beratung" | "entschieden" | "umsetzung" | "fertig"
 
+/**
+ * Heading for "what it means for you", honest about the step: a motion is only a wish,
+ * a decision is not yet built, a finished project has changed something. None for questions.
+ */
+export function forYouLabelOf(step: Step | undefined): Localized | undefined {
+  switch (step) {
+    case "gefordert":
+    case "beratung":
+      return { de: "Was das für dich heißen würde", en: "What it would mean for you" }
+    case "entschieden":
+      return { de: "Was sich für dich ändern soll", en: "What is meant to change for you" }
+    case "umsetzung":
+      return { de: "Für dich", en: "For you" }
+    case "fertig":
+      return { de: "Was sich für dich geändert hat", en: "What has changed for you" }
+    default:
+      return undefined
+  }
+}
+
 /** One step of the sheet's "Wo steht das?" timeline. A step is "done"/"now" only when a document backs it. */
 export type TimelineStep = { label: Localized; text?: Localized; state: "done" | "now" | "later" }
 
@@ -67,6 +87,8 @@ export type DetailView = {
   about?: Localized
   /** Only when data supports it (display open, survey live). */
   forYou?: Localized
+  /** Heading for forYou, phrased for the item's step ("Was das für dich heißen würde"). Defaults to "Für dich". */
+  forYouLabel?: Localized
   /** Live participation only: rendered at the top of the sheet. */
   action?: { label: Localized; url: string }
   /** Labels phrased as plain questions. */

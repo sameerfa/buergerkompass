@@ -1,4 +1,4 @@
-import type { Localized } from "@workspace/shared-kernel"
+import type { Localized, Step } from "@workspace/shared-kernel"
 
 export type KindLabel = { label: Localized; explain: Localized }
 
@@ -104,6 +104,17 @@ export function glossaryKind(kind: string | null): KindLabel | null {
 // Track: where a paper stands and who is behind it, from its type alone (no outcome data yet).
 
 export type Track = "frage" | "antwort" | "antrag" | "eingabe" | "empfehlung" | "vorlage" | "info"
+
+/** Where a paper of this track stands. Questions and answers sit in "Anfragen & Infos" (step "fragen"), plain updates have none. */
+export const STEP_OF: Record<Track, Step | undefined> = {
+  frage: "fragen",
+  antwort: "fragen",
+  antrag: "gefordert",
+  eingabe: "gefordert",
+  empfehlung: "beratung",
+  vorlage: "beratung",
+  info: undefined,
+}
 
 /** Maps the ALLRIS paper type to a track. Order matters: more specific prefixes first. */
 const TRACKS: [string, Track][] = [

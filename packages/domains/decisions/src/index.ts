@@ -1,12 +1,15 @@
 import { desc, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
-import { BEZIRKE, formatDate, same, topicsOf, type DetailView, type ListItem, type Localized, type Scope, type Step, type TimelineStep, wholeSentences } from "@workspace/shared-kernel"
+import { BEZIRKE, formatDate, forYouLabelOf, same, topicsOf, type DetailView, type ListItem, type Localized, type Scope, type TimelineStep, wholeSentences } from "@workspace/shared-kernel"
 
+import { tallyActivity, type BezirkActivity } from "./activity"
 import { ensureFresh, type FeedKey } from "./ingest"
-import { glossaryKind, partiesOf, trackOf, type KindLabel, type Track } from "./kinds"
+import { programmeFor } from "./programmes"
+import { glossaryKind, partiesOf, STEP_OF, trackOf, type KindLabel, type Track } from "./kinds"
 import { kindLabels, papers } from "./schema"
 
 export { papers } from "./schema"
+export type { BezirkActivity, PartyActivity } from "./activity"
 
 export type KindMap = Map<string, KindLabel>
 
@@ -18,15 +21,6 @@ export function kindOf(kind: string | null, aiKinds: KindMap): KindLabel | null 
 
 type Row = typeof papers.$inferSelect
 
-const STEP_OF: Record<Track, Step | undefined> = {
-  frage: "fragen",
-  antwort: "fragen",
-  antrag: "gefordert",
-  eingabe: "gefordert",
-  empfehlung: "beratung",
-  vorlage: "beratung",
-  info: undefined,
-}
 
 function joinParties(ps: string[]): string {
   return ps.length <= 1 ? (ps[0] ?? "") : `${ps.slice(0, -1).join(", ")} + ${ps[ps.length - 1]}`
@@ -112,6 +106,7 @@ export function toListItem(
   const kind: Localized = k?.label ?? same(r.kind ?? "Drucksache")
   const date = r.publishedAt?.toISOString().slice(0, 10)
   const track = trackOf(r.kind)
+  const step = track ? STEP_OF[track] : undefined
   const who = whoOf(track, r.kind, partiesOf(r.title, r.excerpt))
   const topics = topicsOf(r.short?.de, r.title, r.excerpt, r.about?.de)
   const answers = track === "frage" || track === "antwort"
@@ -144,6 +139,9 @@ export function toListItem(
     timeline: timelineOf(track, date, r.bezirk),
     // Until the plain-language draft exists, the feed excerpt in whole sentences (it often ends mid-word).
     about: r.about ?? (r.excerpt ? same(wholeSentences(r.excerpt)) : undefined),
+    // Only for papers that ask for or discuss something; drafted under a step-specific rule.
+    forYou: r.forYou && forYouLabelOf(step) ? r.forYou : undefined,
+    forYouLabel: r.forYou ? forYouLabelOf(step) : undefined,
     aiDraft: (Boolean(r.about) && !r.reviewed) || undefined,
     facts,
     officialLink: { url: r.id, owner: "portal", pdf: false },
@@ -153,7 +151,7 @@ export function toListItem(
     id: r.id,
     view,
     short: r.short ?? same(r.title),
-    step: track ? STEP_OF[track] : undefined,
+    step,
     topics,
     sub: {
       de: [who?.de, date ? formatDate(date).de : null, why === "street" ? "deine Straße" : null].filter(Boolean).join(" · "),
@@ -187,4 +185,22 @@ export async function papersFor(opts: { scope: Scope; bezirk: string; stadtteil:
     const why = r.streets.includes(opts.street) ? "street" : opts.stadtteil && r.stadtteile.includes(opts.stadtteil) ? "stadtteil" : "bezirk"
     return toListItem(r, why, ctx, aiKinds)
   })
+}
+
+/**
+ * Motions and questions per faction and topic in one Bezirk, for the Parteien screen.
+ * Counts what is stored for the Bezirk feed, at most the last 12 months.
+ */
+export async function bezirkActivity(bezirk: string): Promise<BezirkActivity & { programmes: Record<string, { url: string; note?: "city" | "overview" } | null> }> {
+  await ensureFresh([{ kind: "bezirk", value: bezirk }]).catch(() => {})
+  const rows = await db()
+    .select()
+    .from(papers)
+    .where(sql`${papers.bezirk} = ${bezirk} and ${papers.publishedAt} > now() - interval '12 months'`)
+    .orderBy(desc(papers.publishedAt))
+    .limit(3000)
+  const aiKinds: KindMap = new Map((await db().select().from(kindLabels)).map((k) => [k.kind, { label: k.label, explain: k.explain }]))
+  const ctx = { street: "", stadtteil: null }
+  const a = tallyActivity(rows, (r) => toListItem(r, "bezirk", ctx, aiKinds))
+  return { ...a, programmes: Object.fromEntries(a.parties.map((p) => [p, programmeFor(p, bezirk)])) }
 }
