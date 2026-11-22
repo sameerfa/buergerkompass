@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
-import { same, type DetailView, type ListItem, type Localized } from "@workspace/shared-kernel"
+import { same, type DetailView, type ListItem, type Localized, type TopicKey as AppTopicKey } from "@workspace/shared-kernel"
 
 import { PARTIES, partyKey, TOPIC_LABELS, TOPIC_ORDER, type PartyKey, type TopicKey } from "./positions"
 import { mandates } from "./schema"
@@ -40,7 +40,14 @@ export function toListItem(r: Row): ListItem {
     officialLink: r.profileUrl ? { url: r.profileUrl, owner: "wikipedia", pdf: false } : undefined,
     sources: [{ url: "https://de.wikipedia.org/wiki/Liste_der_Mitglieder_der_Hamburgischen_B%C3%BCrgerschaft_(23._Wahlperiode)", fetchedAt: r.updatedAt.toISOString(), licence: "Wikipedia (Mitgliederliste)" }],
   }
-  return { id: `mp:${r.id}`, view, sub: same(r.party ?? ""), scope: "near", party: r.party }
+  const how: Localized = direct ? { de: "direkt gewählt", en: "elected directly" } : { de: "über die Landesliste", en: "via the party list" }
+  return {
+    id: `mp:${r.id}`,
+    view,
+    sub: { de: [r.party, how.de].filter(Boolean).join(" · "), en: [r.party, how.en].filter(Boolean).join(" · ") },
+    scope: "near",
+    party: r.party,
+  }
 }
 
 /** Your Bürgerschaft MPs: the seats won in your constituency (falls back to everyone listed there). */
@@ -85,6 +92,21 @@ export function partyCards(topic: TopicKey, seats: Record<PartyKey, number>, myP
         points: pos.de.map((de, i) => ({ de, en: pos.en[i] ?? de })),
       }
     })
+}
+
+/**
+ * The party topics (one per source) mapped onto the app's six topics, so Parteien and Projekte
+ * speak the same language. Several party topics can share one app topic (e.g. Zusammenleben).
+ */
+export const APP_TOPIC: Record<TopicKey, AppTopicKey> = {
+  wohnen: "wohnen",
+  verkehr: "verkehr",
+  bildung: "familie",
+  klima: "klima",
+  wirtschaft: "geld",
+  sicherheit: "leben",
+  migration: "leben",
+  gesundheit: "leben",
 }
 
 export function topicSource(topic: TopicKey) {

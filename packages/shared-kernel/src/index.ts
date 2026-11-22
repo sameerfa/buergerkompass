@@ -19,6 +19,18 @@ export type Scope = "near" | "bezirk" | "city"
 /** Owned by Projects. */
 export type Stage = "planned" | "underway" | "done"
 
+export { TOPICS, TOPIC_LABEL, topicsOf, type TopicKey } from "./topics"
+import type { TopicKey } from "./topics"
+
+/**
+ * Where something stands, for the Projekte filter. Questions are their own track ("fragen"), not a step
+ * towards a decision. "entschieden" is only set from a document that records a decision.
+ */
+export type Step = "fragen" | "gefordert" | "beratung" | "entschieden" | "umsetzung" | "fertig"
+
+/** One step of the sheet's "Wo steht das?" timeline. A step is "done"/"now" only when a document backs it. */
+export type TimelineStep = { label: Localized; text?: Localized; state: "done" | "now" | "later" }
+
 export type SourceRef = { url: string; fetchedAt: string; licence?: string }
 
 export type Localized = { de: string; en: string }
@@ -44,9 +56,13 @@ export type DetailView = {
   title: string
   /** Set by the list that opens the sheet (ListItem.stage), so the sheet can show the stage steps. */
   stage?: Stage
+  /** Topic(s), assigned by keyword rules (topicsOf). */
+  topics?: TopicKey[]
+  /** The item's real path so far, step by step. Replaces the generic stage steps when present. */
+  timeline?: TimelineStep[]
   status?: { label: Localized; tone: StatusTone }
   /** Funding adds this to Projects items, never a stage. */
-  badges?: "grant"[]
+  badges?: ("grant" | "near")[]
   /** Editorial plain-language text. */
   about?: Localized
   /** Only when data supports it (display open, survey live). */
@@ -159,6 +175,9 @@ export type ListItem = {
   id: string
   view: DetailView
   stage?: Stage
+  /** Filter bucket on Projekte; undefined for updates (info from the office, reports). */
+  step?: Step
+  topics?: TopicKey[]
   /** Short friendly title for lists; falls back to view.title. */
   short?: Localized
   /** One sub-line under the title in lists. */

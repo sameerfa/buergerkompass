@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 
-// Onboarding (address → area keys) lands here in build step 2; until then start on Projekte.
+// Start on Projekte: what's happening around you, with the map.
 export default function Page() {
   redirect("/projekte")
 }

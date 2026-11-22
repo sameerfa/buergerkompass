@@ -4,6 +4,7 @@ import * as React from "react"
 import {
   ArrowLeft,
   Building,
+  Check,
   Bus,
   CalendarDays,
   ChevronDown,
@@ -11,6 +12,7 @@ import {
   Euro,
   ExternalLink,
   FileText,
+  Info,
   Landmark,
   Loader2,
   MapPin,
@@ -19,7 +21,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react"
-import type { DetailView, Localized, Stage } from "@workspace/shared-kernel"
+import { TOPIC_LABEL, type DetailView, type Localized, type Stage, type TimelineStep } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@workspace/ui/components/collapsible"
@@ -31,6 +33,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@workspace/ui/components/drawer"
+import { TOPIC_ICON } from "@/components/item-icon"
 import { StatusBadge } from "@/components/status-badge"
 import { useApp } from "@/components/providers"
 
@@ -60,6 +63,9 @@ const FACT_ICON: Record<string, LucideIcon> = {
   "Art": FileText,
   "Wie viele machen mit?": Users,
   "Partei": Landmark,
+  "Wer hat's eingebracht?": Users,
+  "Wer entscheidet?": Landmark,
+  "Wer antwortet?": Landmark,
 }
 /** Facts that belong in "Alle Details" even when short: references and explanations, not things to see at a glance. */
 const DETAIL_ONLY = new Set([
@@ -87,6 +93,17 @@ const STEP_TEXT: Record<Stage, string> = {
   done: "text-stage-done",
 }
 
+function TopicTag({ topic }: { topic: keyof typeof TOPIC_ICON }) {
+  const { t } = useApp()
+  const Icon = TOPIC_ICON[topic]
+  return (
+    <span className="flex items-center gap-1.5 self-start rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
+      <Icon aria-hidden className="size-3.5" strokeWidth={1.75} />
+      {t(TOPIC_LABEL[topic].long)}
+    </span>
+  )
+}
+
 /** Where a project stands, as three steps instead of a sentence. */
 function StageSteps({ stage }: { stage: Stage }) {
   const { m } = useApp()
@@ -106,6 +123,49 @@ function StageSteps({ stage }: { stage: Stage }) {
         ))}
       </div>
     </div>
+  )
+}
+
+/** The item's real path: one row per step, the current one marked. Later steps say what can happen, not what will. */
+function Timeline({ steps }: { steps: TimelineStep[] }) {
+  const { m, t } = useApp()
+  return (
+    <section className="flex flex-col">
+      <h3 className="mb-2 font-semibold">{m.timelineTitle}</h3>
+      <ol className="flex flex-col">
+        {steps.map((s, i) => (
+          <li key={i} className="flex min-h-12 gap-3">
+            <div className="flex w-5 shrink-0 flex-col items-center">
+              {s.state === "done" ? (
+                <span aria-hidden className="flex size-5 items-center justify-center rounded-full bg-stage-underway text-background">
+                  <Check className="size-3" strokeWidth={3} />
+                </span>
+              ) : s.state === "now" ? (
+                <span aria-hidden className="flex size-5 items-center justify-center rounded-full border-[3px] border-stage-underway bg-card">
+                  <span className="size-1.5 rounded-full bg-stage-underway" />
+                </span>
+              ) : (
+                <span aria-hidden className="size-5 rounded-full border-2 border-border bg-background" />
+              )}
+              {i < steps.length - 1 ? <span aria-hidden className="my-0.5 w-0.5 flex-1 bg-border" /> : null}
+            </div>
+            <div className="flex flex-col gap-0.5 pb-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={s.state === "later" ? "font-semibold text-muted-foreground" : "font-semibold"}>{t(s.label)}</span>
+                {s.state === "now" ? (
+                  <span className="rounded-full bg-stage-underway-bg px-2 py-0.5 text-xs font-semibold text-stage-underway">{m.timelineNow}</span>
+                ) : null}
+              </div>
+              {s.text ? <span className="text-muted-foreground">{t(s.text)}</span> : null}
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="flex gap-1.5 text-xs text-muted-foreground">
+        <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+        {m.timelineNote}
+      </p>
+    </section>
   )
 }
 
@@ -216,7 +276,8 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
         ) : view ? (
           <>
             <DrawerHeader className="gap-2 text-left!">
-              {view.stage ? <StageSteps stage={view.stage} /> : null}
+              {view.topics?.[0] ? <TopicTag topic={view.topics[0]} /> : null}
+              {view.stage && !view.timeline ? <StageSteps stage={view.stage} /> : null}
               <DrawerDescription className="pt-1">{t(view.kind)}</DrawerDescription>
               <DrawerTitle className="text-2xl leading-tight">{view.title}</DrawerTitle>
               {view.status || view.badges?.length ? (
@@ -260,6 +321,8 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
                 </section>
               ) : null}
 
+              {view.timeline?.length ? <Timeline steps={view.timeline} /> : null}
+
               {/* Transparency stays complete, but on demand: every remaining fact, the source and its licence. */}
               <Collapsible className="border-y">
                 <CollapsibleTrigger className="group flex min-h-12 w-full items-center justify-between text-left font-medium">
@@ -286,6 +349,11 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
                     </Button>
                   ) : null}
                   {!link ? <p className="text-muted-foreground">{m.sheetNoLink}</p> : null}
+                  {view.topics?.length ? (
+                    <p className="text-xs text-muted-foreground">
+                      {view.topics.map((k) => t(TOPIC_LABEL[k].long)).join(" · ")}: {m.topicAuto}
+                    </p>
+                  ) : null}
                   {view.sources[0]?.licence ? (
                     <p className="text-xs text-muted-foreground">
                       {m.source}: {view.sources.map((s) => s.licence).filter(Boolean).join("; ")}
