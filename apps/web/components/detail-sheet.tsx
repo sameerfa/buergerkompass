@@ -316,7 +316,7 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
 
               {view.forYou ? (
                 <section className="rounded-xl bg-stage-underway-bg p-3">
-                  <h3 className="mb-0.5 text-sm font-semibold text-stage-underway">{m.sheetForYou}</h3>
+                  <h3 className="mb-0.5 text-sm font-semibold text-stage-underway">{view.forYouLabel ? t(view.forYouLabel) : m.sheetForYou}</h3>
                   <p className="text-base leading-relaxed">{t(view.forYou)}</p>
                 </section>
               ) : null}

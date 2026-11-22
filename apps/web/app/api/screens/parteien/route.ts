@@ -1,4 +1,5 @@
-import { TOPICS } from "@workspace/shared-kernel"
+import { bezirkActivity } from "@workspace/decisions"
+import { BEZIRKE, TOPICS } from "@workspace/shared-kernel"
 import { APP_TOPIC, mpsFor, partyCards, partyKey, seatsByParty, topicSource, TOPIC_LABELS, TOPIC_ORDER, type PartyKey } from "@workspace/representation"
 
 import { refreshInBackground, SOURCES } from "@/lib/server/refresh"
@@ -10,8 +11,15 @@ export const maxDuration = 300
 export async function GET(req: Request) {
   refreshInBackground(SOURCES.mandates)
   return handle(async () => {
-    const wkBu = new URL(req.url).searchParams.get("wkBu")?.slice(0, 4) || null
-    const [mps, seats] = await Promise.all([mpsFor(wkBu), seatsByParty()])
+    const q = new URL(req.url).searchParams
+    const wkBu = q.get("wkBu")?.slice(0, 4) || null
+    const bezirk = (BEZIRKE as readonly string[]).find((b) => b === q.get("bezirk")) ?? null
+    const [mps, seats, activity] = await Promise.all([
+      mpsFor(wkBu),
+      seatsByParty(),
+      // Optional: the screen still works if the Bezirk feed is down.
+      bezirk ? bezirkActivity(bezirk).catch(() => null) : null,
+    ])
     const mine = new Set(mps.map((m) => partyKey(m.party ?? null)).filter((k): k is PartyKey => k !== null))
     // Grouped by the app's six topics; each group holds one block per source topic.
     const topics = TOPICS.map((key) => ({
@@ -23,6 +31,6 @@ export async function GET(req: Request) {
         cards: partyCards(k, seats, mine),
       })),
     })).filter((g) => g.blocks.length > 0)
-    return cached({ mps, topics }, mps.length ? 3600 : 0)
+    return cached({ mps, topics, bezirk: activity && bezirk ? { name: bezirk, ...activity } : null }, mps.length ? 3600 : 0)
   })
 }

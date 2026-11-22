@@ -1,4 +1,4 @@
-import { boolean, index, jsonb, pgSchema, text, timestamp } from "drizzle-orm/pg-core"
+import { boolean, index, jsonb, pgSchema, smallint, text, timestamp } from "drizzle-orm/pg-core"
 import type { Localized } from "@workspace/shared-kernel"
 
 export const decisions = pgSchema("decisions")
@@ -22,6 +22,10 @@ export const papers = decisions.table(
     textHash: text("text_hash"),
     short: jsonb("short").$type<Localized>(),
     about: jsonb("about").$type<Localized>(),
+    /** What it would mean for people nearby, phrased for the paper's step; null for questions or when the text says nothing concrete. */
+    forYou: jsonb("for_you").$type<Localized>(),
+    /** Which draft prompt produced short/about/forYou; older versions are re-drafted (newest papers first). */
+    draftVersion: smallint("draft_version").default(0).notNull(),
     reviewed: boolean("reviewed").default(false).notNull(),
     firstSeen: timestamp("first_seen", { withTimezone: true }).defaultNow().notNull(),
   },

@@ -1,12 +1,12 @@
-import { and, desc, eq, isNull, like, sql } from "drizzle-orm"
+import { and, desc, eq, isNull, like, lt, sql } from "drizzle-orm"
 import { XMLParser } from "fast-xml-parser"
 import { db } from "@workspace/db"
 import { fetchWithRetry } from "@workspace/db/http"
 import { isStale, sourceRuns, track, triedWithin } from "@workspace/db/ops"
-import { draftKind, draftPaper, hasDrafts, textHash } from "@workspace/drafts"
+import { draftKind, draftPaper, hasDrafts, PAPER_DRAFT_VERSION, textHash } from "@workspace/drafts"
 import { bezirkSlug } from "@workspace/shared-kernel"
 
-import { glossaryKind } from "./kinds"
+import { glossaryKind, STEP_OF, trackOf } from "./kinds"
 import { kindLabels, papers } from "./schema"
 
 const BVHH = "https://bv-hh.de"
@@ -110,19 +110,21 @@ export async function draftNewPapers() {
     const rows = await db()
       .select()
       .from(papers)
-      .where(and(isNull(papers.short), eq(papers.reviewed, false)))
-      .orderBy(desc(papers.publishedAt))
+      .where(and(lt(papers.draftVersion, PAPER_DRAFT_VERSION), eq(papers.reviewed, false)))
+      // Papers without any draft first, then older drafts (newest first in both).
+      .orderBy(sql`${papers.short} is not null`, desc(papers.publishedAt))
       .limit(MAX_DRAFTS_PER_RUN)
     let n = 0
     // 10 at a time: 150 short drafts finish well inside the cron's 300 s.
     for (let i = 0; i < rows.length; i += DRAFT_PARALLEL) {
       const done = await Promise.all(
         rows.slice(i, i + DRAFT_PARALLEL).map(async (r) => {
-          const d = await draftPaper({ kind: r.kind ?? "Drucksache", title: r.title, excerpt: r.excerpt ?? "" })
+          const t = trackOf(r.kind)
+          const d = await draftPaper({ kind: r.kind ?? "Drucksache", title: r.title, excerpt: r.excerpt ?? "", step: t ? STEP_OF[t] : undefined })
           if (!d) return 0
           await db()
             .update(papers)
-            .set({ short: d.short, about: d.about, textHash: textHash(r.title, r.excerpt) })
+            .set({ short: d.short, about: d.about, forYou: d.forYou, draftVersion: PAPER_DRAFT_VERSION, textHash: textHash(r.title, r.excerpt) })
             .where(eq(papers.id, r.id))
           return 1
         })

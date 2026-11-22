@@ -50,23 +50,53 @@ export async function draftProject(input: { kind: string; title: string; text: s
   }
 }
 
-const shortSchema = z.object({ short: localized, about: localized })
+const paperSchema = z.object({
+  short: localized,
+  about: localized,
+  forYou: localized
+    .nullable()
+    .describe("What it would concretely change for people living nearby, 1-2 sentences, or null"),
+})
 
-/** Short title + one sentence for a council paper, from its title and excerpt only. */
-export async function draftPaper(input: { kind: string; title: string; excerpt: string }): Promise<{ short: Localized; about: Localized } | null> {
+/** Bump when the paper prompt changes: older drafts are redone, newest papers first. */
+export const PAPER_DRAFT_VERSION = 1
+
+/** How the paper's step limits "forYou": a motion is only a wish, so never write it as if it happens. */
+const FOR_YOU_RULE: Record<string, string> = {
+  gefordert: `The paper only asks for something; nothing is decided. If you write "forYou", use the conditional ("Du könntest ...", "Für dich würde ... "; English "would"). Never write it as if it will happen.`,
+  beratung: `The paper is being discussed; nothing is decided. If you write "forYou", use the conditional ("würde", "könnte"; English "would"). Never write it as if it will happen.`,
+  entschieden: `The council has decided this, it is not carried out yet. If you write "forYou", say what is meant to change ("soll"; English "is meant to").`,
+}
+
+/**
+ * Short title, one sentence and, where the text names something concrete for residents, "forYou".
+ * From title and excerpt only. forYou is always null for questions, answers and plain updates.
+ */
+export async function draftPaper(input: {
+  kind: string
+  title: string
+  excerpt: string
+  step?: string
+}): Promise<{ short: Localized; about: Localized; forYou: Localized | null } | null> {
   if (!hasDrafts()) return null
+  const rule = input.step ? FOR_YOU_RULE[input.step] : undefined
   try {
     const { output } = await generateText({
       model: openai(MODEL()),
       system: SYSTEM,
       prompt: `This is a paper of a Hamburg district council (Bezirksversammlung). Type: ${input.kind}.
 Write "short": a friendly title, max 50 characters. Write "about": one sentence saying what the paper wants or answers.
+${
+  rule
+    ? `Write "forYou" only if the text names something concrete that residents nearby would notice (a new crossing, a closure, more benches, a bus stop, opening hours). Otherwise null. Do not repeat "about". ${rule}`
+    : `Set "forYou" to null.`
+}
 Official title: ${input.title}
 Excerpt: ${input.excerpt.slice(0, 1500)}`,
-      output: Output.object({ schema: shortSchema }),
+      output: Output.object({ schema: paperSchema }),
       maxRetries: 1,
     })
-    return output
+    return rule ? output : { ...output, forYou: null }
   } catch (e) {
     console.error("[drafts] paper draft failed:", e instanceof Error ? e.message : e)
     return null

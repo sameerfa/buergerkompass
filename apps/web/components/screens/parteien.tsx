@@ -2,9 +2,10 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { ChevronRight, ExternalLink, MapPin, UserRound } from "lucide-react"
-import { TOPIC_LABEL, type ListItem, type Localized, type TopicKey } from "@workspace/shared-kernel"
+import { ChevronDown, ChevronRight, ExternalLink, FileText, MapPin, UserRound } from "lucide-react"
+import { formatDate, TOPIC_LABEL, type ListItem, type Localized, type TopicKey } from "@workspace/shared-kernel"
 
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@workspace/ui/components/collapsible"
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
 import { TOPIC_ICON } from "@/components/item-icon"
 import { ListRows, Section } from "@/components/list-row"
@@ -15,7 +16,10 @@ import { areaQuery, useScreen } from "@/lib/use-screen"
 type PartyCardData = { key: string; name: string; seats: number; mine: boolean; points: Localized[]; na: boolean }
 type Block = { key: string; label: Localized; source: { label: Localized; url: string }; cards: PartyCardData[] }
 type Group = { key: TopicKey; blocks: Block[] }
-type Data = { mps: ListItem[]; topics: Group[] }
+type Activity = { party: string; antraege: number; anfragen: number; items: ListItem[] }
+type Programme = { url: string; note?: "city" | "overview" } | null
+type BezirkData = { name: string; since: string | null; parties: string[]; topics: Partial<Record<TopicKey, Activity[]>>; programmes: Record<string, Programme> }
+type Data = { mps: ListItem[]; topics: Group[]; bezirk: BezirkData | null }
 type Nearby = { items: ListItem[]; papers: ListItem[] }
 
 const ASK_URL = "https://www.abgeordnetenwatch.de"
@@ -26,7 +30,7 @@ export function ParteienScreen() {
   const { area, m, t } = useApp()
   const a = area!
   const wk = a.wkBu
-  const { data, error, loading, stale, reload } = useScreen<Data>(`/api/screens/parteien?${wk ? `wkBu=${encodeURIComponent(wk)}` : ""}`)
+  const { data, error, loading, stale, reload } = useScreen<Data>(`/api/screens/parteien?${areaQuery(a)}`)
   // Same request as Projekte "In der Nähe", so it's usually already cached.
   const nearby = useScreen<Nearby>(`/api/screens/projekte?${areaQuery(a, { scope: "near" })}`)
   const [topic, setTopic] = React.useState<TopicKey>("wohnen")
@@ -93,6 +97,8 @@ export function ParteienScreen() {
             {current?.blocks.map((b) => (
               <PartyBlock key={b.key} block={b} titled={current.blocks.length > 1} />
             ))}
+
+            {current && data.bezirk && data.bezirk.parties.length ? <BezirkBlock bezirk={data.bezirk} topic={current.key} /> : null}
           </Section>
         </>
       ) : null}
@@ -161,5 +167,70 @@ function PartyCard({ card: c, max }: { card: PartyCardData; max: number }) {
         </>
       )}
     </article>
+  )
+}
+
+/**
+ * What the factions in the user's Bezirk brought in on this topic. Every faction gets a row,
+ * zeros included, in the same order as above; counts are never ranked or coloured.
+ */
+function BezirkBlock({ bezirk: b, topic }: { bezirk: BezirkData; topic: TopicKey }) {
+  const { m, t } = useApp()
+  const rows = b.topics[topic] ?? []
+  const any = rows.some((r) => r.antraege + r.anfragen > 0)
+
+  return (
+    <div className="flex flex-col gap-2 pt-2">
+      <p className="rounded-xl bg-secondary px-3 py-2.5 text-sm leading-relaxed">{m.levelNote}</p>
+      <h3 className="pt-1 font-semibold">{m.bezirkTitle(b.name)}</h3>
+      {b.since ? <p className="-mt-1.5 text-xs text-muted-foreground">{m.bezirkSince(t(formatDate(b.since, "month")))}</p> : null}
+      {!any ? <p className="text-sm text-muted-foreground">{m.bezirkNone(t(TOPIC_LABEL[topic].short))}</p> : null}
+      {b.parties.map((p) => (
+        <BezirkPartyRow
+          key={p}
+          party={p}
+          bezirk={b.name}
+          activity={rows.find((r) => r.party === p) ?? { party: p, antraege: 0, anfragen: 0, items: [] }}
+          programme={b.programmes[p] ?? null}
+        />
+      ))}
+      <p className="text-xs leading-relaxed text-muted-foreground">{m.bezirkCaveat}</p>
+    </div>
+  )
+}
+
+function BezirkPartyRow({ party, bezirk, activity: a, programme }: { party: string; bezirk: string; activity: Activity; programme: Programme }) {
+  const { m } = useApp()
+  const [open, setOpen] = React.useState(false)
+  const label = programme?.note === "city" ? m.programmeCity : programme?.note === "overview" ? m.programmeOverview : m.programme
+
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} asChild>
+      <article className="flex flex-col gap-1.5 rounded-xl border bg-card p-3.5">
+        <div className="flex items-center gap-3">
+          <h4 className="min-w-20 font-semibold">{party}</h4>
+          <span className="flex-1 text-sm">{m.bezirkCounts(a.antraege, a.anfragen)}</span>
+          {a.items.length ? (
+            <CollapsibleTrigger className="flex min-h-11 items-center gap-1 text-sm font-medium text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+              {open ? m.bezirkHide : m.bezirkShow}
+              <ChevronDown aria-hidden className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} />
+            </CollapsibleTrigger>
+          ) : null}
+        </div>
+        {programme ? (
+          <a href={programme.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 self-start text-sm underline underline-offset-4">
+            <FileText aria-hidden className="size-4" />
+            {label}
+            <ExternalLink aria-hidden className="size-3" />
+          </a>
+        ) : (
+          <p className="text-xs text-muted-foreground">{m.programmeMissing(bezirk)}</p>
+        )}
+        <CollapsibleContent className="flex flex-col gap-1 pt-1">
+          {a.antraege + a.anfragen > a.items.length ? <p className="text-xs text-muted-foreground">{m.bezirkLatest(a.items.length)}</p> : null}
+          <ListRows items={a.items} />
+        </CollapsibleContent>
+      </article>
+    </Collapsible>
   )
 }

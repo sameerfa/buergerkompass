@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
 import { db } from "@workspace/db"
-import { addDaysIso, formatDate, formatDistance, NEAR_RADIUS_M, same, todayIso, type DetailView, type ListItem, type Localized, type NextUp, type Scope, type SourceRef, topicsOf, type Step, type TimelineStep } from "@workspace/shared-kernel"
+import { addDaysIso, formatDate, formatDistance, forYouLabelOf, NEAR_RADIUS_M, same, todayIso, type DetailView, type ListItem, type Localized, type NextUp, type Scope, type SourceRef, topicsOf, type Step, type TimelineStep } from "@workspace/shared-kernel"
 
 import { items } from "./schema"
 
@@ -180,6 +180,7 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
     status: statusOf(r, today),
     about: r.about ?? (official ? same(official) : undefined),
     forYou: r.stage === "done" ? undefined : (r.forYou ?? (forYouOfficial ? same(forYouOfficial) : undefined)),
+    forYouLabel: forYouLabelOf(stepOf(r)),
     aiDraft: draft || undefined,
     facts,
     officialLink: r.link ? { url: r.link, owner: "official", pdf: /\.pdf($|\?)/i.test(r.link) } : undefined,
