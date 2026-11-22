@@ -28,12 +28,15 @@ type Data = { items: ListItem[]; nextUp: NextUp[]; papers: ListItem[]; stand: st
 type JoinData = { live: ListItem[]; plans: ListItem[] }
 
 const SCOPES: Scope[] = ["near", "bezirk", "city"]
-/** Filter buckets: the steps, plus "info" for updates from the office that are no step at all. */
-type Bucket = Step | "info"
-/** Questions are their own track, so they sit apart from the ladder in the filter. */
-const LADDER: Bucket[] = ["gefordert", "beratung", "entschieden", "umsetzung", "fertig", "info"]
+/**
+ * Filter buckets: the steps of a decision, plus "anfragen" for everything that is no step towards one:
+ * questions to the office, its answers and its updates to the council. Chip and section use the same word.
+ */
+type Bucket = Exclude<Step, "fragen"> | "anfragen"
+/** Filter chips in the order of the process; questions and updates last. */
+const LADDER: Bucket[] = ["gefordert", "beratung", "entschieden", "umsetzung", "fertig", "anfragen"]
 /** Order of the sections in the "Alles" view: what affects you now first. */
-const SECTIONS: Bucket[] = ["umsetzung", "beratung", "gefordert", "entschieden", "fragen", "fertig", "info"]
+const SECTIONS: Bucket[] = ["umsetzung", "beratung", "gefordert", "entschieden", "fertig", "anfragen"]
 type Period = "30" | "180" | "365" | "all"
 const PERIODS: Period[] = ["30", "180", "365", "all"]
 /** In the "Alles" view each section shows this many, with a link to see the whole bucket. */
@@ -44,7 +47,7 @@ const NEW_PREVIEW = 3
 const CHIP =
   "h-10 min-h-11 flex-none gap-1.5 rounded-full border bg-card px-3.5 text-sm data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
 
-const bucketOf = (i: ListItem): Bucket => i.step ?? "info"
+const bucketOf = (i: ListItem): Bucket => (!i.step || i.step === "fragen" ? "anfragen" : i.step)
 
 export function ProjekteScreen() {
   const { area, m, t, openSheet } = useApp()
@@ -203,16 +206,9 @@ export function ProjekteScreen() {
                 <ToggleGroupItem value="all" className={CHIP}>
                   {m.stepAll}
                 </ToggleGroupItem>
-                {step === "fragen" || stepCount("fragen") > 0 ? (
-                  <ToggleGroupItem value="fragen" className={`${CHIP} border-dashed`}>
-                    {m.stepChip.fragen}
-                    <span className="tabular-nums opacity-70">{stepCount("fragen")}</span>
-                  </ToggleGroupItem>
-                ) : null}
-                {ladder.length ? <span aria-hidden className="mx-0.5 h-6 w-px shrink-0 bg-border" /> : null}
                 {ladder.map((b) => (
                   <ToggleGroupItem key={b} value={b} className={CHIP}>
-                    {m.stepChip[b]}
+                    {m.step[b]}
                     <span className="tabular-nums opacity-70">{stepCount(b)}</span>
                   </ToggleGroupItem>
                 ))}
@@ -273,7 +269,7 @@ export function ProjekteScreen() {
             ? SECTIONS.map((b) => {
                 const list = inBucket(b)
                 return list.length ? (
-                  <Section key={b} title={m.stepSection[b]} hint={m.stepHint[b]} count={list.length}>
+                  <Section key={b} title={m.step[b]} hint={m.stepHint[b]} count={list.length}>
                     <ListRows items={list.slice(0, PREVIEW)} />
                     {list.length > PREVIEW ? (
                       <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => setStep(b)}>
@@ -285,7 +281,7 @@ export function ProjekteScreen() {
                 ) : null
               })
             : (
-              <Section title={m.stepSection[step]} hint={m.stepHint[step]} count={visible.length}>
+              <Section title={m.step[step]} hint={m.stepHint[step]} count={visible.length}>
                 {visible.length ? (
                   <InfiniteRows items={visible} />
                 ) : (

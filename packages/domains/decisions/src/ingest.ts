@@ -100,7 +100,9 @@ export async function refreshVisitedFeeds() {
   return out
 }
 
-const MAX_DRAFTS_PER_RUN = 40
+/** The backlog of older papers without a draft shows raw excerpts; this clears it within a few days. */
+const MAX_DRAFTS_PER_RUN = 150
+const DRAFT_PARALLEL = 10
 
 export async function draftNewPapers() {
   if (!hasDrafts()) return { id: "decisions:drafts", ok: true, skipped: true }
@@ -112,10 +114,10 @@ export async function draftNewPapers() {
       .orderBy(desc(papers.publishedAt))
       .limit(MAX_DRAFTS_PER_RUN)
     let n = 0
-    // 5 at a time: fast enough to finish inside one request's background time.
-    for (let i = 0; i < rows.length; i += 5) {
+    // 10 at a time: 150 short drafts finish well inside the cron's 300 s.
+    for (let i = 0; i < rows.length; i += DRAFT_PARALLEL) {
       const done = await Promise.all(
-        rows.slice(i, i + 5).map(async (r) => {
+        rows.slice(i, i + DRAFT_PARALLEL).map(async (r) => {
           const d = await draftPaper({ kind: r.kind ?? "Drucksache", title: r.title, excerpt: r.excerpt ?? "" })
           if (!d) return 0
           await db()

@@ -1,6 +1,6 @@
 import { desc, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
-import { BEZIRKE, formatDate, same, topicsOf, type DetailView, type ListItem, type Localized, type Scope, type Step, type TimelineStep } from "@workspace/shared-kernel"
+import { BEZIRKE, formatDate, same, topicsOf, type DetailView, type ListItem, type Localized, type Scope, type Step, type TimelineStep, wholeSentences } from "@workspace/shared-kernel"
 
 import { ensureFresh, type FeedKey } from "./ingest"
 import { glossaryKind, partiesOf, trackOf, type KindLabel, type Track } from "./kinds"
@@ -142,7 +142,8 @@ export function toListItem(
     status: { label: kind, tone: r.kind === "Antrag" ? "open" : "neutral" },
     topics,
     timeline: timelineOf(track, date, r.bezirk),
-    about: r.about ?? (r.excerpt ? same(r.excerpt) : undefined),
+    // Until the plain-language draft exists, the feed excerpt in whole sentences (it often ends mid-word).
+    about: r.about ?? (r.excerpt ? same(wholeSentences(r.excerpt)) : undefined),
     aiDraft: (Boolean(r.about) && !r.reviewed) || undefined,
     facts,
     officialLink: { url: r.id, owner: "portal", pdf: false },

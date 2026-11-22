@@ -55,7 +55,8 @@ function statusOf(r: Row, today: string): DetailView["status"] {
 }
 
 function stepOf(r: Row): Step {
-  if (r.source === "bplan") return r.stage === "planned" ? "beratung" : "fertig"
+  // A Bebauungsplan in force is decided, not built: "Umgesetzt" is only for finished construction.
+  if (r.source === "bplan") return r.stage === "planned" ? "beratung" : "entschieden"
   return r.stage === "done" ? "fertig" : "umsetzung"
 }
 
