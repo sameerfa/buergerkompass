@@ -21,17 +21,19 @@ export function Onboarding() {
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
-  const hasNumber = /\d/.test(value)
+  // "Hellbrookstraße 5" → street "Hellbrookstraße", number "5". Suggestions follow the street part only,
+  // so they stay visible (and don't refetch) while the house number is typed.
+  const street = value.replace(/\s+\d.*$/, "").trim()
+  const number = value.match(/\s(\d+\s*[a-zA-Z]?)\s*$/)?.[1]?.replace(/\s+/g, "") ?? ""
 
   React.useEffect(() => {
-    const q = value.trim()
-    if (q.length < 3 || hasNumber) {
+    if (street.length < 3) {
       setStreets([])
       return
     }
     const ctrl = new AbortController()
     const t = setTimeout(() => {
-      fetch(`/api/address/suggest?q=${encodeURIComponent(q)}`, { signal: ctrl.signal })
+      fetch(`/api/address/suggest?q=${encodeURIComponent(street)}`, { signal: ctrl.signal })
         .then((r) => (r.ok ? r.json() : { streets: [] }))
         .then((d: { streets: Street[] }) => setStreets(d.streets))
         .catch(() => {})
@@ -40,11 +42,14 @@ export function Onboarding() {
       clearTimeout(t)
       ctrl.abort()
     }
-  }, [value, hasNumber])
+  }, [street])
 
-  async function submit() {
+  // Once a street is picked and a number typed, only that street is left to offer.
+  const offered = number ? streets.filter((s) => s.name.toLowerCase() === street.toLowerCase()) : streets
+
+  async function submit(address = value) {
     setError(null)
-    if (!hasNumber) {
+    if (!/\d/.test(address)) {
       setError(m.addrNeedNumber)
       return
     }
@@ -53,7 +58,7 @@ export function Onboarding() {
       const res = await fetch("/api/address/resolve", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ address: value }),
+        body: JSON.stringify({ address }),
       })
       if (res.status === 422) return setError(m.addrNeedNumber)
       if (res.status === 404) return setError(m.addrNotFound)
@@ -107,18 +112,24 @@ export function Onboarding() {
             autoComplete="street-address"
             className="h-11 text-base"
           />
-          {streets.length ? (
+          {offered.length ? (
             <CommandList>
               <CommandGroup>
-                {streets.map((s) => (
+                {offered.map((s) => (
                   <CommandItem
                     key={`${s.name}|${s.label}`}
                     value={`${s.name}|${s.label}`}
                     className="min-h-11"
                     onSelect={() => {
+                      if (number) {
+                        // Street and number complete: picking it is the same as "Los geht's".
+                        const full = `${s.name} ${number}`
+                        setValue(full)
+                        void submit(full)
+                        return
+                      }
                       const next = `${s.name} `
                       setValue(next)
-                      setStreets([])
                       // Caret to the end so the house number goes after the street.
                       requestAnimationFrame(() => {
                         inputRef.current?.focus()
@@ -128,7 +139,7 @@ export function Onboarding() {
                   >
                     <MapPin aria-hidden />
                     <span className="flex flex-col">
-                      <span>{s.name}</span>
+                      <span>{number ? `${s.name} ${number}` : s.name}</span>
                       {s.label ? <span className="text-xs text-muted-foreground">{s.label}</span> : null}
                     </span>
                   </CommandItem>
