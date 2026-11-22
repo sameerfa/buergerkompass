@@ -56,7 +56,9 @@ export function Onboarding() {
         body: JSON.stringify({ address: value }),
       })
       if (res.status === 422) return setError(m.addrNeedNumber)
-      if (!res.ok) return setError(m.addrNotFound)
+      if (res.status === 404) return setError(m.addrNotFound)
+      if (res.status === 503) return setError(m.addrServiceDown)
+      if (!res.ok) return setError(m.loadError)
       const { area } = (await res.json()) as { area: AreaInfo }
       setArea(area)
       router.replace("/projekte")

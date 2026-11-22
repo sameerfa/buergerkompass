@@ -9,7 +9,12 @@ export async function POST(req: Request) {
     const body = (await req.json().catch(() => ({}))) as { address?: string }
     const parsed = parseAddress(String(body.address ?? "").slice(0, 200))
     if (!parsed) return NextResponse.json({ error: "need-number" }, { status: 422 })
-    const area = await resolveAddress(parsed.street, parsed.number)
+    // Unknown addresses are looked up at api.hamburg.de, which has outages: say so instead of "not found".
+    const area = await resolveAddress(parsed.street, parsed.number).catch((e: unknown) => {
+      console.error(e)
+      return "unavailable" as const
+    })
+    if (area === "unavailable") return NextResponse.json({ error: "lookup-unavailable" }, { status: 503 })
     if (!area) return NextResponse.json({ error: "not-found" }, { status: 404 })
     return NextResponse.json({ area }, { headers: { "Cache-Control": "no-store" } })
   })
