@@ -220,3 +220,21 @@ export function addDaysIso(iso: string, days: number): string {
   d.setUTCDate(d.getUTCDate() + days)
   return d.toISOString().slice(0, 10)
 }
+
+/**
+ * Feeds often cut text mid-word ("…angewiesen worden, b..."). Show whole sentences instead: drop the
+ * trailing ellipsis and cut back to the last full sentence. If there is none worth keeping, end at a
+ * word with a clean "…".
+ */
+export function wholeSentences(text: string, minKeep = 40): string {
+  const t = text.trim()
+  const cut = /(\s*(\.\.\.|…|\[\.\.\.\]|\[…\]))\s*$/.test(t)
+  const body = t.replace(/(\s*(\.\.\.|…|\[\.\.\.\]|\[…\]))+\s*$/, "").trimEnd()
+  if (!cut && /[.!?:)"“”»]$/.test(body)) return body
+  let end = -1
+  for (const m of body.matchAll(/[.!?](?=["“”»)]?(\s|$))/g)) end = m.index! + 1
+  // Skip abbreviations like "o. g." or "z. B.": a sentence end needs a word of 3+ letters before it.
+  if (end >= minKeep && /[\p{L}\d)]{3,}[.!?]$/u.test(body.slice(0, end).replace(/["“”»)]$/, ""))) return body.slice(0, end)
+  const word = body.replace(/\s+\S*$/, "")
+  return `${word.length >= minKeep ? word : body}…`
+}
