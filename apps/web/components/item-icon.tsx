@@ -4,11 +4,14 @@ import {
   Construction,
   Euro,
   FileText,
+  Globe,
   GraduationCap,
   HeartHandshake,
   House,
   MessageCircle,
   PencilRuler,
+  ShieldCheck,
+  Stethoscope,
   TreeDeciduous,
   UserRound,
   type LucideIcon,
@@ -23,6 +26,9 @@ export const TOPIC_ICON: Record<TopicKey, LucideIcon> = {
   klima: TreeDeciduous,
   geld: Euro,
   leben: HeartHandshake,
+  sicherheit: ShieldCheck,
+  gesundheit: Stethoscope,
+  migration: Globe,
 }
 
 /** Fallbacks when an item has no topic: one icon + colour per stage, else one icon per domain. */
