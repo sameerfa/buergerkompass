@@ -1,13 +1,15 @@
-# Vercel Hobby only builds pushes made by the account owner (sameerfa).
-# Pushes and merges by anyone else get BLOCKED there, so this workflow asks
-# the Vercel API to deploy the same commit with the owner's token instead.
+# All Vercel deployments go through this workflow. Vercel's own Git
+# auto-deploy is off (apps/web/vercel.json: git.deploymentEnabled = false),
+# because Vercel Hobby blocks pushes and merges by anyone but the account
+# owner (sameerfa). This job asks the Vercel API to deploy the commit with
+# the owner's token instead, so every collaborator's change ships.
 # Vercel still runs the build; this job only triggers it.
-# Pushes by sameerfa are skipped here, because Vercel's Git integration
-# already deploys those.
+#   push to main -> production
+#   pull request -> preview, link posted on the PR
 #
 # Needs one repo secret: VERCEL_TOKEN (created at vercel.com/account/tokens).
 
-name: Vercel deploy (collaborators)
+name: Vercel deploy
 
 on:
   push:
@@ -29,11 +31,10 @@ env:
 
 jobs:
   deploy:
-    # Skip owner pushes and PRs from forks (forks get no secrets).
+    # Skip PRs from forks (forks get no secrets).
     if: >-
-      github.actor != 'sameerfa' &&
-      (github.event_name == 'push' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Vercel deployment
