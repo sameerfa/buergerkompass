@@ -89,7 +89,6 @@ export function ProjekteScreen() {
   const inBucket = (b: Bucket) => visible.filter((i) => bucketOf(i) === b)
   const topics = TOPICS.filter((k) => k === topic || topicCount(k) > 0)
   const ladder = LADDER.filter((b) => b === step || stepCount(b) > 0)
-  const mapItems = visible.filter((i) => i.point && i.stage)
 
   const join = joinData.data
   const joinTotal = join ? join.live.length + join.plans.length : 0
@@ -233,7 +232,7 @@ export function ProjekteScreen() {
             </div>
           </div>
 
-          <AreaMap items={mapItems} home={{ lat: a.lat, lon: a.lon }} zoom={scope === "near" ? 13.4 : scope === "bezirk" ? 12 : 10.5} />
+          <AreaMap items={visible} home={{ lat: a.lat, lon: a.lon }} zoom={scope === "near" ? 13.4 : scope === "bezirk" ? 12 : 10.5} />
 
           {data.nextUp.length ? (
             <Section title={m.nextTitle}>

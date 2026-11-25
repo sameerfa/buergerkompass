@@ -149,6 +149,9 @@ export const messages = {
     morePoints: (n: number) => `+ ${n} ${n === 1 ? "weiterer Punkt" : "weitere Punkte"}`,
     fewerPoints: "Weniger",
     nearbyTopic: (n: number, topic: string) => `${n} ${n === 1 ? "Vorgang" : "Vorgänge"} zu ${topic} in deiner Nähe`,
+    mapOff: (n: number, total: number) =>
+      `${n} von ${total} nicht auf der Karte: Vorgänge aus der Bezirksversammlung haben keinen genauen Ort. Du findest sie in der Liste.`,
+    mapCap: (max: number) => `Die Karte zeigt höchstens ${max} Punkte, alle stehen in der Liste.`,
     seatsAria: (party: string, n: number) => `${party}: ${n} Sitze`,
     mpsSub: (wk: string | null) => (wk ? `Bürgerschaft · dein Wahlkreis ${wk}` : "Bürgerschaft · dein Wahlkreis"),
     mpsNone: "Für deinen Wahlkreis haben wir noch keine Abgeordneten geladen.",
@@ -343,6 +346,9 @@ export const messages = {
     morePoints: (n: number) => `+ ${n} more ${n === 1 ? "point" : "points"}`,
     fewerPoints: "Less",
     nearbyTopic: (n: number, topic: string) => `${n} ${n === 1 ? "item" : "items"} on ${topic} near you`,
+    mapOff: (n: number, total: number) =>
+      `${n} of ${total} not on the map: district council papers have no exact location. You'll find them in the list.`,
+    mapCap: (max: number) => `The map shows at most ${max} points; all of them are in the list.`,
     seatsAria: (party: string, n: number) => `${party}: ${n} seats`,
     mpsSub: (wk: string | null) => (wk ? `Hamburg parliament · your constituency ${wk}` : "Hamburg parliament · your constituency"),
     mpsNone: "We haven't loaded the MPs for your constituency yet.",

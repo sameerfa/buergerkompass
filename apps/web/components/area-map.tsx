@@ -13,10 +13,19 @@ export const DOT: Record<Stage, string> = {
   done: "bg-stage-done-dot",
 }
 
+/** More pins than this make the small map unreadable; the rest stay in the list. */
+export const MAX_PINS = 80
+
+/**
+ * Pins for the items that have a location and a stage. Items without one (council papers have
+ * no coordinates) are counted in a line under the map, so the map never silently drops any.
+ */
 export function AreaMap({ items, home, zoom = 13.2 }: { items: ListItem[]; home: { lat: number; lon: number }; zoom?: number }) {
   const { openSheet, t, m } = useApp()
   const { resolvedTheme } = useTheme()
-  const pins = items.filter((i) => i.point && i.stage).slice(0, 80)
+  const placed = items.filter((i) => i.point && i.stage)
+  const pins = placed.slice(0, MAX_PINS)
+  const off = items.length - placed.length
 
   return (
     <div className="flex flex-col gap-2">
@@ -45,6 +54,8 @@ export function AreaMap({ items, home, zoom = 13.2 }: { items: ListItem[]; home:
           ))}
         </Map>
       </div>
+      {off > 0 ? <p className="text-xs leading-relaxed text-muted-foreground">{m.mapOff(off, items.length)}</p> : null}
+      {placed.length > MAX_PINS ? <p className="text-xs leading-relaxed text-muted-foreground">{m.mapCap(MAX_PINS)}</p> : null}
     </div>
   )
 }
