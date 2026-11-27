@@ -95,8 +95,8 @@ export function partyCards(topic: TopicKey, seats: Record<PartyKey, number>, myP
 }
 
 /**
- * The party topics (one per source) mapped onto the app's six topics, so Parteien and Projekte
- * speak the same language. Several party topics can share one app topic (e.g. Zusammenleben).
+ * The party topics (one per source) mapped onto the app's topics, so Parteien and Projekte
+ * speak the same language. Several party topics could share one app topic; today each has its own.
  */
 export const APP_TOPIC: Record<TopicKey, AppTopicKey> = {
   wohnen: "wohnen",
@@ -104,9 +104,9 @@ export const APP_TOPIC: Record<TopicKey, AppTopicKey> = {
   bildung: "familie",
   klima: "klima",
   wirtschaft: "geld",
-  sicherheit: "leben",
-  migration: "leben",
-  gesundheit: "leben",
+  sicherheit: "sicherheit",
+  migration: "migration",
+  gesundheit: "gesundheit",
 }
 
 export function topicSource(topic: TopicKey) {

@@ -13,6 +13,10 @@ test("topics: compounds and typical council titles", () => {
   assert.deepEqual(topicsOf("Neue Straßenbäume Jarrestraße"), ["klima"])
   assert.deepEqual(topicsOf("Förderung der Stadtteilkultur"), ["leben"])
   assert.deepEqual(topicsOf("Bebauungsplan Barmbek-Nord 42"), ["wohnen"])
+  assert.deepEqual(topicsOf("Folgeunterkunft für Geflüchtete in Langenhorn"), ["migration"])
+  assert.deepEqual(topicsOf("Integrationskurse und Einbürgerung im Bezirk"), ["migration"])
+  assert.deepEqual(topicsOf("Mehr Polizeipräsenz am Hansaplatz"), ["sicherheit"])
+  assert.deepEqual(topicsOf("Zu wenige Hausarztpraxen in Billstedt"), ["gesundheit"])
 })
 
 test("topics: street names and 'Park' vs 'Parken' are not confused", () => {

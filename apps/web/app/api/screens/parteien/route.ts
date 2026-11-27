@@ -21,7 +21,7 @@ export async function GET(req: Request) {
       bezirk ? bezirkActivity(bezirk).catch(() => null) : null,
     ])
     const mine = new Set(mps.map((m) => partyKey(m.party ?? null)).filter((k): k is PartyKey => k !== null))
-    // Grouped by the app's six topics; each group holds one block per source topic.
+    // Grouped by the app's topics; each group holds one block per source topic.
     const topics = TOPICS.map((key) => ({
       key,
       blocks: TOPIC_ORDER.filter((k) => APP_TOPIC[k] === key).map((k) => ({
