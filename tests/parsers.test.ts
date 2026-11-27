@@ -6,7 +6,8 @@ import * as XLSX from "xlsx"
 
 import { parseAddress } from "../packages/domains/area/src/index"
 import { parseSalary, estimate } from "../packages/domains/budget/src/index"
-import { parseFeed } from "../packages/domains/decisions/src/ingest"
+import { bvhhToOParl, parseFeed } from "../packages/domains/decisions/src/ingest"
+import { fromOParlJson, reuseStoredIds, toRow } from "../packages/domains/decisions/src/oparl"
 import { glossaryKind } from "../packages/domains/decisions/src/kinds"
 import { isPublicRecipient, parseGrants } from "../packages/domains/funding/src/ingest"
 import { deDate, planName } from "../packages/domains/projects/src/ingest"
@@ -33,6 +34,58 @@ test("bv-hh RSS item (format of app/views/feeds/show.rss.builder)", () => {
   assert.equal(p?.excerpt, "Im westlichen Teil sollen Bänke stehen.")
   assert.equal(p?.kind, "Antrag")
   assert.equal(p?.id, "https://bv-hh.de/hamburg-mitte/documents/123")
+})
+
+test("bv-hh items reach the table unchanged through the OParl shape", () => {
+  const xml = `<?xml version="1.0"?><rss version="2.0"><channel><title>x</title>
+    <item><title>23-1344 — Sitzbänke</title><link>https://bv-hh.de/hamburg-mitte/documents/123</link>
+    <pubDate>Tue, 20 Jan 2026 10:00:00 +0100</pubDate><description>Hamburg-Mitte · Bänke.</description><category>Antrag</category></item>
+    <item><title>Ohne Nummer</title><link>https://bv-hh.de/altona/documents/9</link><description>Altona</description></item>
+    </channel></rss>`
+  for (const p of parseFeed(xml)) assert.deepEqual(toRow(bvhhToOParl(p)), p)
+})
+
+test("OParl Paper JSON → paper row", () => {
+  const row = toRow(
+    fromOParlJson(
+      {
+        id: "https://oparl.example.org/paper/42",
+        type: "https://schema.oparl.org/1.1/Paper",
+        name: "Sitzbänke für die Carl-Petersen-Straße",
+        reference: "23-1344",
+        paperType: "Antrag",
+        date: "2026-01-20",
+        created: "2013-05-01T00:00:00+02:00",
+        web: "https://ris.example.org/vo020.asp?VOLFDNR=42",
+      },
+      "Hamburg-Mitte"
+    )!
+  )
+  assert.equal(row.id, "https://ris.example.org/vo020.asp?VOLFDNR=42") // the web page, shown as "official link"
+  assert.equal(row.number, "23-1344")
+  assert.equal(row.kind, "Antrag")
+  assert.equal(row.bezirk, "Hamburg-Mitte")
+  assert.equal(row.publishedAt?.toISOString(), "2026-01-20T00:00:00.000Z") // the paper's date, not the record's
+  assert.equal(fromOParlJson({ id: "x", name: "y", deleted: true }, null), null)
+})
+
+test("switching sources: a paper stored from bv-hh is matched by Bezirk + number + title, never guessed", () => {
+  const bv = (n: string, title: string, id: string) => ({ id: `https://bv-hh.de/hamburg-mitte/documents/${id}`, bezirk: "Hamburg-Mitte", number: n, title })
+  const stored = [
+    bv("23-1344", "Sitzbänke für die Carl-Petersen-Straße", "1"),
+    bv("21-3818", "ALLRIS verbessern", "2"),
+    bv("21-3818", "ALLRIS verbessern (beschlossene Fassung)", "3"),
+    bv("22-0001", "Doppelt", "4"),
+    bv("22-0001", "Doppelt", "5"),
+  ]
+  const ris = (n: string, title: string) => ({ id: `https://ris.example.org/${n}`, bezirk: "Hamburg-Mitte", number: n, title })
+  const out = reuseStoredIds([ris("23-1344", "Sitzbänke  für die Carl-Petersen-Straße"), ris("21-3818", "ALLRIS verbessern (beschlossene Fassung)"), ris("22-0001", "Doppelt"), ris("99-0001", "Neu")], stored)
+  assert.deepEqual(
+    out.map((r) => r.id),
+    ["https://bv-hh.de/hamburg-mitte/documents/1", "https://bv-hh.de/hamburg-mitte/documents/3", "https://ris.example.org/22-0001", "https://ris.example.org/99-0001"]
+  )
+  // Within one source nothing is merged, so bv-hh behaves exactly as before.
+  assert.equal(reuseStoredIds([bv("23-1344", "Sitzbänke für die Carl-Petersen-Straße", "9")], stored)[0]?.id, "https://bv-hh.de/hamburg-mitte/documents/9")
 })
 
 test("grants: latest decision per INEZ wins, recoveries drop out", () => {
