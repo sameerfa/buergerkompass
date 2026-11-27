@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ChevronRight, Info } from "lucide-react"
+import { ChevronRight, Info, MapPinOff } from "lucide-react"
 import type { ListItem } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
@@ -18,10 +18,12 @@ function initials(name: string): string {
 /**
  * One row, scannable at a glance: stage icon, short title, one line of facts, status.
  * The plain-language summary lives in the bottom sheet, one tap away.
+ * `mapTag`: on screens with a map, rows without a location say so, so a missing pin is never a mystery.
  */
-export function ListRow({ item }: { item: ListItem }) {
+export function ListRow({ item, mapTag = false }: { item: ListItem; mapTag?: boolean }) {
   const { t, m, openSheet } = useApp()
   const v = item.view
+  const offMap = mapTag && !item.point
 
   return (
     <Item asChild variant="outline" size="sm" className="bg-card">
@@ -44,13 +46,19 @@ export function ListRow({ item }: { item: ListItem }) {
           <ItemTitle className="line-clamp-2 w-auto leading-snug">{t(item.short) || v.title}</ItemTitle>
           {item.sub ? <ItemDescription className="line-clamp-1">{t(item.sub)}</ItemDescription> : null}
           {/* Papers say who and what in the sub-line already; their type badge would repeat it. */}
-          {(v.status && v.ref.domain !== "decisions") || v.badges?.length ? (
+          {(v.status && v.ref.domain !== "decisions") || v.badges?.length || offMap ? (
             <div className="flex flex-wrap gap-1.5 pt-0.5">
               {v.status && v.ref.domain !== "decisions" ? (
                 <StatusBadge tone={item.stage && item.stage !== "underway" ? item.stage : v.status.tone}>{t(v.status.label)}</StatusBadge>
               ) : null}
               {v.badges?.includes("near") ? <StatusBadge tone="near">{m.nearBadge}</StatusBadge> : null}
               {v.badges?.includes("grant") ? <StatusBadge tone="grant">{m.grantBadge}</StatusBadge> : null}
+              {offMap ? (
+                <StatusBadge tone="near">
+                  <MapPinOff aria-hidden className="size-3" />
+                  {m.offMapBadge}
+                </StatusBadge>
+              ) : null}
             </div>
           ) : null}
         </ItemContent>
@@ -62,18 +70,18 @@ export function ListRow({ item }: { item: ListItem }) {
   )
 }
 
-export function ListRows({ items }: { items: ListItem[] }) {
+export function ListRows({ items, mapTag = false }: { items: ListItem[]; mapTag?: boolean }) {
   return (
     <ItemGroup className="gap-2">
       {items.map((it) => (
-        <ListRow key={it.id} item={it} />
+        <ListRow key={it.id} item={it} mapTag={mapTag} />
       ))}
     </ItemGroup>
   )
 }
 
 /** Renders `page` items at a time and loads the next page when the end scrolls into view. */
-export function InfiniteRows({ items, page = 15 }: { items: ListItem[]; page?: number }) {
+export function InfiniteRows({ items, page = 15, mapTag = false }: { items: ListItem[]; page?: number; mapTag?: boolean }) {
   const { m } = useApp()
   const [count, setCount] = React.useState(page)
   const sentinel = React.useRef<HTMLDivElement>(null)
@@ -91,7 +99,7 @@ export function InfiniteRows({ items, page = 15 }: { items: ListItem[]; page?: n
 
   return (
     <>
-      <ListRows items={items.slice(0, count)} />
+      <ListRows items={items.slice(0, count)} mapTag={mapTag} />
       {count < items.length ? (
         <div ref={sentinel} className="py-3 text-center text-sm text-muted-foreground">
           {m.loadingMore}
