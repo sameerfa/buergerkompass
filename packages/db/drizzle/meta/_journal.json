@@ -29,6 +29,13 @@
       "when": 1795344788134,
       "tag": "0003_papers_for_you",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795793749584,
+      "tag": "0004_street_points",
+      "breakpoints": true
     }
   ]
 }

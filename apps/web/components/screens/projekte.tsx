@@ -89,7 +89,6 @@ export function ProjekteScreen() {
   const inBucket = (b: Bucket) => visible.filter((i) => bucketOf(i) === b)
   const topics = TOPICS.filter((k) => k === topic || topicCount(k) > 0)
   const ladder = LADDER.filter((b) => b === step || stepCount(b) > 0)
-  const mapItems = visible.filter((i) => i.point && i.stage)
 
   const join = joinData.data
   const joinTotal = join ? join.live.length + join.plans.length : 0
@@ -152,7 +151,7 @@ export function ProjekteScreen() {
           {/* Only when there is something new: no empty block for people who come back rarely. */}
           {lastVisit && fresh.length ? (
             <Section title={m.newSince} sub={m.newSinceSub(t(formatDate(lastVisit, "dayShort")))} hint={m.newHint} count={fresh.length}>
-              <ListRows items={showAllNew ? fresh : fresh.slice(0, NEW_PREVIEW)} />
+              <ListRows items={showAllNew ? fresh : fresh.slice(0, NEW_PREVIEW)} mapTag />
               {fresh.length > NEW_PREVIEW && !showAllNew ? (
                 <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => setShowAllNew(true)}>
                   {m.showAll(fresh.length)}
@@ -233,7 +232,7 @@ export function ProjekteScreen() {
             </div>
           </div>
 
-          <AreaMap items={mapItems} home={{ lat: a.lat, lon: a.lon }} zoom={scope === "near" ? 13.4 : scope === "bezirk" ? 12 : 10.5} />
+          <AreaMap items={visible} home={{ lat: a.lat, lon: a.lon }} zoom={scope === "near" ? 13.4 : scope === "bezirk" ? 12 : 10.5} />
 
           {data.nextUp.length ? (
             <Section title={m.nextTitle}>
@@ -270,7 +269,7 @@ export function ProjekteScreen() {
                 const list = inBucket(b)
                 return list.length ? (
                   <Section key={b} title={m.step[b]} hint={m.stepHint[b]} count={list.length}>
-                    <ListRows items={list.slice(0, PREVIEW)} />
+                    <ListRows items={list.slice(0, PREVIEW)} mapTag />
                     {list.length > PREVIEW ? (
                       <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => setStep(b)}>
                         {m.showAll(list.length)}
@@ -283,7 +282,7 @@ export function ProjekteScreen() {
             : (
               <Section title={m.step[step]} hint={m.stepHint[step]} count={visible.length}>
                 {visible.length ? (
-                  <InfiniteRows items={visible} />
+                  <InfiniteRows items={visible} mapTag />
                 ) : (
                   <Empty className="border">
                     <EmptyHeader>

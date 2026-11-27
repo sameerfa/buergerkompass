@@ -5,25 +5,40 @@ import { isStale, track } from "@workspace/db/ops"
 import { BEZIRKE } from "@workspace/shared-kernel"
 
 import { upsertHouses, type HouseProps } from "./index"
+import { bezirkOfOrtsteil } from "./street-match"
 import { bezirke, streets } from "./schema"
 
 const MONTH = 30 * 24 * 3600 * 1000
 
-/** Street register, ~9,400 rows. Monthly is plenty. */
+/** Street register, ~9,400 rows. Monthly is plenty; right away if no street has its point yet (first run after adding them). */
 export async function ingestStreets(force = false) {
-  if (!force && !(await isStale("area:streets", MONTH))) return { id: "area:streets", ok: true, skipped: true }
+  const withPoint = await db().select({ id: streets.id }).from(streets).where(sql`${streets.lat} is not null`).limit(1)
+  if (!force && withPoint.length > 0 && !(await isStale("area:streets", MONTH))) return { id: "area:streets", ok: true, skipped: true }
   return track("area:streets", async () => {
     let n = 0
     type P = { strname?: string; geographicidentifier?: string }
     for await (const page of ogcFeatures<P>(`${HH_API}/gages_vereinfacht/collections/strassen/items?f=json&limit=1000`)) {
       const rows = page
         .filter((f) => f.properties.strname)
-        .map((f) => ({ id: String(f.id), name: f.properties.strname as string, label: f.properties.geographicidentifier ?? null }))
+        .map((f) => {
+          const c = f.geometry?.type === "Point" ? (f.geometry.coordinates as [number, number]) : null
+          return {
+            id: String(f.id),
+            name: f.properties.strname as string,
+            label: f.properties.geographicidentifier ?? null,
+            lat: c ? c[1] : null,
+            lon: c ? c[0] : null,
+            bezirk: bezirkOfOrtsteil(f.properties.geographicidentifier, BEZIRKE),
+          }
+        })
       if (rows.length) {
         await db()
           .insert(streets)
           .values(rows)
-          .onConflictDoUpdate({ target: streets.id, set: { name: sql`excluded.name`, label: sql`excluded.label` } })
+          .onConflictDoUpdate({
+            target: streets.id,
+            set: { name: sql`excluded.name`, label: sql`excluded.label`, lat: sql`excluded.lat`, lon: sql`excluded.lon`, bezirk: sql`excluded.bezirk` },
+          })
       }
       n += rows.length
     }
