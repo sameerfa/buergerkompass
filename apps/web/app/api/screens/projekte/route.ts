@@ -1,3 +1,4 @@
+import { streetIndex } from "@workspace/area"
 import { papersFor } from "@workspace/decisions"
 import { projectsFor } from "@workspace/projects"
 import { standOf } from "@workspace/db/ops"
@@ -12,9 +13,11 @@ export async function GET(req: Request) {
   refreshInBackground(SOURCES.bezirke, SOURCES.baustellen, SOURCES.bplaene, SOURCES.projectDrafts, SOURCES.paperDrafts)
   return handle(async () => {
     const a = readArea(new URL(req.url))
+    // Optional: without the street register, papers simply get no pin.
+    const locate = await streetIndex().catch(() => undefined)
     const [projects, papers, stand] = await Promise.all([
       projectsFor({ lat: a.lat, lon: a.lon, scope: a.scope, bezirk: a.bezirk }),
-      a.street ? papersFor({ scope: a.scope, bezirk: a.bezirk, stadtteil: a.stadtteil, street: a.street }) : Promise.resolve([]),
+      a.street ? papersFor({ scope: a.scope, bezirk: a.bezirk, stadtteil: a.stadtteil, street: a.street, locate }) : Promise.resolve([]),
       standOf("projects:"),
     ])
     return cached({ items: projects.items, nextUp: projects.nextUp, papers, stand: stand?.toISOString() ?? null }, stand ? undefined : 0)

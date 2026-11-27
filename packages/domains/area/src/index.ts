@@ -4,6 +4,7 @@ import { fetchJson, HH_API, type Feature } from "@workspace/db/http"
 import type { AreaInfo } from "@workspace/shared-kernel"
 
 import { addresses, bezirke, streets } from "./schema"
+import { streetMatcher, type StreetPoint } from "./street-match"
 
 export type HouseProps = {
   strassenname: string
@@ -150,4 +151,24 @@ export async function hasBezirke(): Promise<boolean> {
   return (rows[0]?.n ?? 0) > 0
 }
 
+const DAY = 24 * 3600 * 1000
+let index: { at: number; match: Promise<ReturnType<typeof streetMatcher>> } | null = null
+
+/**
+ * The street matcher for council papers, built from the register and kept for a day per server
+ * instance (~9,400 names). Before the register has points it matches nothing.
+ */
+export function streetIndex(): Promise<ReturnType<typeof streetMatcher>> {
+  if (index && Date.now() - index.at < DAY) return index.match
+  const match = db()
+    .select({ name: streets.name, lat: streets.lat, lon: streets.lon, bezirk: streets.bezirk })
+    .from(streets)
+    .where(sql`${streets.lat} is not null and ${streets.lon} is not null`)
+    .then((rows) => streetMatcher(rows as StreetPoint[]))
+  match.catch(() => (index = null))
+  index = { at: Date.now(), match }
+  return match
+}
+
 export { addresses, bezirke, streets } from "./schema"
+export { streetMatcher, type StreetHit, type StreetPoint } from "./street-match"

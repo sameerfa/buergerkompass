@@ -37,13 +37,20 @@ export const addresses = area.table(
   ]
 )
 
-/** Street register (gages_vereinfacht/strassen), used for address suggestions. */
+/**
+ * Street register (gages_vereinfacht/strassen), used for address suggestions and to place
+ * council papers that name a street. One point per entry; long streets have one entry per Ortsteil.
+ */
 export const streets = area.table(
   "streets",
   {
     id: text("id").primaryKey(),
     name: text("name").notNull(),
     label: text("label"),
+    lat: doublePrecision("lat"),
+    lon: doublePrecision("lon"),
+    /** From the Ortsteil number in the label ("(OT 0603)" → Bergedorf). */
+    bezirk: text("bezirk"),
   },
   (t) => [index("streets_name_idx").on(sql`lower(${t.name}) text_pattern_ops`)]
 )

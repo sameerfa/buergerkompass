@@ -96,12 +96,18 @@ function timelineOf(track: Track | null, date: string | undefined, bezirk: strin
   }
 }
 
+/** Finds a street named in a text, within a Bezirk. Passed in by the app (the street register lives in the area domain). */
+export type Locate = (text: string | null | undefined, bezirk: string | null) => { name: string; lat: number; lon: number } | null
+
 export function toListItem(
   r: Row,
   why: "street" | "stadtteil" | "bezirk",
   ctx: { street: string; stadtteil: string | null },
-  aiKinds: KindMap = new Map()
+  aiKinds: KindMap = new Map(),
+  locate?: Locate
 ): ListItem {
+  // The official title names the place more reliably than the excerpt, so it goes first.
+  const place = locate ? (locate(r.title, r.bezirk) ?? locate(r.excerpt, r.bezirk)) : null
   const k = kindOf(r.kind, aiKinds)
   const kind: Localized = k?.label ?? same(r.kind ?? "Drucksache")
   const date = r.publishedAt?.toISOString().slice(0, 10)
@@ -128,6 +134,9 @@ export function toListItem(
     ...(r.number ? [{ label: { de: "Nummer im Bezirk", en: "District number" }, value: same(r.number) }] : []),
     ...(date ? [{ label: { de: "Wann?", en: "When?" }, value: formatDate(date) }] : []),
     { label: { de: "Warum du das siehst", en: "Why you see this" }, value: whyLabel },
+    ...(place
+      ? [{ label: { de: "Wo auf der Karte?", en: "Where on the map?" }, value: { de: `${place.name}, im Text genannt. Der Punkt liegt in der Mitte der Straße.`, en: `${place.name}, named in the text. The pin sits in the middle of the street.` } }]
+      : []),
     ...(r.short ? [{ label: { de: "Offizieller Titel", en: "Official title" }, value: same(r.title) }] : []),
   ]
   const view: DetailView = {
@@ -153,6 +162,7 @@ export function toListItem(
     short: r.short ?? same(r.title),
     step,
     topics,
+    point: place ? { lat: place.lat, lon: place.lon } : undefined,
     sub: {
       de: [who?.de, date ? formatDate(date).de : null, why === "street" ? "deine Straße" : null].filter(Boolean).join(" · "),
       en: [who?.en, date ? formatDate(date).en : null, why === "street" ? "your street" : null].filter(Boolean).join(" · "),
@@ -166,7 +176,7 @@ export function toListItem(
  * Papers for the Projekte screen. "In der Nähe" = your Stadtteil + your street;
  * "Mein Bezirk" adds the whole district feed. Feeds older than an hour are refreshed first.
  */
-export async function papersFor(opts: { scope: Scope; bezirk: string; stadtteil: string | null; street: string }): Promise<ListItem[]> {
+export async function papersFor(opts: { scope: Scope; bezirk: string; stadtteil: string | null; street: string; locate?: Locate }): Promise<ListItem[]> {
   // Scopes build on each other: Bezirk = nearby + whole Bezirk, Hamburg = all of that + every Bezirk.
   const keys: FeedKey[] = [{ kind: "street", value: opts.street }]
   if (opts.stadtteil) keys.push({ kind: "quarter", value: opts.stadtteil })
@@ -183,7 +193,7 @@ export async function papersFor(opts: { scope: Scope; bezirk: string; stadtteil:
   const ctx = { street: opts.street, stadtteil: opts.stadtteil }
   return rows.map((r) => {
     const why = r.streets.includes(opts.street) ? "street" : opts.stadtteil && r.stadtteile.includes(opts.stadtteil) ? "stadtteil" : "bezirk"
-    return toListItem(r, why, ctx, aiKinds)
+    return toListItem(r, why, ctx, aiKinds, opts.locate)
   })
 }
 
