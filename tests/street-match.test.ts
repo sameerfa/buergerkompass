@@ -56,3 +56,10 @@ test("street names: eligibility and Ortsteil → Bezirk", () => {
   assert.equal(bezirkOfOrtsteil("Jarrestraße (OT 0420), Hamburg (22303)", BEZIRKE), "Hamburg-Nord")
   assert.equal(bezirkOfOrtsteil(null, BEZIRKE), null)
 })
+
+test("street names: an empty register matches nothing and says so", () => {
+  const empty = streetMatcher([])
+  assert.equal(empty.size, 0)
+  assert.equal(empty("Fußgängerüberweg Rennbahnstraße", "Hamburg-Mitte"), null)
+  assert.ok(streetMatcher([{ name: "Rennbahnstraße", lat: 53.56, lon: 10.08, bezirk: "Hamburg-Mitte" }])("Fußgängerüberweg Rennbahnstraße", "Hamburg-Mitte"))
+})

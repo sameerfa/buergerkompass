@@ -15,6 +15,7 @@ export async function GET(req: Request) {
     const a = readArea(new URL(req.url))
     // Optional: without the street register, papers simply get no pin.
     const locate = await streetIndex().catch(() => undefined)
+    if (locate && locate.size === 0) refreshInBackground(SOURCES.streetPoints)
     const [projects, papers, stand] = await Promise.all([
       projectsFor({ lat: a.lat, lon: a.lon, scope: a.scope, bezirk: a.bezirk }),
       a.street ? papersFor({ scope: a.scope, bezirk: a.bezirk, stadtteil: a.stadtteil, street: a.street, locate }) : Promise.resolve([]),
