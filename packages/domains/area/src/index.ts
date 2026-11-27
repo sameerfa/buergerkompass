@@ -152,22 +152,29 @@ export async function hasBezirke(): Promise<boolean> {
 }
 
 const DAY = 24 * 3600 * 1000
-let index: { at: number; match: Promise<ReturnType<typeof streetMatcher>> } | null = null
+const EMPTY_RETRY = 5 * 60 * 1000
+let index: { at: number; ttl: number; match: Promise<ReturnType<typeof streetMatcher>> } | null = null
 
 /**
  * The street matcher for council papers, built from the register and kept for a day per server
- * instance (~9,400 names). Before the register has points it matches nothing.
+ * instance (~9,400 names). Before the register has points it matches nothing (size 0); that
+ * empty state is only kept for a few minutes, so pins appear soon after the points are loaded.
  */
 export function streetIndex(): Promise<ReturnType<typeof streetMatcher>> {
-  if (index && Date.now() - index.at < DAY) return index.match
-  const match = db()
+  if (index && Date.now() - index.at < index.ttl) return index.match
+  const entry: NonNullable<typeof index> = { at: Date.now(), ttl: DAY, match: Promise.resolve(streetMatcher([])) }
+  entry.match = db()
     .select({ name: streets.name, lat: streets.lat, lon: streets.lon, bezirk: streets.bezirk })
     .from(streets)
     .where(sql`${streets.lat} is not null and ${streets.lon} is not null`)
-    .then((rows) => streetMatcher(rows as StreetPoint[]))
-  match.catch(() => (index = null))
-  index = { at: Date.now(), match }
-  return match
+    .then((rows) => {
+      const m = streetMatcher(rows as StreetPoint[])
+      if (m.size === 0) entry.ttl = EMPTY_RETRY
+      return m
+    })
+  entry.match.catch(() => (index = null))
+  index = entry
+  return entry.match
 }
 
 export { addresses, bezirke, streets } from "./schema"

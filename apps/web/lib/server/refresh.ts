@@ -17,6 +17,9 @@ type Source = { id: string; maxAge: number; run: () => Promise<unknown> }
 export const SOURCES = {
   bezirke: { id: "area:bezirke", maxAge: 365 * DAY, run: () => ingestBezirke(true) },
   streets: { id: "area:streets", maxAge: 30 * DAY, run: () => ingestStreets(true) },
+  // Only requested while the register has no street points yet (first deploy after adding them):
+  // loads them on the first visit instead of waiting for the nightly job.
+  streetPoints: { id: "area:street-points", maxAge: 30 * DAY, run: () => ingestStreets(true) },
   baustellen: { id: "projects:baustellen", maxAge: 2 * DAY, run: async () => { await ingestBaustellen(); await draftNewProjects() } },
   bplaene: { id: "projects:bplaene", maxAge: 2 * DAY, run: () => ingestBplaene() },
   dipas: { id: "participation:dipas", maxAge: 2 * DAY, run: () => ingestDipas() },

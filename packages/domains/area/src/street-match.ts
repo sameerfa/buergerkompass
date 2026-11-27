@@ -70,7 +70,7 @@ export function streetMatcher(streets: StreetPoint[]) {
     else byFirst.set(first, [key])
   }
 
-  return function match(text: string | null | undefined, bezirk: string | null): StreetHit | null {
+  function match(text: string | null | undefined, bezirk: string | null): StreetHit | null {
     if (!text) return null
     const norm = normalize(text)
     let best: StreetHit | null = null
@@ -84,6 +84,8 @@ export function streetMatcher(streets: StreetPoint[]) {
     }
     return best
   }
+  /** How many street names it can find; 0 before the register has its points. */
+  return Object.assign(match, { size: byName.size })
 }
 
 /**
