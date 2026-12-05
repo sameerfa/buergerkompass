@@ -31,9 +31,11 @@ test("majority with yes and no lists, across PDF line breaks", () => {
 test("rejected, with abstention", () => {
   const o = parseOutcome("mehrheitlich mit den Stimmen der SPD, GRÜNEN, CDU und Linken gegen die Stimmen der AfD abgelehnt")
   assert.equal(o.kind, "abgelehnt")
-  assert.deepEqual(o.yes, ["spd", "gruene", "cdu", "linke"])
-  assert.deepEqual(o.no, ["afd"])
+  // Rejected: the majority voted against the motion
+  assert.deepEqual(o.yes, ["afd"])
+  assert.deepEqual(o.no, ["spd", "gruene", "cdu", "linke"])
   const p = parseOutcome("mehrheitlich mit den Stimmen der SPD und GRÜNEN gegen die Stimmen der AfD bei Enthaltung der CDU und Linken abgelehnt")
+  assert.deepEqual(p.no, ["spd", "gruene"])
   assert.deepEqual(p.abstain, ["cdu", "linke"])
   assert.equal(p.understood, true)
 })
@@ -76,6 +78,6 @@ test("more fixed results seen in sessions 29 and 32", () => {
 
 test("a single member named in a vote list", () => {
   const o = parseOutcome("mehrheitlich mit den Stimmen der SPD, GRÜNEN, CDU und AfD gegen die Stimmen der Linken und des Abg. Risch abgelehnt")
-  assert.deepEqual(o.no, ["linke", "abg:Risch"])
+  assert.deepEqual(o.yes, ["linke", "abg:Risch"]) // rejected: the named minority voted for it
   assert.equal(o.understood, true)
 })

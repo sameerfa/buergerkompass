@@ -29,7 +29,8 @@ test("a plain motion: who submitted it, who voted how", async () => {
   assert.equal(r!.submitter, "Antrag der AfD-Fraktion")
   assert.match(r!.title!, /^Hotelunterbringung abbauen/)
   assert.equal(r!.kind, "abgelehnt")
-  assert.deepEqual([r!.yes, r!.no, r!.abstain], [["spd", "gruene", "cdu", "linke"], ["afd"], []])
+  // Rejected: only the AfD voted for its own motion
+  assert.deepEqual([r!.yes, r!.no, r!.abstain], [["afd"], ["spd", "gruene", "cdu", "linke"], []])
 })
 
 test("votes split by Ziffer stay separate", async () => {
@@ -47,13 +48,14 @@ test("a committee report: one result for the report, one for the paper it covers
   const [motion] = find(rows, "23/5380")
   assert.equal(motion!.report, "23/5943")
   assert.equal(motion!.kind, "abgelehnt")
+  assert.deepEqual([motion!.yes, motion!.no], [["cdu", "afd"], ["spd", "gruene", "linke"]])
   assert.match(motion!.title!, /Köhlbrandquerung/)
 })
 
 test("roll call and single members are kept", async () => {
   const [r] = find(await read("29-2026-09-16"), "23/5206")
   assert.equal(r!.rollCall, true)
-  assert.deepEqual(r!.no, ["afd", "abg:Risch"])
+  assert.deepEqual(r!.yes, ["afd", "abg:Risch"])
   assert.equal(r!.understood, true)
 })
 

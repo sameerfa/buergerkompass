@@ -24,7 +24,7 @@ export type Voter = Faction | `abg:${string}`
 export type Outcome = {
   kind: OutcomeKind | null
   unanimous: boolean
-  /** Factions as the protocol names them; empty when it doesn't. Never inferred from seats. */
+  /** For / against the paper itself (for a rejection the protocol's lists are swapped). Never inferred from seats. */
   yes: Voter[]
   no: Voter[]
   abstain: Voter[]
@@ -118,6 +118,9 @@ export function parseOutcome(raw: string): Outcome {
   out.yes = grab("mit den stimmen (?:der|des|von)") ?? []
   out.no = grab("gegen die stimmen? (?:der|des|von)") ?? []
   out.abstain = grab("bei enthaltung (?:der|des|von)") ?? []
+  // "mit den Stimmen der X gegen die Stimmen der Y abgelehnt": X carried the rejection, so X voted
+  // against the motion. yes/no always mean for/against the paper itself.
+  if (out.kind === "abgelehnt") [out.yes, out.no] = [out.no, out.yes]
 
   if (!out.kind) out.understood = false
   // Members named outside the vote lists (or anything else we don't model): keep the sentence, don't half-read it.

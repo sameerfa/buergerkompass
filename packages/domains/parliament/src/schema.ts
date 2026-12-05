@@ -51,7 +51,7 @@ export const results = parliament.table(
     raw: text("raw").notNull(),
     kind: text("kind"),
     unanimous: boolean("unanimous").default(false).notNull(),
-    /** Factions ("spd", "gruene", "cdu", "linke", "afd", …) or named members ("abg:Risch"). */
+    /** For / against the paper itself (a rejection's lists are swapped when read). Factions ("spd", …) or named members ("abg:Risch"). */
     yes: text("yes").array().default([]).notNull(),
     no: text("no").array().default([]).notNull(),
     abstain: text("abstain").array().default([]).notNull(),
