@@ -36,6 +36,13 @@
       "when": 1795793749584,
       "tag": "0004_street_points",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796451538169,
+      "tag": "0005_parliament_protocols",
+      "breakpoints": true
     }
   ]
 }

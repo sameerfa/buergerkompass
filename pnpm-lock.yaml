@@ -74,6 +74,9 @@ importers:
       '@workspace/funding':
         specifier: workspace:^
         version: link:../../packages/domains/funding
+      '@workspace/parliament':
+        specifier: workspace:^
+        version: link:../../packages/domains/parliament
       '@workspace/participation':
         specifier: workspace:^
         version: link:../../packages/domains/participation
@@ -244,6 +247,31 @@ importers:
       xlsx:
         specifier: ^0.18.5
         version: 0.18.5
+    devDependencies:
+      '@types/node':
+        specifier: ^25.1.0
+        version: 25.9.9
+      '@workspace/typescript-config':
+        specifier: workspace:*
+        version: link:../../typescript-config
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  packages/domains/parliament:
+    dependencies:
+      '@workspace/db':
+        specifier: workspace:*
+        version: link:../../db
+      '@workspace/shared-kernel':
+        specifier: workspace:*
+        version: link:../../shared-kernel
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(postgres@4.1.1)
+      unpdf:
+        specifier: ^2.2.3
+        version: 2.2.3
     devDependencies:
       '@types/node':
         specifier: ^25.1.0
@@ -4537,6 +4565,17 @@ packages:
     resolution: {integrity: sha512-gptHNQghINnc/vTGIk0SOFGFNXw7JVrlRUtConJRlvaw6DuX0wO5Jeko9sWrMBhh+PsYAZ7oXAiOnf/UKogyiw==}
     engines: {node: '>= 10.0.0'}
 
+  unpdf@2.2.3:
+    resolution: {integrity: sha512-fDdQW4Wh+fYow4W0/Cid+Hh4ql1hw3RxhpwXCVHrDzwOpcptqww5QejjssClz7l/srO1S8ObdYswXQbtg+bjbg==}
+    peerDependencies:
+      '@napi-rs/canvas': ^0.1.69 || ^1.0.0
+      pdfjs-dist: '*'
+    peerDependenciesMeta:
+      '@napi-rs/canvas':
+        optional: true
+      pdfjs-dist:
+        optional: true
+
   update-browserslist-db@1.4.0:
     resolution: {integrity: sha512-WPJuOnjI9FWDct4fB+ej4Mz8opLaw5CDcZ2t44tFZ0vIQVYWzBhWR3mkixuUj/A7+vY4V9+ApOZ2YYLwdgq46w==}
     hasBin: true
@@ -8763,6 +8802,8 @@ snapshots:
   unicorn-magic@0.3.0: {}
 
   universalify@2.0.1: {}
+
+  unpdf@2.2.3: {}
 
   update-browserslist-db@1.4.0(browserslist@4.29.6):
     dependencies:
