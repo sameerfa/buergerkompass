@@ -22,6 +22,10 @@ CREATE TABLE "parliament"."results" (
 	"drucksache" text,
 	"title" text,
 	"submitter" text,
+	"report" text,
+	"part" text,
+	"note" text,
+	"section" text,
 	"raw" text NOT NULL,
 	"kind" text,
 	"unanimous" boolean DEFAULT false NOT NULL,
@@ -32,7 +36,7 @@ CREATE TABLE "parliament"."results" (
 	"roll_call" boolean DEFAULT false NOT NULL,
 	"amended" boolean DEFAULT false NOT NULL,
 	"understood" boolean NOT NULL,
-	"page" smallint
+	"page" smallint NOT NULL
 );
 --> statement-breakpoint
 CREATE INDEX "results_drucksache_idx" ON "parliament"."results" USING btree ("drucksache");--> statement-breakpoint

@@ -1,5 +1,5 @@
 {
-  "id": "98287ccd-e5c6-495b-9280-8e6552239d76",
+  "id": "4c064247-2f06-4bde-bcce-d5be0d81b38c",
   "prevId": "af74ecde-167b-4b33-9cda-2ff0958d5e3a",
   "version": "7",
   "dialect": "postgresql",
@@ -739,6 +739,30 @@
           "primaryKey": false,
           "notNull": false
         },
+        "report": {
+          "name": "report",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "part": {
+          "name": "part",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "section": {
+          "name": "section",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "raw": {
           "name": "raw",
           "type": "text",
@@ -809,7 +833,7 @@
           "name": "page",
           "type": "smallint",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         }
       },
       "indexes": {

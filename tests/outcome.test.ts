@@ -64,3 +64,18 @@ test("unknown parts are not half-read", () => {
   assert.equal(parseOutcome("vertagt auf Antrag").understood, false)
   assert.equal(factionList("der SPD, Volt und CDU"), null)
 })
+
+test("more fixed results seen in sessions 29 and 32", () => {
+  assert.equal(parseOutcome("zurückgenommen").kind, "zurueckgenommen")
+  assert.equal(parseOutcome("Besprechung beantragt").kind, "besprechung")
+  const e = parseOutcome("mehrheitlich mit den Stimmen der SPD und GRÜNEN gegen die Stimmen der CDU, Linken und AfD dem Senat Entlastung erteilt")
+  assert.equal(e.kind, "entlastet")
+  assert.deepEqual(e.no, ["cdu", "linke", "afd"])
+  assert.equal(parseOutcome("Zustandekommen der Volkspetition einstimmig beschlossen").kind, "angenommen")
+})
+
+test("a single member named in a vote list", () => {
+  const o = parseOutcome("mehrheitlich mit den Stimmen der SPD, GRÜNEN, CDU und AfD gegen die Stimmen der Linken und des Abg. Risch abgelehnt")
+  assert.deepEqual(o.no, ["linke", "abg:Risch"])
+  assert.equal(o.understood, true)
+})

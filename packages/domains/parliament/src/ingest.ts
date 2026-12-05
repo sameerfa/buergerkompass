@@ -1,6 +1,6 @@
 // Daily: archive new protocol PDFs, then read the results of protocols not parsed by the current parser.
 import { createHash } from "node:crypto"
-import { and, eq, inArray, lt } from "drizzle-orm"
+import { eq, inArray, lt } from "drizzle-orm"
 import { db } from "@workspace/db"
 import { fetchText, fetchWithRetry } from "@workspace/db/http"
 import { track } from "@workspace/db/ops"
@@ -36,8 +36,9 @@ export async function archiveProtocols() {
 /** Reads every protocol the current parser hasn't read yet. Replaces that protocol's results as a whole. */
 export async function parseProtocols() {
   return track("parliament:results", async () => {
-    const todo = await db().select().from(protocols).where(and(lt(protocols.parserVersion, PARSER_VERSION))).limit(10)
+    const todo = await db().select().from(protocols).where(lt(protocols.parserVersion, PARSER_VERSION)).limit(10)
     let n = 0
+    const weak: string[] = []
     for (const p of todo) {
       const rows = await readProtocol(new Uint8Array(p.pdf))
       await db().transaction(async (tx) => {
@@ -52,7 +53,11 @@ export async function parseProtocols() {
           .where(eq(protocols.id, p.id))
       })
       n += rows.length
+      const understood = rows.filter((r) => r.understood).length
+      if (!rows.length || understood / rows.length < 0.9) weak.push(`Sitzung ${p.session}: ${understood}/${rows.length}`)
     }
+    // Saved anyway; the error in ops.source_runs is the signal to look at the protocol (layout change?).
+    if (weak.length) throw new Error(`under 90 % understood: ${weak.join(", ")}`)
     return n
   })
 }
