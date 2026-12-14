@@ -12,6 +12,7 @@ const nextConfig = {
     "@workspace/decisions",
     "@workspace/participation",
     "@workspace/representation",
+    "@workspace/parliament",
   ],
 }
 

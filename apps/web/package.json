@@ -18,6 +18,7 @@
     "@workspace/decisions": "workspace:^",
     "@workspace/drafts": "workspace:^",
     "@workspace/funding": "workspace:^",
+    "@workspace/parliament": "workspace:^",
     "@workspace/participation": "workspace:^",
     "@workspace/projects": "workspace:^",
     "@workspace/representation": "workspace:^",
