@@ -1,5 +1,8 @@
 // Bürgerschaft (Hamburg state parliament): archived "vorläufige Beschlussprotokolle" and the results read from them.
-import { boolean, customType, date, index, integer, pgSchema, smallint, text, timestamp } from "drizzle-orm/pg-core"
+import { boolean, customType, date, index, integer, jsonb, pgSchema, smallint, text, timestamp } from "drizzle-orm/pg-core"
+import type { Localized } from "@workspace/shared-kernel"
+
+import type { Point } from "./drucksache"
 
 export const parliament = pgSchema("parliament")
 
@@ -42,6 +45,8 @@ export const results = parliament.table(
     submitter: text("submitter"),
     /** Set when this result is about a paper covered by a committee report: the report's Drucksache. */
     report: text("report"),
+    /** Papers this Senate report answers ("Stellungnahme zum Ersuchen … Drs. 23/2226"). */
+    answers: text("answers").array().default([]).notNull(),
     /** Which part was voted on, as written: "Ziffern 1 bis 3", "Empf. zu Eing. 1463/26". */
     part: text("part"),
     /** Bracketed notes as written: "(in 1. und 2. Lesung)", "(auf Antrag der SPD, GRÜNEN und CDU)". */
@@ -61,5 +66,37 @@ export const results = parliament.table(
     understood: boolean("understood").notNull(),
     page: smallint("page").notNull(),
   },
-  (t) => [index("results_drucksache_idx").on(t.drucksache), index("results_protocol_idx").on(t.protocolId)]
+  (t) => [
+    index("results_drucksache_idx").on(t.drucksache),
+    index("results_protocol_idx").on(t.protocolId),
+    index("results_answers_idx").using("gin", t.answers),
+  ]
 )
+
+/** One row per voted-on paper: its Petitum from ParlDok and the plain-language drafts made from it. */
+export const papers = parliament.table("papers", {
+  /** "23/5967" */
+  id: text("id").primaryKey(),
+  /** "ok", "error" (try again later), "missing" (ParlDok has no PDF). */
+  status: text("status").notNull(),
+  attempts: smallint("attempts").default(0).notNull(),
+  triedAt: timestamp("tried_at", { withTimezone: true }).defaultNow().notNull(),
+  kind: text("kind"),
+  date: date("date"),
+  factions: text("factions").array().default([]).notNull(),
+  petitum: text("petitum"),
+  points: jsonb("points").$type<Point[]>().default([]).notNull(),
+  /** Text before the Petitum, shortened; input for the summary only. */
+  reasons: text("reasons"),
+  short: jsonb("short").$type<Localized>(),
+  about: jsonb("about").$type<Localized>(),
+  forYou: jsonb("for_you").$type<Localized>(),
+  /** "Wie geht es weiter?" */
+  next: jsonb("next").$type<Localized>(),
+  /** Plain words for each part voted on separately, keyed by the protocol's label ("Ziffer 1c"). */
+  parts: jsonb("parts").$type<{ label: string; text: Localized }[]>().default([]).notNull(),
+  /** Stadtteile/Bezirke the paper concretely concerns (from a fixed list). */
+  places: text("places").array().default([]).notNull(),
+  draftVersion: smallint("draft_version").default(0).notNull(),
+  reviewed: boolean("reviewed").default(false).notNull(),
+})

@@ -148,3 +148,55 @@ export async function draftSourceSummary(input: { title: string; text: string })
     return null
   }
 }
+
+/** Bump when the Bürgerschaft prompt changes: older drafts are redone. */
+export const DECISION_DRAFT_VERSION = 1
+
+/**
+ * Plain words for a Bürgerschaft decision, from the paper's own text (reasons + Petitum) only.
+ * `places` must come from the given list; `parts` explains each separately voted part by its protocol label.
+ */
+export async function draftDecision(input: {
+  title: string
+  kind: string
+  result: "angenommen" | "abgelehnt" | "ueberwiesen"
+  reasons: string
+  petitum: string
+  partLabels: string[]
+  places: readonly string[]
+}): Promise<{ short: Localized; about: Localized; forYou: Localized | null; next: Localized | null; parts: { label: string; text: Localized }[]; places: string[] } | null> {
+  if (!hasDrafts()) return null
+  const schema = z.object({
+    short: localized.describe("Friendly title, max 60 characters"),
+    about: localized.describe("1-2 sentences: what this is about and what the paper wants"),
+    forYou: localized.nullable().describe("1-2 sentences on what would concretely change for residents, or null"),
+    next: localized.nullable().describe("1-2 sentences: what happens now, from the Petitum (who has to do what, report deadline), or null"),
+    parts: z.array(z.object({ label: z.string(), text: localized.describe("One short sentence: what this part asks for") })),
+    places: z.array(z.enum(input.places as [string, ...string[]])).describe("Hamburg Bezirke/Stadtteile the paper concretely concerns; empty if city-wide"),
+  })
+  const rule = {
+    angenommen: `The Bürgerschaft ADOPTED it. "forYou": what is meant to change ("soll"; English "is meant to"), only if concrete. "next": who has to do what now, as the Petitum says. Most adopted motions only ASK the Senate ("Der Senat wird ersucht"): say it is a request, not a law, and give the report deadline if there is one.`,
+    abgelehnt: `The Bürgerschaft REJECTED it. Nothing changes because of it. Set "forYou" and "next" to null. Describe what it wanted in "about".`,
+    ueberwiesen: `The Bürgerschaft sent it to a committee; nothing is decided. "forYou" only in the conditional ("würde"; English "would"). Set "next" to null.`,
+  }[input.result]
+  try {
+    const { output } = await generateText({
+      model: openai(MODEL()),
+      system: SYSTEM,
+      prompt: `This is a paper of the Hamburg state parliament (Bürgerschaft). Type: ${input.kind}. ${rule}
+Use only facts from the text. No party opinions, no judgement.
+${input.partLabels.length ? `It was voted on in parts. For each label write "parts" (same label, verbatim): ${input.partLabels.map((l) => `"${l}"`).join(", ")}. Labels refer to the numbered points of the Petitum ("Ziffer 1c" = point 1 c).` : `Return "parts" as an empty list.`}
+"places": only Stadtteile or Bezirke the paper is concretely about (a building, a street, a project there), not places mentioned as background.
+Official title: ${input.title}
+Text before the decision: ${input.reasons.slice(0, 4000)}
+Petitum (what was voted on): ${input.petitum.slice(0, 3000)}`,
+      output: Output.object({ schema }),
+      maxRetries: 1,
+    })
+    const out = output as z.infer<typeof schema>
+    return input.result === "abgelehnt" ? { ...out, forYou: null, next: null } : input.result === "ueberwiesen" ? { ...out, next: null } : out
+  } catch (e) {
+    console.error("[drafts] decision draft failed:", e instanceof Error ? e.message : e)
+    return null
+  }
+}

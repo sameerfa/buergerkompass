@@ -1,4 +1,5 @@
 import {
+  Landmark,
   Bike,
   CircleCheck,
   Construction,
@@ -41,6 +42,7 @@ const STAGE: Record<Stage, { icon: LucideIcon; tile: string }> = {
 const DOMAIN: Record<Domain, { icon: LucideIcon; tile: string }> = {
   projects: { icon: Construction, tile: "bg-stage-underway-bg text-stage-underway" },
   decisions: { icon: FileText, tile: "bg-secondary text-secondary-foreground" },
+  parliament: { icon: Landmark, tile: "bg-secondary text-secondary-foreground" },
   participation: { icon: MessageCircle, tile: "bg-act-bg text-act" },
   funding: { icon: Euro, tile: "bg-stage-planned-bg text-stage-planned" },
   representation: { icon: UserRound, tile: "bg-secondary text-secondary-foreground" },

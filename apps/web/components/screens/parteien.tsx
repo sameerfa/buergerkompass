@@ -3,13 +3,14 @@
 import * as React from "react"
 import Link from "next/link"
 import { ChevronDown, ChevronRight, ExternalLink, FileText, MapPin, UserRound } from "lucide-react"
-import { formatDate, TOPIC_LABEL, type ListItem, type Localized, type TopicKey } from "@workspace/shared-kernel"
+import { formatDate, TOPIC_LABEL, type ListItem, type Localized, type TopicKey, type Vote } from "@workspace/shared-kernel"
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@workspace/ui/components/collapsible"
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
 import { TOPIC_ICON } from "@/components/item-icon"
 import { ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
+import { VoteChip } from "@/components/vote-chips"
 import { ScreenError, ScreenHeader, ScreenSkeleton, StaleNote } from "@/components/screen-state"
 import { areaQuery, useScreen } from "@/lib/use-screen"
 
@@ -19,7 +20,9 @@ type Group = { key: TopicKey; blocks: Block[] }
 type Activity = { party: string; antraege: number; anfragen: number; items: ListItem[] }
 type Programme = { url: string; note?: "city" | "overview" } | null
 type BezirkData = { name: string; since: string | null; parties: string[]; topics: Partial<Record<TopicKey, Activity[]>>; programmes: Record<string, Programme> }
-type Data = { mps: ListItem[]; topics: Group[]; bezirk: BezirkData | null }
+type FactionVote = Vote | "mixed" | null
+type VoteRow = { item: ListItem; votes: Record<string, FactionVote>; own: string[] }
+type Data = { mps: ListItem[]; topics: Group[]; bezirk: BezirkData | null; votes: Partial<Record<TopicKey, VoteRow[]>> | null }
 type Nearby = { items: ListItem[]; papers: ListItem[] }
 
 const ASK_URL = "https://www.abgeordnetenwatch.de"
@@ -97,6 +100,8 @@ export function ParteienScreen() {
             {current?.blocks.map((b) => (
               <PartyBlock key={b.key} block={b} titled={current.blocks.length > 1} />
             ))}
+
+            {current && data.votes?.[current.key]?.length ? <VotesBlock rows={data.votes[current.key]!} /> : null}
 
             {current && data.bezirk && data.bezirk.parties.length ? <BezirkBlock bezirk={data.bezirk} topic={current.key} /> : null}
           </Section>
@@ -232,5 +237,68 @@ function BezirkPartyRow({ party, bezirk, activity: a, programme }: { party: stri
         </CollapsibleContent>
       </article>
     </Collapsible>
+  )
+}
+
+const FACTIONS = [
+  { key: "spd", name: "SPD" },
+  { key: "cdu", name: "CDU" },
+  { key: "gruene", name: "GRÜNE" },
+  { key: "linke", name: "Linke" },
+  { key: "afd", name: "AfD" },
+]
+
+/**
+ * Bürgerschaft decisions on this topic and how each faction voted. All factions side by side, or one
+ * faction picked. No counts or shares: a list of single votes, the same for every faction.
+ */
+function VotesBlock({ rows }: { rows: VoteRow[] }) {
+  const { m, t, openSheet } = useApp()
+  const [pick, setPick] = React.useState<string>("all")
+  const faction = FACTIONS.find((f) => f.key === pick)
+  return (
+    <div className="flex flex-col gap-2 pt-2">
+      <h3 className="font-semibold">{m.votesBlockTitle}</h3>
+      <p className="-mt-1.5 text-xs text-muted-foreground">{m.votesLegend}</p>
+      <ToggleGroup
+        type="single"
+        value={pick}
+        onValueChange={(v) => v && setPick(v)}
+        className="flex flex-wrap justify-start gap-1.5"
+        aria-label={m.votesPick}
+      >
+        <ToggleGroupItem value="all" className="min-h-9 rounded-full px-3">
+          {m.votesAll}
+        </ToggleGroupItem>
+        {FACTIONS.map((f) => (
+          <ToggleGroupItem key={f.key} value={f.key} className="min-h-9 rounded-full px-3">
+            {f.name}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <ul className="divide-y">
+        {rows.map((r) => (
+          <li key={r.item.id}>
+            <button type="button" className="flex min-h-14 w-full flex-col gap-1 py-3 text-left" onClick={() => openSheet(r.item.view)}>
+              <span className="leading-snug">{r.item.short ? t(r.item.short) : r.item.view.title}</span>
+              {r.item.sub ? <span className="text-xs text-muted-foreground">{t(r.item.sub)}</span> : null}
+              {faction ? (
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <VoteChip vote={r.votes[faction.key] === "mixed" ? null : (r.votes[faction.key] as Vote | null)} mixed={r.votes[faction.key] === "mixed"} />
+                  {r.own.includes(faction.key) ? <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">{m.votesOwn}</span> : null}
+                </span>
+              ) : (
+                <span className="flex flex-wrap gap-1">
+                  {FACTIONS.map((f) => (
+                    <VoteChip key={f.key} name={f.name} vote={r.votes[f.key] === "mixed" ? null : (r.votes[f.key] as Vote | null)} mixed={r.votes[f.key] === "mixed"} />
+                  ))}
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted-foreground">{m.votesNote}</p>
+    </div>
   )
 }

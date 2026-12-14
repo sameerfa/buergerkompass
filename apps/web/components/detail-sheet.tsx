@@ -35,6 +35,7 @@ import {
 } from "@workspace/ui/components/drawer"
 import { TOPIC_ICON } from "@/components/item-icon"
 import { StatusBadge } from "@/components/status-badge"
+import { VoteChip } from "@/components/vote-chips"
 import { useApp } from "@/components/providers"
 
 type SourceView = {
@@ -127,6 +128,32 @@ function StageSteps({ stage }: { stage: Stage }) {
 }
 
 /** The item's real path: one row per step, the current one marked. Later steps say what can happen, not what will. */
+/** How the Bürgerschaft voted: one row of factions per vote (or per part), in a fixed order. */
+function Votes({ votes }: { votes: NonNullable<DetailView["votes"]> }) {
+  const { m, t } = useApp()
+  return (
+    <section className="flex flex-col gap-2">
+      <div>
+        <h3 className="font-semibold">{m.votesTitle}</h3>
+        <p className="text-muted-foreground">{t(votes.result)}</p>
+      </div>
+      {votes.parts.map((p, i) => (
+        <div key={i} className={votes.parts.length > 1 ? "flex flex-col gap-1.5 rounded-xl border p-3" : "flex flex-col gap-1.5"}>
+          {p.label ? <p className="leading-snug">{t(p.label)}</p> : votes.parts.length > 1 ? <p className="leading-snug">{m.votesPart(i + 1)}</p> : null}
+          {votes.parts.length > 1 ? <p className="text-xs text-muted-foreground">{t(p.result)}</p> : null}
+          <div className="flex flex-wrap gap-1.5">
+            {p.votes.map((v) => (
+              <VoteChip key={v.name} name={v.name} vote={v.vote} />
+            ))}
+          </div>
+        </div>
+      ))}
+      {votes.members ? <p className="text-muted-foreground">{t(votes.members)}</p> : null}
+      <p className="text-xs text-muted-foreground">{m.votesNote}</p>
+    </section>
+  )
+}
+
 function Timeline({ steps }: { steps: TimelineStep[] }) {
   const { m, t } = useApp()
   return (
@@ -318,6 +345,15 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
                 <section className="rounded-xl bg-stage-underway-bg p-3">
                   <h3 className="mb-0.5 text-sm font-semibold text-stage-underway">{view.forYouLabel ? t(view.forYouLabel) : m.sheetForYou}</h3>
                   <p className="text-base leading-relaxed">{t(view.forYou)}</p>
+                </section>
+              ) : null}
+
+              {view.votes ? <Votes votes={view.votes} /> : null}
+
+              {view.next ? (
+                <section>
+                  <h3 className="mb-0.5 font-semibold">{m.sheetNext}</h3>
+                  <p className="text-base leading-relaxed">{t(view.next)}</p>
                 </section>
               ) : null}
 

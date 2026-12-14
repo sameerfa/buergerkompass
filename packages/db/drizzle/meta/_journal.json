@@ -43,6 +43,13 @@
       "when": 1796451930490,
       "tag": "0005_parliament_protocols",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797273623473,
+      "tag": "0006_parliament_papers",
+      "breakpoints": true
     }
   ]
 }

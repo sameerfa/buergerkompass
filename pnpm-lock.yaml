@@ -263,6 +263,9 @@ importers:
       '@workspace/db':
         specifier: workspace:*
         version: link:../../db
+      '@workspace/drafts':
+        specifier: workspace:*
+        version: link:../../drafts
       '@workspace/shared-kernel':
         specifier: workspace:*
         version: link:../../shared-kernel

@@ -6,7 +6,7 @@ import { getDocumentProxy } from "unpdf"
 import { clean, parseOutcome, type Outcome } from "./outcome"
 
 /** Bump when the reading rules change: every protocol is read again on the next run. */
-export const PARSER_VERSION = 1
+export const PARSER_VERSION = 2
 
 export type TextPiece = { page: number; x: number; y: number; w: number; str: string }
 
@@ -21,6 +21,8 @@ export type ResultRow = {
   report: string | null
   /** "Ziffern 1a und b sowie 2", "Empf. zu Eing. 1463/26": which part was voted on, as written. */
   part: string | null
+  /** A Senate report on an earlier request names that request's paper(s): "Ersuchen vom … – Drs. 23/2226". */
+  answers: string[]
   /** Bracketed notes as written: "(in 1. und 2. Lesung)", "(auf Antrag der SPD, GRÜNEN und CDU)". */
   note: string | null
   /** The result sentence as written (without part label and notes). */
@@ -269,6 +271,12 @@ function splitPart(text: string): { part: string | null; sentence: string } {
   return { part: parts.length ? parts.join(" · ") : null, sentence: rest }
 }
 
+/** Papers a Senate report answers: only when the title is about a Bürgerschaft request ("Ersuchen"). */
+export function answersOf(title: string | null): string[] {
+  if (!title || !/ersuchen/i.test(title)) return []
+  return [...new Set([...title.matchAll(/(?:Drs\.|Drucksachen?)\s*(\d{2}\/\d{1,5})/g)].map((m) => m[1]!))]
+}
+
 export function readItems(items: Item[], term: number): ResultRow[] {
   const rows: ResultRow[] = []
   for (const it of items) {
@@ -290,6 +298,7 @@ export function readItems(items: Item[], term: number): ResultRow[] {
         title: sub ? sub.title : title,
         submitter: sub ? null : submitter,
         report: sub ? drs : null,
+        answers: answersOf(sub ? sub.title : title),
         part,
         note: seg.notes.length ? seg.notes.join(" ") : null,
         raw: sentence,

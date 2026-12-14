@@ -4,7 +4,7 @@ import { draftNewKinds, draftNewPapers, refreshVisitedFeeds } from "@workspace/d
 import { ingestGrants } from "@workspace/funding/ingest"
 import { ingestDipas } from "@workspace/participation/ingest"
 import { draftNewProjects, ingestBaustellen, ingestBplaene, ingestBplaeneFestgestellt } from "@workspace/projects/ingest"
-import { archiveProtocols, parseProtocols } from "@workspace/parliament/ingest"
+import { archiveProtocols, draftPapers, fetchPapers, parseProtocols } from "@workspace/parliament/ingest"
 import { ingestMandates } from "@workspace/representation/ingest"
 
 // The daily tick (ADR-003): Vercel Cron calls this once a day with CRON_SECRET.
@@ -22,6 +22,8 @@ const STEPS: [string, () => Promise<unknown>][] = [
   ["representation:mandates", () => ingestMandates()],
   ["parliament:protocols", () => archiveProtocols()],
   ["parliament:results", () => parseProtocols()],
+  ["parliament:papers", () => fetchPapers()],
+  ["parliament:drafts", () => draftPapers()],
   ["decisions:feeds", () => refreshVisitedFeeds()],
   ["funding:grants", () => ingestGrants()],
   ["projects:drafts", () => draftNewProjects()],

@@ -58,6 +58,7 @@ export type Localized = { de: string; en: string }
 export type Lang = keyof Localized
 
 export type Domain =
+  | "parliament"
   | "projects"
   | "funding"
   | "decisions"
@@ -67,6 +68,19 @@ export type Domain =
 export type Ref = { domain: Domain; id: string }
 
 export type StatusTone = "active" | "open" | "ending" | "neutral"
+
+export type Vote = "y" | "n" | "a"
+
+/** One vote, or one part of a vote taken in parts. A faction the protocol doesn't name has vote null. */
+export type VotePart = { label?: Localized; result: Localized; votes: { name: string; vote: Vote | null }[] }
+
+export type VoteBlock = {
+  /** "Angenommen · Antrag von SPD und GRÜNE" */
+  result: Localized
+  parts: VotePart[]
+  /** Single members the protocol names ("Abg. Risch: dafür"). */
+  members?: Localized
+}
 
 /** The bottom sheet contract: every domain maps its items to this, the UI renders only this. */
 export type DetailView = {
@@ -91,6 +105,10 @@ export type DetailView = {
   forYouLabel?: Localized
   /** Live participation only: rendered at the top of the sheet. */
   action?: { label: Localized; url: string }
+  /** Bürgerschaft decisions: how each faction voted, as the protocol records it. */
+  votes?: VoteBlock
+  /** "Wie geht es weiter?": what happens after a decision. */
+  next?: Localized
   /** Labels phrased as plain questions. */
   facts: { label: Localized; value: Localized }[]
   /** True when about/forYou/short are an unreviewed AI draft: the sheet labels it "automatisch zusammengefasst". */
