@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, like, lt, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull, like, lt, sql } from "drizzle-orm"
 import { XMLParser } from "fast-xml-parser"
 import { db } from "@workspace/db"
 import { fetchWithRetry } from "@workspace/db/http"
@@ -7,6 +7,7 @@ import { draftKind, draftPaper, hasDrafts, PAPER_DRAFT_VERSION, textHash } from 
 import { bezirkSlug } from "@workspace/shared-kernel"
 
 import { glossaryKind, STEP_OF, trackOf } from "./kinds"
+import { reuseStoredIds, toRow, type IncomingPaper } from "./oparl"
 import { kindLabels, papers } from "./schema"
 
 const BVHH = "https://bv-hh.de"
@@ -50,31 +51,56 @@ export function parseFeed(xml: string) {
   return (Array.isArray(items) ? items : items ? [items] : []).map(parseItem).filter((p) => p.id && p.title)
 }
 
+/** A parsed bv-hh item in OParl shape. bv-hh links to its own page, so that serves as both id and web. */
+export function bvhhToOParl(p: ReturnType<typeof parseItem>): IncomingPaper {
+  const t = p.publishedAt && !isNaN(p.publishedAt.getTime()) ? p.publishedAt.toISOString() : null
+  return {
+    paper: { id: p.id, web: p.id, name: p.title, reference: p.number, paperType: p.kind, date: t?.slice(0, 10) ?? null, created: t },
+    bezirk: p.bezirk,
+    excerpt: p.excerpt,
+  }
+}
+
 /** Fetches one feed and merges its papers; tags them with the Stadtteil or street they came through. */
 export async function refreshFeed(k: FeedKey, timeoutMs = 8000, tries = 2) {
   return track(feedId(k), async () => {
     const res = await fetchWithRetry(feedUrl(k), { headers: { accept: "application/rss+xml" } }, tries, timeoutMs)
     if (!res.ok) throw new Error(`${res.status} for ${feedUrl(k)}`)
-    const list = parseFeed(await res.text())
-    for (const p of list) {
-      const tagSt = k.kind === "quarter" ? [k.value] : []
-      const tagStr = k.kind === "street" ? [k.value] : []
-      await db()
-        .insert(papers)
-        .values({ ...p, stadtteile: tagSt, streets: tagStr })
-        .onConflictDoUpdate({
-          target: papers.id,
-          set: {
-            title: sql`excluded.title`,
-            kind: sql`excluded.kind`,
-            excerpt: sql`excluded.excerpt`,
-            stadtteile: sql`(select array(select distinct unnest(${papers.stadtteile} || excluded.stadtteile)))`,
-            streets: sql`(select array(select distinct unnest(${papers.streets} || excluded.streets)))`,
-          },
-        })
-    }
+    const list = parseFeed(await res.text()).map(bvhhToOParl)
+    await savePapers(list, { stadtteile: k.kind === "quarter" ? [k.value] : [], streets: k.kind === "street" ? [k.value] : [] })
     return list.length
   })
+}
+
+/**
+ * Writes papers from any source and merges their Stadtteil/street tags. With matchOtherSources, papers already
+ * stored from another source (same Bezirk, number and title) are updated in place instead of added twice;
+ * turn it on for the OParl reader when Hamburg's new council system replaces bv-hh.
+ */
+export async function savePapers(list: IncomingPaper[], tags: { stadtteile: string[]; streets: string[] }, opts: { matchOtherSources?: boolean } = {}) {
+  let rows = list.map(toRow)
+  if (opts.matchOtherSources) {
+    const numbers = [...new Set(rows.map((r) => r.number).filter((n): n is string => Boolean(n)))]
+    if (numbers.length) {
+      const stored = await db().select({ id: papers.id, bezirk: papers.bezirk, number: papers.number, title: papers.title }).from(papers).where(inArray(papers.number, numbers))
+      rows = reuseStoredIds(rows, stored)
+    }
+  }
+  for (const r of rows) {
+    await db()
+      .insert(papers)
+      .values({ ...r, ...tags })
+      .onConflictDoUpdate({
+        target: papers.id,
+        set: {
+          title: sql`excluded.title`,
+          kind: sql`excluded.kind`,
+          excerpt: sql`excluded.excerpt`,
+          stadtteile: sql`(select array(select distinct unnest(${papers.stadtteile} || excluded.stadtteile)))`,
+          streets: sql`(select array(select distinct unnest(${papers.streets} || excluded.streets)))`,
+        },
+      })
+  }
 }
 
 /** Refresh on demand: only feeds older than an hour, never blocking a screen for long. */

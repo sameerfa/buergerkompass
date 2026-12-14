@@ -40,7 +40,7 @@ packages/drafts/             OpenAI plain-language drafts (server-only)
 packages/domains/
   area/                      addresses, streets, Bezirk polygons (api.hamburg.de, dl-de/by-2.0)
   projects/                  construction sites + development plans (api.hamburg.de)
-  decisions/                 district council papers (bv-hh.de RSS)
+  decisions/                 district council papers (bv-hh.de RSS), stored via the OParl Paper shape (oparl.ts)
   participation/             DIPAS surveys + ways to have a say
   funding/                   grants (Transparenzportal, CC0)
   budget/                    2027 draft budget + tax estimate (pure, no DB)
