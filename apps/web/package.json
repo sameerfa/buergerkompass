@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "@workspace/area": "workspace:^",
     "@workspace/budget": "workspace:^",
     "@workspace/db": "workspace:^",

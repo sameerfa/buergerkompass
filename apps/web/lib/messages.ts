@@ -15,7 +15,7 @@ export const messages = {
     stand: (d: string) => `Stand ${d}`,
 
     onbTitle: "Was passiert da, wo du wohnst?",
-    onbSub: "Eine Adresse reicht. Auf dem Server speichern wir nichts über dich, die Adresse bleibt auf deinem Handy.",
+    onbSub: "Eine Adresse reicht. Sie bleibt auf deinem Handy. Wir zählen nur anonym und ohne Cookies, welche Seiten genutzt werden.",
     addrLabel: "Straße und Hausnummer",
     addrPh: "z. B. Max-Brauer-Allee 100",
     addrNeedNumber: "Jetzt noch die Hausnummer dazu.",
@@ -45,6 +45,8 @@ export const messages = {
     theme: { light: "Hell", dark: "Dunkel", system: "System", title: "Darstellung wählen" },
     impressum: "Impressum",
     impressumTbd: "Kommt bald. Hier stehen dann Anbieter, Kontakt und Verantwortliche.",
+    statsTitle: "Statistik",
+    statsText: "Wir nutzen Vercel Web Analytics, um zu zählen, wie viele Menschen die App nutzen und welche Seiten sie aufrufen. Dabei werden keine Cookies gesetzt und keine Adresse, Straße oder IP-Adresse gespeichert. Gezählt wird nur die aufgerufene Seite, ohne Zusatzangaben.",
 
     scope: { near: "In der Nähe", bezirk: "Mein Bezirk", city: "Ganz Hamburg" },
     scopeShort: { near: "Nähe", bezirk: "Bezirk", city: "Hamburg" },
@@ -226,7 +228,7 @@ export const messages = {
     stand: (d: string) => `As of ${d}`,
 
     onbTitle: "What's happening where you live?",
-    onbSub: "An address is all it takes. We store nothing about you on the server; the address stays on your phone.",
+    onbSub: "An address is all it takes. It stays on your phone. We only count, anonymously and without cookies, which pages are used.",
     addrLabel: "Street and house number",
     addrPh: "e.g. Max-Brauer-Allee 100",
     addrNeedNumber: "Now add the house number.",
@@ -256,6 +258,8 @@ export const messages = {
     theme: { light: "Light", dark: "Dark", system: "System", title: "Choose appearance" },
     impressum: "Legal notice",
     impressumTbd: "Coming soon. Provider, contact and responsible person will go here.",
+    statsTitle: "Statistics",
+    statsText: "We use Vercel Web Analytics to count how many people use the app and which pages they open. No cookies are set and no address, street or IP address is stored. Only the page opened is counted, nothing else.",
 
     scope: { near: "Nearby", bezirk: "My district", city: "All of Hamburg" },
     scopeShort: { near: "Nearby", bezirk: "District", city: "Hamburg" },

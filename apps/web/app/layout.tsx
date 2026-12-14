@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google"
 
 import "@workspace/ui/globals.css"
 import { Toaster } from "@workspace/ui/components/sonner"
+import { Analytics } from "@/components/analytics"
 import { AppProviders } from "@/components/providers"
 import { ThemeProvider } from "@/components/theme-provider"
 import { getLang } from "@/lib/i18n"
@@ -42,6 +43,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           <AppProviders lang={lang}>{children}</AppProviders>
           <Toaster />
         </ThemeProvider>
+        <Analytics />
       </body>
     </html>
   )

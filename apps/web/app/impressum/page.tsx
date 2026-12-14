@@ -21,6 +21,8 @@ export default async function Page() {
       <Card className="border-dashed">
         <CardContent className="text-sm text-muted-foreground">{m.impressumTbd}</CardContent>
       </Card>
+      <h2 className="font-semibold">{m.statsTitle}</h2>
+      <p className="text-sm leading-relaxed">{m.statsText}</p>
     </main>
   )
 }
