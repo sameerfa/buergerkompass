@@ -7,7 +7,8 @@ import { ensureFresh, type FeedKey } from "./ingest"
 import { programmeFor } from "./programmes"
 import { glossaryKind, partiesOf, STEP_OF, trackOf, type KindLabel, type Track } from "./kinds"
 import { kindLabels, papers } from "./schema"
-import { groupPapers, mergeVorgang, relatedOf, rootOf } from "./vorgang"
+import { mattersFor, type MatterRow } from "./matters"
+import { groupPapers, leadOf, mergeVorgang, relatedOf, rootOf } from "./vorgang"
 
 export { papers } from "./schema"
 export type { BezirkActivity, PartyActivity } from "./activity"
@@ -213,8 +214,10 @@ export async function papersFor(opts: { scope: Scope; bezirk: string; stadtteil:
   }
   const groups = groupPapers(all)
   const related = relatedOf(groups)
+  // AI drafts per matter, where one passed the guide's checks (decisions.matters).
+  const drafts = await mattersFor(groups.map((g) => leadOf(g).id)).catch(() => new Map<string, MatterRow>())
   return groups
-    .map((g) => mergeVorgang(g, g.map(itemOf), related.get(g)))
+    .map((g) => mergeVorgang(g, g.map(itemOf), related.get(g), drafts.get(leadOf(g).id)))
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
 }
 

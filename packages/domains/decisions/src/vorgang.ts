@@ -1,4 +1,4 @@
-import { formatDate, type ListItem, type Localized, type TimelineStep } from "@workspace/shared-kernel"
+import { formatDate, forYouLabelOf, type ListItem, type Localized, type TimelineStep } from "@workspace/shared-kernel"
 
 import { partiesOf, STEP_OF, trackOf, type Track } from "./kinds"
 
@@ -127,14 +127,25 @@ export function stepLabelOf(track: Track | null, title: string): Localized {
   }
 }
 
+/** The stored AI draft for a matter (decisions.matters), when it passed the checks. */
+export type MatterTextsStored = {
+  title: Localized | null
+  badge: Localized | null
+  about: Localized | null
+  forYou: Localized | null
+  next: Localized | null
+  reviewed: boolean
+}
+
 /**
  * One list entry for a matter. `items` are the papers' own entries (same order as `group`);
  * the lead paper keeps title, text and link, the timeline shows every paper, the date is the newest.
  */
-export function mergeVorgang<R extends VorgangRow>(group: R[], items: ListItem[], related: R[] = []): ListItem {
+export function mergeVorgang<R extends VorgangRow>(group: R[], items: ListItem[], related: R[] = [], draft?: MatterTextsStored): ListItem {
   const li = group.indexOf(leadOf(group))
   const lead = items[li]!
-  if (group.length === 1 && related.length === 0) return lead
+  const d = draft?.title && draft.about ? draft : undefined
+  if (group.length === 1 && related.length === 0 && !d) return lead
   const last = group[group.length - 1]!
   const lastTrack = trackOf(last.kind)
   const steps: TimelineStep[] = group.map((r, i) => {
@@ -152,7 +163,8 @@ export function mergeVorgang<R extends VorgangRow>(group: R[], items: ListItem[]
     steps.push({ label: { de: "Entschieden", en: "Decided" }, text: { de: "Kann folgen: Abstimmung in der Bezirksversammlung.", en: "May follow: vote in the district council." }, state: "later" })
   }
   const lastItem = items[group.length - 1]!
-  const latest = stepLabelOf(lastTrack, last.title)
+  // The badge says what the newest paper says ("Polizei sieht keinen Grund für Tempo 30"); without a draft, who wrote it.
+  const latest = d?.badge ?? (group.length > 1 ? stepLabelOf(lastTrack, last.title) : (lead.view.status?.label ?? stepLabelOf(lastTrack, last.title)))
   // The step of the matter: the newest paper that has one (a reply keeps the step it answers).
   const step = [...group].reverse().map((r) => STEP_OF[trackOf(r.kind) ?? "info"]).find(Boolean) ?? lead.step
   const scopeNear = items.some((i) => i.scope === "near")
@@ -179,19 +191,21 @@ export function mergeVorgang<R extends VorgangRow>(group: R[], items: ListItem[]
         }]
       : []
   const newest =
-    group.length > 1 && lastItem.view.about && lastItem !== lead
+    !d && group.length > 1 && lastItem.view.about && lastItem !== lead
       ? [{ label: { de: "Neuester Stand", en: "Latest" }, value: lastItem.view.about }]
       : []
   const who = lead.view.facts.find((f) => f.label.de === "Wer hat's eingebracht?")?.value
   const lastDate = lastItem.date
+  const forYouLabel = forYouLabelOf(step)
   return {
     ...lead,
+    ...(d ? { short: d.title! } : {}),
     step,
     date: lastDate ?? lead.date,
     scope: scopeNear ? "near" : lead.scope,
     point: lead.point ?? items.find((i) => i.point)?.point,
     sub:
-      group.length > 1
+      group.length > 1 || d
         ? {
             de: [who?.de, latest.de, lastDate ? formatDate(lastDate, "month").de : null].filter(Boolean).join(" · "),
             en: [who?.en, latest.en, lastDate ? formatDate(lastDate, "month").en : null].filter(Boolean).join(" · "),
@@ -199,9 +213,18 @@ export function mergeVorgang<R extends VorgangRow>(group: R[], items: ListItem[]
         : lead.sub,
     view: {
       ...lead.view,
-      status: group.length > 1 ? { label: latest, tone: "neutral" } : lead.view.status,
+      ...(d
+        ? {
+            title: d.title!.de,
+            about: d.about!,
+            forYou: d.forYou && forYouLabel ? d.forYou : undefined,
+            forYouLabel: d.forYou ? forYouLabel : undefined,
+            next: d.next ?? undefined,
+          }
+        : {}),
+      status: group.length > 1 || d ? { label: latest, tone: "neutral" } : lead.view.status,
       timeline: group.length > 1 ? steps : lead.view.timeline,
-      aiDraft: items.some((i) => i.view.aiDraft) || undefined,
+      aiDraft: (d ? !d.reviewed : items.some((i) => i.view.aiDraft)) || undefined,
       facts: [...newest, ...lead.view.facts, ...papersFact, ...relatedFacts],
     },
   }

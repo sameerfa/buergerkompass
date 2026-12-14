@@ -27,6 +27,14 @@ export const papers = decisions.table(
     /** Which draft prompt produced short/about/forYou; older versions are re-drafted (newest papers first). */
     draftVersion: smallint("draft_version").default(0).notNull(),
     reviewed: boolean("reviewed").default(false).notNull(),
+    /** Full text from the paper's page on bv-hh.de (Sachverhalt + Petitum); the feed only has the first lines. */
+    body: text("body"),
+    /** The paper's own plain-language summary, word for word, when it has one. */
+    plain: text("plain"),
+    /** What committees recorded about it ("28.09.2026 · Regionalausschuss …: … zur Kenntnis genommen."). */
+    sessions: text("sessions").array().default([]).notNull(),
+    /** Last attempt to read the page (also set when it failed, so a broken page isn't retried every night). */
+    bodyAt: timestamp("body_at", { withTimezone: true }),
     firstSeen: timestamp("first_seen", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -44,4 +52,36 @@ export const kindLabels = decisions.table("kind_labels", {
   explain: jsonb("explain").$type<Localized>().notNull(),
   reviewed: boolean("reviewed").default(false).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+})
+
+/**
+ * One AI draft per matter (Vorgang): all papers of a motion, its committee recommendation and the
+ * replies, written by the editorial guide. Keyed by the matter's lead paper; `members` tells
+ * whether the matter has grown since (a new reply means a new draft).
+ */
+export const matters = decisions.table(
+  "matters",
+  {
+    id: text("id").primaryKey(), // lead paper id (bv-hh document URL)
+    members: text("members").array().notNull(),
+    title: jsonb("title").$type<Localized>(),
+    badge: jsonb("badge").$type<Localized>(),
+    about: jsonb("about").$type<Localized>(),
+    forYou: jsonb("for_you").$type<Localized>(),
+    next: jsonb("next").$type<Localized>(),
+    /** Fields left out because they failed the guide's checks twice, with the reasons. */
+    dropped: jsonb("dropped").$type<Record<string, string[]>>(),
+    draftVersion: smallint("draft_version").default(0).notNull(),
+    reviewed: boolean("reviewed").default(false).notNull(),
+    draftedAt: timestamp("drafted_at", { withTimezone: true }).defaultNow().notNull(),
+  }
+)
+
+/** Test-set runs of the matter prompt, one per prompt version (see draft-eval.ts). */
+export const draftEvals = decisions.table("draft_evals", {
+  version: smallint("version").primaryKey(),
+  status: text("status").notNull(), // running | done
+  results: jsonb("results").$type<unknown>(),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
 })
