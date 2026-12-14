@@ -171,6 +171,11 @@ export function partiesOf(...texts: (string | null | undefined)[]): string[] {
     const p = partyName(m[1]!)
     if (p) found.add(p)
   }
+  // "der Volt- und GRÜNE-Fraktion", "der SPD-, CDU- und FDP-Fraktion"
+  for (const m of text.matchAll(/([A-Za-zÄÖÜäöü]+)-(?=,?\s*(?:und\s+)?(?:[A-Za-zÄÖÜäöü]+-,?\s*(?:und\s+)?)*[A-Za-zÄÖÜäöü]+-Fraktion)/g)) {
+    const p = partyName(m[1]!)
+    if (p) found.add(p)
+  }
   for (const m of text.matchAll(/Fraktion(?:en)?\s+(?:der\s+|von\s+)?((?:[A-Za-zÄÖÜäöü]+(?:,\s*|\s+und\s+|\s*\+\s*)?){1,5})/g)) {
     for (const part of m[1]!.split(/,\s*|\s+und\s+|\s*\+\s*/)) {
       const p = partyName(part)

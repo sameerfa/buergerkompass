@@ -7,6 +7,8 @@ import { generateText, Output } from "ai"
 import { z } from "zod"
 import type { Localized } from "@workspace/shared-kernel"
 
+import { checkMatter, type MatterField, type MatterTexts } from "./checks"
+
 export function hasDrafts(): boolean {
   return Boolean(process.env.OPENAI_API_KEY)
 }
@@ -197,6 +199,132 @@ Petitum (what was voted on): ${input.petitum.slice(0, 3000)}`,
     return input.result === "abgelehnt" ? { ...out, forYou: null, next: null } : input.result === "ueberwiesen" ? { ...out, next: null } : out
   } catch (e) {
     console.error("[drafts] decision draft failed:", e instanceof Error ? e.message : e)
+    return null
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// One draft per matter (Vorgang), by the editorial guide (claude/redaktionsleitfaden.md).
+
+export { checkMatter, type MatterField, type MatterTexts } from "./checks"
+
+/** Bump when the matter prompt or checks change: older drafts are redone, newest matters first. */
+export const MATTER_DRAFT_VERSION = 1
+
+export type MatterPaper = {
+  number: string | null
+  /** Plain type, e.g. "Antrag", "Empfehlung aus dem Ausschuss", "Stellungnahme: Polizei Hamburg". */
+  kind: string
+  date: string | null
+  title: string
+  /** Full text from the paper's page, or the feed excerpt when the page could not be read. */
+  text: string
+  /** What committees recorded about it. */
+  sessions: string[]
+}
+
+export type MatterDraft = {
+  /** Null when title or about failed twice: then nothing of this draft is used. */
+  title: Localized | null
+  badge: Localized | null
+  about: Localized | null
+  forYou: Localized | null
+  next: Localized | null
+  /** Fields left out because they failed the checks twice, with the reasons. */
+  dropped: Partial<Record<MatterField, string[]>>
+}
+
+const MATTER_RULES = `Rules (from the editorial guide, apply to every field):
+1. Only facts from the papers. No invented places, dates, reasons or consequences.
+2. The NEWEST paper counts. If a committee changed the motion or an authority answered, describe that state, not the original wish.
+3. Honest about the step: a motion "will"/"möchte", a recommendation "empfiehlt", a decision "soll"; a request to check something is a "Prüfauftrag" ("zuerst würde geprüft"). The district council (Bezirk) often can only ASK another authority (police, state authority): say so where it matters.
+4. Leave a field null rather than guess. Never cut a sentence off.
+5. Neutral: no judgement words (endlich, umstritten, gerettet, leider), no exclamation marks, no emojis, no questions. All parties treated alike.
+6. Plain German with "du". No officialese or abbreviations (Drs., Drucksache, KUM, B-Plan, LSBG, FGÜ, BezVG, TOP, o.g., ggf.). Translate them ("Zebrastreifen" not "Fußgängerüberweg (FGÜ)").
+7. Nothing twice: no party and no date in title, about or forYou (the app shows them elsewhere).
+
+Fields:
+- "title": max 45 characters. What changes, plus the place if the papers name a concrete one. No party, no question, no colon, no "&". "soll" only once decided.
+  Good: "Holpriges Kopfsteinpflaster glätten", "Tempo 30 am Schulweg Poßmoorweg", "Zebrastreifen an der Fanny-Hensel-Schule". Bad: "Kopfstein glätten: Rad & Fuß schützen", "Volt will endlich das Pflaster loswerden".
+- "badge": max 40 characters, no full stop. Where the matter stands, in what the newest paper SAYS, not just who wrote it.
+  Good: "Polizei sieht keinen Grund für Tempo 30", "Ausschuss empfiehlt geänderte Fassung", "Polizei stellt Zebrastreifen in Aussicht", "Gefordert", "Beantwortet". Bad: "Stellungnahme: Polizei Hamburg", "Info an die Politik".
+- "about": max two sentences, about 200 characters. Sentence 1: what exactly, with place. Sentence 2 (optional): why, only with its origin ("laut Antrag", "laut Polizei"). No party, no date, no consequences for residents.
+- "forYou": what would concretely change in daily life nearby (ways, closures, parking, buses, noise, new crossings), naming streets only if the newest paper still names them. Max two sentences, no dates. {FOR_YOU}. Null for questions, answers about numbers, staff, money or procedure, and whenever nothing concrete changes for residents.
+- "next": one or two sentences: who acts next and how binding it is (request, check, recommendation). If an authority refused or nothing is planned, say so plainly ("Vorerst nichts."). Null if the papers give no hint.
+English fields: the same content in natural British English.`
+
+const FOR_YOU_BY_STEP: Record<string, string> = {
+  gefordert: `Nothing is decided: use the conditional ("würde", "könnte"; English "would"). If an authority has already said no, say that nothing changes for now`,
+  beratung: `Nothing is decided: use the conditional ("würde", "könnte"; English "would"). If an authority has already said no, say that nothing changes for now`,
+  entschieden: `It is decided, not yet done: "soll" (English "is meant to")`,
+  umsetzung: `It is being carried out: plain present tense`,
+  fertig: `It is done: past tense`,
+}
+
+const matterSchema = z.object({
+  title: localized,
+  badge: localized,
+  about: localized,
+  forYou: localized.nullable(),
+  next: localized.nullable(),
+})
+
+function matterPrompt(input: { bezirk: string | null; step?: string; papers: MatterPaper[] }): string {
+  // Newest paper in full, older ones shorter: the newest one decides what is true now.
+  const n = input.papers.length
+  const body = input.papers
+    .map((p, i) => {
+      const max = i === n - 1 ? 7000 : 2500
+      const head = `### Paper ${i + 1} of ${n}${i === n - 1 ? " (NEWEST)" : ""}: ${p.kind}${p.number ? `, ${p.number}` : ""}${p.date ? `, ${p.date}` : ""}`
+      const sessions = p.sessions.length ? `\nRecorded in committee meetings:\n${p.sessions.slice(0, 4).join("\n")}` : ""
+      return `${head}\nOfficial title: ${p.title}\n${p.text.slice(0, max)}${sessions}`
+    })
+    .join("\n\n")
+  return `These papers of the Hamburg district council${input.bezirk ? ` ${input.bezirk}` : ""} (Bezirksversammlung) belong to ONE matter, oldest first.
+${MATTER_RULES.replace("{FOR_YOU}", FOR_YOU_BY_STEP[input.step ?? ""] ?? "Use the conditional unless the papers say it is decided")}
+
+${body}`
+}
+
+/**
+ * Title, badge, about, forYou and next for one matter. Every field runs through the guide's checks;
+ * a failing draft gets one second try with the reasons, after which failing fields are left out
+ * (if title or about fail, the whole draft is null and the paper's older texts stay).
+ */
+export async function draftMatter(input: { bezirk: string | null; step?: string; papers: MatterPaper[] }): Promise<MatterDraft | null> {
+  if (!hasDrafts() || !input.papers.length) return null
+  const prompt = matterPrompt(input)
+  const ask = async (extra = "") => {
+    const { output } = await generateText({
+      model: openai(MODEL()),
+      system: SYSTEM,
+      prompt: prompt + extra,
+      output: Output.object({ schema: matterSchema }),
+      maxRetries: 1,
+    })
+    return output as z.infer<typeof matterSchema>
+  }
+  const de = (o: z.infer<typeof matterSchema>): MatterTexts => ({ title: o.title.de, badge: o.badge.de, about: o.about.de, forYou: o.forYou?.de ?? null, next: o.next?.de ?? null })
+  try {
+    let out = await ask()
+    let issues = checkMatter(de(out), input.step)
+    if (Object.keys(issues).length) {
+      const list = Object.entries(issues).map(([f, w]) => `- "${f}": ${w!.join("; ")}`).join("\n")
+      out = await ask(`\n\nYour previous answer broke these rules. Write all fields again and fix them:\n${list}\nPrevious answer: ${JSON.stringify(out)}`)
+      issues = checkMatter(de(out), input.step)
+    }
+    const bad = (f: MatterField) => Boolean(issues[f]?.length)
+    if (bad("title") || bad("about")) return { title: null, badge: null, about: null, forYou: null, next: null, dropped: issues }
+    return {
+      title: out.title,
+      badge: bad("badge") ? null : out.badge,
+      about: out.about,
+      forYou: bad("forYou") ? null : out.forYou,
+      next: bad("next") ? null : out.next,
+      dropped: issues,
+    }
+  } catch (e) {
+    console.error("[drafts] matter draft failed:", e instanceof Error ? e.message : e)
     return null
   }
 }

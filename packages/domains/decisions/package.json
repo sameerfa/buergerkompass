@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
-    "./ingest": "./src/ingest.ts"
+    "./ingest": "./src/ingest.ts",
+    "./matters": "./src/matters.ts",
+    "./draft-eval": "./src/draft-eval.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
