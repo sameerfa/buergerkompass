@@ -1,3 +1,5 @@
+import { plausibleDate } from "@workspace/shared-kernel"
+
 /**
  * Council papers in the shape of the OParl standard (https://oparl.org, spec 1.1, object "Paper").
  *
@@ -50,7 +52,7 @@ export function toRow(x: IncomingPaper) {
     kind: p.paperType ?? null,
     bezirk: x.bezirk,
     excerpt: x.excerpt,
-    publishedAt: when ? new Date(when) : null,
+    publishedAt: plausibleDate(when),
   }
 }
 
