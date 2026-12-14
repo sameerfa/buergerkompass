@@ -4,7 +4,7 @@ import { db } from "@workspace/db"
 import { fetchWithRetry } from "@workspace/db/http"
 import { isStale, sourceRuns, track, triedWithin } from "@workspace/db/ops"
 import { draftKind, draftPaper, hasDrafts, PAPER_DRAFT_VERSION, textHash } from "@workspace/drafts"
-import { bezirkSlug } from "@workspace/shared-kernel"
+import { bezirkSlug, plausibleDate } from "@workspace/shared-kernel"
 
 import { glossaryKind, STEP_OF, trackOf } from "./kinds"
 import { reuseStoredIds, toRow, type IncomingPaper } from "./oparl"
@@ -41,14 +41,16 @@ export function parseItem(it: RssItem) {
     kind: it.category ?? null,
     bezirk: dm?.[1]?.trim() ?? (desc || null),
     excerpt: dm?.[2]?.trim() ?? null,
-    publishedAt: it.pubDate ? new Date(it.pubDate) : null,
+    publishedAt: plausibleDate(it.pubDate),
   }
 }
 
 export function parseFeed(xml: string) {
   const doc = new XMLParser({ ignoreAttributes: true }).parse(xml) as { rss?: { channel?: { item?: RssItem | RssItem[] } } }
   const items = doc.rss?.channel?.item
-  return (Array.isArray(items) ? items : items ? [items] : []).map(parseItem).filter((p) => p.id && p.title)
+  return (Array.isArray(items) ? items : items ? [items] : []).map(parseItem)
+    // No (plausible) date means an old paper bv-hh lists without one: not "what's happening now".
+    .filter((p) => p.id && p.title && p.publishedAt)
 }
 
 /** A parsed bv-hh item in OParl shape. bv-hh links to its own page, so that serves as both id and web. */

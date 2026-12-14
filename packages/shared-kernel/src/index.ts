@@ -266,15 +266,37 @@ export function addDaysIso(iso: string, days: number): string {
  * trailing ellipsis and cut back to the last full sentence. If there is none worth keeping, end at a
  * word with a clean "…".
  */
+/** Abbreviations in council texts that end in a period but never end a sentence ("Drs.", "Nr.", "ggf."). */
+const ABBREVIATION = /(?<!\p{L})(drs|nr|str|bzw|ggf|ca|vgl|abs|ziff|abg|gem|inkl|evtl|hrsg|lt|usw|etc|bspw|sog|zzgl|max|min|tel|jh)\.$/iu
+
+/** True when the text ends a real sentence: a word of 3+ letters before the mark, and not an abbreviation. */
+function endsSentence(text: string): boolean {
+  const t = text.replace(/["“”»)]$/, "")
+  // "o. g." or "z. B." have single letters; "Drs." is a known abbreviation.
+  return /[\p{L}\d)]{3,}[.!?]$/u.test(t) && !ABBREVIATION.test(t)
+}
+
 export function wholeSentences(text: string, minKeep = 40): string {
   const t = text.trim()
   const cut = /(\s*(\.\.\.|…|\[\.\.\.\]|\[…\]))\s*$/.test(t)
   const body = t.replace(/(\s*(\.\.\.|…|\[\.\.\.\]|\[…\]))+\s*$/, "").trimEnd()
-  if (!cut && /[.!?:)"“”»]$/.test(body)) return body
+  // An excerpt can stop right after an abbreviation ("… (Drs."): that is a cut, not an end.
+  if (!cut && (/[!?:)"“”»]$/.test(body) || (body.endsWith(".") && endsSentence(body)))) return body
   let end = -1
-  for (const m of body.matchAll(/[.!?](?=["“”»)]?(\s|$))/g)) end = m.index! + 1
-  // Skip abbreviations like "o. g." or "z. B.": a sentence end needs a word of 3+ letters before it.
-  if (end >= minKeep && /[\p{L}\d)]{3,}[.!?]$/u.test(body.slice(0, end).replace(/["“”»)]$/, ""))) return body.slice(0, end)
-  const word = body.replace(/\s+\S*$/, "")
+  for (const m of body.matchAll(/[.!?](?=["“”»)]?(\s|$))/g)) if (endsSentence(body.slice(0, m.index! + 1))) end = m.index! + 1
+  if (end >= minKeep) return body.slice(0, end)
+  const word = body.replace(/\s+\S*$/, "").replace(/[\s(„"“]+$/, "")
   return `${word.length >= minKeep ? word : body}…`
+}
+
+/**
+ * A date that can really belong to a current paper: valid, from 2000 on and not more than a year ahead.
+ * bv-hh sends "01 Dec 0060" for old papers without a date; JavaScript reads that as 1960.
+ */
+export function plausibleDate(value: string | null | undefined, now: Date = new Date()): Date | null {
+  if (!value) return null
+  const d = new Date(value)
+  if (isNaN(d.getTime())) return null
+  if (d.getUTCFullYear() < 2000 || d.getTime() > now.getTime() + 366 * 86400000) return null
+  return d
 }
