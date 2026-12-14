@@ -1,4 +1,4 @@
-import { desc, sql } from "drizzle-orm"
+import { and, desc, inArray, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
 import { BEZIRKE, formatDate, forYouLabelOf, same, topicsOf, type DetailView, type ListItem, type Localized, type Scope, type TimelineStep, wholeSentences } from "@workspace/shared-kernel"
 
@@ -7,6 +7,7 @@ import { ensureFresh, type FeedKey } from "./ingest"
 import { programmeFor } from "./programmes"
 import { glossaryKind, partiesOf, STEP_OF, trackOf, type KindLabel, type Track } from "./kinds"
 import { kindLabels, papers } from "./schema"
+import { groupPapers, mergeVorgang, relatedOf, rootOf } from "./vorgang"
 
 export { papers } from "./schema"
 export type { BezirkActivity, PartyActivity } from "./activity"
@@ -190,11 +191,31 @@ export async function papersFor(opts: { scope: Scope; bezirk: string; stadtteil:
   const aiKinds: KindMap = new Map(
     (await db().select().from(kindLabels)).map((k) => [k.kind, { label: k.label, explain: k.explain }])
   )
+  // Complete each matter: its other papers may not name the street or Stadtteil (a reply from the police).
+  const roots = [...new Set(rows.filter((r) => r.number).map((r) => rootOf(r.number!)))]
+  const bezirke = [...new Set(rows.map((r) => r.bezirk).filter((b): b is string => Boolean(b)))]
+  const have = new Set(rows.map((r) => r.id))
+  const siblings =
+    roots.length && bezirke.length
+      ? await db()
+          .select()
+          .from(papers)
+          .where(and(inArray(sql`regexp_replace(${papers.number}, '(\\.[0-9]+)+$', '')`, roots), inArray(papers.bezirk, bezirke)))
+          .limit(600)
+      : []
+  const ownRoots = new Set(rows.filter((r) => r.number).map((r) => `${r.bezirk}|${rootOf(r.number!)}`))
+  const all = [...rows, ...siblings.filter((s) => !have.has(s.id) && s.number && ownRoots.has(`${s.bezirk}|${rootOf(s.number)}`))]
+
   const ctx = { street: opts.street, stadtteil: opts.stadtteil }
-  return rows.map((r) => {
+  const itemOf = (r: Row) => {
     const why = r.streets.includes(opts.street) ? "street" : opts.stadtteil && r.stadtteile.includes(opts.stadtteil) ? "stadtteil" : "bezirk"
     return toListItem(r, why, ctx, aiKinds, opts.locate)
-  })
+  }
+  const groups = groupPapers(all)
+  const related = relatedOf(groups)
+  return groups
+    .map((g) => mergeVorgang(g, g.map(itemOf), related.get(g)))
+    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
 }
 
 /**
