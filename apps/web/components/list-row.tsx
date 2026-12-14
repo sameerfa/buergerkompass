@@ -46,9 +46,9 @@ export function ListRow({ item, mapTag = false }: { item: ListItem; mapTag?: boo
           <ItemTitle className="line-clamp-2 w-auto leading-snug">{t(item.short) || v.title}</ItemTitle>
           {item.sub ? <ItemDescription className="line-clamp-1">{t(item.sub)}</ItemDescription> : null}
           {/* Papers say who and what in the sub-line already; their type badge would repeat it. */}
-          {(v.status && v.ref.domain !== "decisions") || v.badges?.length || offMap ? (
+          {(v.status && !["decisions", "parliament"].includes(v.ref.domain)) || v.badges?.length || offMap ? (
             <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {v.status && v.ref.domain !== "decisions" ? (
+              {v.status && !["decisions", "parliament"].includes(v.ref.domain) ? (
                 <StatusBadge tone={item.stage && item.stage !== "underway" ? item.stage : v.status.tone}>{t(v.status.label)}</StatusBadge>
               ) : null}
               {v.badges?.includes("near") ? <StatusBadge tone="near">{m.nearBadge}</StatusBadge> : null}

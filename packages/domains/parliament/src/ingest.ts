@@ -1,13 +1,17 @@
 // Daily: archive new protocol PDFs, then read the results of protocols not parsed by the current parser.
 import { createHash } from "node:crypto"
-import { eq, inArray, lt } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
 import { fetchText, fetchWithRetry } from "@workspace/db/http"
 import { track } from "@workspace/db/ops"
+import { DECISION_DRAFT_VERSION, draftDecision, hasDrafts } from "@workspace/drafts"
 
 import { findProtocolLinks, PROTOCOLS_PAGE, TERM } from "./discover"
+import { parldokUrl, pdfText, readPaperText } from "./drucksache"
+import { ALL_PLACES } from "./places"
 import { PARSER_VERSION, readProtocol } from "./protocol"
-import { protocols, results } from "./schema"
+import { shownResult } from "./filters"
+import { papers, protocols, results } from "./schema"
 
 export async function archiveProtocols() {
   return track("parliament:protocols", async () => {
@@ -47,6 +51,9 @@ export async function parseProtocols() {
           await tx.insert(results).values(
             rows.map((r, i) => ({ ...r, id: `${p.id}#${i}`, protocolId: p.id, seq: i }))
           )
+        // A new result (e.g. adopted after the committee) needs a new draft.
+        const ids = [...new Set(rows.map((r) => r.drucksache).filter((x): x is string => !!x))]
+        if (ids.length) await tx.update(papers).set({ draftVersion: 0 }).where(inArray(papers.id, ids))
         await tx
           .update(protocols)
           .set({ parsedAt: new Date(), parserVersion: PARSER_VERSION, items: rows.length, understood: rows.filter((r) => r.understood).length })
@@ -58,6 +65,122 @@ export async function parseProtocols() {
     }
     // Saved anyway; the error in ops.source_runs is the signal to look at the protocol (layout change?).
     if (weak.length) throw new Error(`under 90 % understood: ${weak.join(", ")}`)
+    return n
+  })
+}
+
+// The daily cron shares 300 s with every other source: keep each run small, the rest follows next night.
+const FETCH_PER_RUN = 15
+const DAY = 24 * 3600 * 1000
+
+/** "%PDF" body, or an HTML page that links the PDF. */
+async function loadPaperPdf(url: string): Promise<Uint8Array | "missing"> {
+  const res = await fetchWithRetry(url, {}, 2, 20_000)
+  if (res.status === 404) return "missing"
+  if (!res.ok) throw new Error(`${res.status} for ${url}`)
+  const buf = new Uint8Array(await res.arrayBuffer())
+  if (Buffer.from(buf.subarray(0, 4)).toString() === "%PDF") return buf
+  const html = Buffer.from(buf).toString("utf8")
+  const href = html.match(/href=["']([^"']+\.pdf(?:\?[^"']*)?)["']/i)?.[1]
+  if (!href) return "missing"
+  const pdf = await fetchWithRetry(new URL(href.replace(/&amp;/g, "&"), url).href, {}, 2, 20_000)
+  if (!pdf.ok) throw new Error(`${pdf.status} for ${href}`)
+  const body = new Uint8Array(await pdf.arrayBuffer())
+  return Buffer.from(body.subarray(0, 4)).toString() === "%PDF" ? body : "missing"
+}
+
+/** Fetches the papers behind shown results from ParlDok. Failures are retried on later days, three times. */
+export async function fetchPapers() {
+  return track("parliament:papers", async () => {
+    const wanted = await db()
+      .selectDistinct({ id: results.drucksache })
+      .from(results)
+      .leftJoin(papers, eq(papers.id, results.drucksache))
+      .where(and(shownResult, or(isNull(papers.id), and(eq(papers.status, "error"), lt(papers.attempts, 3), lt(papers.triedAt, new Date(Date.now() - DAY))))))
+      .limit(FETCH_PER_RUN)
+    let ok = 0
+    const errors: string[] = []
+    for (const { id } of wanted) {
+      if (!id) continue
+      try {
+        const pdf = await loadPaperPdf(parldokUrl(id))
+        if (pdf === "missing") {
+          await upsertPaper(id, { status: "missing" })
+          continue
+        }
+        const t = readPaperText(await pdfText(pdf))
+        await upsertPaper(id, {
+          status: "ok",
+          kind: t.kind,
+          date: t.date,
+          factions: t.factions,
+          petitum: t.petitum,
+          points: t.points,
+          reasons: t.reasons.slice(0, 8000),
+        })
+        ok++
+      } catch (e) {
+        errors.push(`${id}: ${e instanceof Error ? e.message : String(e)}`)
+        await upsertPaper(id, { status: "error" })
+      }
+    }
+    // Every paper failing at once means ParlDok is shut to us (blocked or moved): worth an alert.
+    if (wanted.length && !ok && errors.length === wanted.length) throw new Error(`ParlDok: ${errors.slice(0, 3).join("; ")}`)
+    return ok
+  })
+}
+
+async function upsertPaper(id: string, set: Partial<typeof papers.$inferInsert> & { status: string }) {
+  const now = new Date()
+  await db()
+    .insert(papers)
+    .values({ id, ...set, attempts: 1, triedAt: now })
+    .onConflictDoUpdate({ target: papers.id, set: { ...set, attempts: sql`${papers.attempts} + 1`, triedAt: now } })
+}
+
+const DRAFTS_PER_RUN = 24
+const DRAFT_PARALLEL = 8
+
+/** Plain-language drafts for fetched papers, newest decisions first. */
+export async function draftPapers() {
+  return track("parliament:drafts", async () => {
+    if (!hasDrafts()) return 0
+    const todo = await db()
+      .select()
+      .from(papers)
+      .where(and(eq(papers.status, "ok"), lt(papers.draftVersion, DECISION_DRAFT_VERSION), eq(papers.reviewed, false)))
+      .orderBy(desc(papers.date))
+      .limit(DRAFTS_PER_RUN)
+    let n = 0
+    const one = async (p: (typeof todo)[number]) => {
+      const rows = await db()
+        .select({ kind: results.kind, title: results.title, part: results.part, sittingOn: protocols.sittingOn, session: protocols.session })
+        .from(results)
+        .innerJoin(protocols, eq(protocols.id, results.protocolId))
+        .where(and(eq(results.drucksache, p.id), shownResult))
+        .orderBy(desc(protocols.session))
+      const latest = rows.filter((r) => r.session === rows[0]?.session)
+      const result = (latest.find((r) => r.kind === "angenommen") ?? latest[0])?.kind as "angenommen" | "abgelehnt" | "ueberwiesen" | undefined
+      // Nothing to explain yet; a later result resets draftVersion (parseProtocols).
+      const skip = () => db().update(papers).set({ draftVersion: DECISION_DRAFT_VERSION }).where(eq(papers.id, p.id))
+      if (!result || !p.petitum) return void (await skip())
+      const d = await draftDecision({
+        title: rows[0]?.title ?? p.id,
+        kind: p.kind ?? "Drucksache",
+        result,
+        reasons: p.reasons ?? "",
+        petitum: p.petitum,
+        partLabels: [...new Set(latest.map((r) => r.part).filter((x): x is string => !!x))],
+        places: ALL_PLACES,
+      })
+      if (!d) return
+      await db()
+        .update(papers)
+        .set({ short: d.short, about: d.about, forYou: d.forYou, next: d.next, parts: d.parts, places: d.places, draftVersion: DECISION_DRAFT_VERSION })
+        .where(eq(papers.id, p.id))
+      n++
+    }
+    for (let i = 0; i < todo.length; i += DRAFT_PARALLEL) await Promise.all(todo.slice(i, i + DRAFT_PARALLEL).map(one))
     return n
   })
 }

@@ -7,6 +7,7 @@ import { fetchWithRetry } from "@workspace/db/http"
 import { sourceCache } from "@workspace/db/ops"
 import { draftSourceSummary } from "@workspace/drafts"
 import { papers } from "@workspace/decisions"
+import { parldokUrl } from "@workspace/parliament"
 import { channelsFor, surveys } from "@workspace/participation"
 import { items } from "@workspace/projects"
 import { mandates } from "@workspace/representation"
@@ -26,6 +27,9 @@ export async function officialUrlFor(ref: Ref): Promise<string | null> {
   if (ref.domain === "decisions") {
     const r = await db().select({ id: papers.id }).from(papers).where(eq(papers.id, ref.id))
     return r[0]?.id ?? null
+  }
+  if (ref.domain === "parliament") {
+    return /^\d{2}\/\d{1,5}$/.test(ref.id) ? parldokUrl(ref.id) : null
   }
   if (ref.domain === "participation") {
     if (ref.id.startsWith("dipas:")) {

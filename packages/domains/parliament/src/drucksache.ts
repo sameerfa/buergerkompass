@@ -1,0 +1,100 @@
+// A Bürgerschaft paper (Drucksache) from ParlDok: what it asks for. The protocol only has the title;
+// the "Petitum" at the end of the paper is what was actually voted on, point by point.
+import { extractText, getDocumentProxy } from "unpdf"
+
+export type Point = { label: string; text: string }
+
+export type PaperText = {
+  /** "Antrag", "Mitteilung des Senats an die Bürgerschaft", … as printed under the header. */
+  kind: string | null
+  /** ISO date printed in the header. */
+  date: string | null
+  /** Factions named as submitters ("(SPD) und Fraktion"). */
+  factions: string[]
+  /** Text before the Petitum, for the summary. */
+  reasons: string
+  /** The Petitum as written, from "möge beschließen" to the end. */
+  petitum: string | null
+  points: Point[]
+}
+
+export const PARLDOK = "https://www.buergerschaft-hh.de/parldok/dokument"
+
+/** "23/5967" → the paper's ParlDok address (the same address the protocols link to). */
+export function parldokUrl(drs: string): string {
+  const [term, num] = drs.split("/")
+  return `${PARLDOK}/${term}/art/Drucksache/num/${num}`
+}
+
+/** Joins words broken at a line end ("Bau-\narbeiten" → "Bauarbeiten"), keeps real hyphens ("Kinder- und"). */
+export function unwrap(text: string): string {
+  return text
+    .replace(/(\p{Ll})-\n(?!(und|oder|bis|sowie) )(\p{Ll})/gu, "$1$3")
+    .replace(/[ \t]+\n/g, "\n")
+}
+
+const FACTION_TAG: [RegExp, string][] = [
+  [/\(SPD\)/, "spd"],
+  [/\(GRÜNE\)/, "gruene"],
+  [/\(CDU\)/, "cdu"],
+  [/\((DIE )?LINKE\)/i, "linke"],
+  [/\(AfD\)/, "afd"],
+  [/\(FDP\)/, "fdp"],
+]
+
+export function readPaperText(raw: string): PaperText {
+  const text = unwrap(raw)
+  const head = text.slice(0, 1500)
+  const date = head.match(/Wahlperiode\s+(\d{2})\.(\d{2})\.(\d{2})\b/)
+  const kind = head.match(/Wahlperiode[^\n]*\n([^\n]+)\n/)?.[1]?.trim() ?? null
+  const submitters = head.split(/Betr\.:/)[0] ?? ""
+  const factions = FACTION_TAG.filter(([re]) => re.test(submitters)).map(([, f]) => f)
+
+  // The Petitum starts at the last "… beschließen:" (Anträge) or "Petitum" (Senatsanträge).
+  const marks = [...text.matchAll(/(möge|wolle)\s+(die Bürgerschaft\s+)?(Folgendes\s+)?beschließen\s*:|^Petitum\b.*$/gim)]
+  const last = marks[marks.length - 1]
+  const petitum = last ? text.slice(last.index! + last[0].length).trim() : null
+  const betr = text.indexOf("Betr.:")
+  const reasons = (last ? text.slice(betr >= 0 ? betr : 0, last.index) : text).trim()
+  return {
+    kind,
+    date: date ? `20${date[3]}-${date[2]}-${date[1]}` : null,
+    factions,
+    reasons,
+    petitum,
+    points: petitum ? pointsOf(petitum) : [],
+  }
+}
+
+/** "1. …\na. …\nb. …\n2. …" → [{1a}, {1b}, {2}]; a number with sub-points keeps its lead-in on each. */
+export function pointsOf(petitum: string): Point[] {
+  const out: Point[] = []
+  let num: string | null = null
+  let lead = ""
+  let cur: Point | null = null
+  for (const line of petitum.split("\n")) {
+    const n = line.match(/^\s*(\d{1,2})\.\s+(.*)$/)
+    const l = line.match(/^\s*([a-z])[.)]\s+(.*)$/)
+    if (n) {
+      num = n[1]!
+      lead = n[2]!
+      cur = { label: num, text: n[2]! }
+      out.push(cur)
+    } else if (l && num) {
+      // The number was only a lead-in for its letters: drop it as a point of its own.
+      if (cur && cur.label === num) out.pop()
+      cur = { label: `${num}${l[1]}`, text: `${lead} ${l[2]}` }
+      out.push(cur)
+    } else if (cur) {
+      cur.text += ` ${line.trim()}`
+      if (cur.label === num) lead = cur.text
+    }
+  }
+  return out.map((p) => ({ label: p.label, text: p.text.replace(/\s+/g, " ").trim() }))
+}
+
+export async function pdfText(pdf: Uint8Array): Promise<string> {
+  const doc = await getDocumentProxy(pdf)
+  const { text } = await extractText(doc, { mergePages: true })
+  return text
+}

@@ -1,0 +1,36 @@
+// Reading a Bürgerschaft paper (Drucksache) from ParlDok: header and Petitum (tests/fixtures/parliament).
+//   pnpm test
+import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { test } from "node:test"
+
+import { parldokUrl, pdfText, pointsOf, readPaperText, unwrap } from "../packages/domains/parliament/src/drucksache"
+
+const read = async (n: string) => readPaperText(await pdfText(new Uint8Array(readFileSync(`tests/fixtures/parliament/drs-${n}.pdf`))))
+
+test("motion with sub-points: each letter is its own point, with the lead-in", async () => {
+  const p = await read("23-5974")
+  assert.equal(p.kind, "Antrag")
+  assert.equal(p.date, "2026-11-11")
+  assert.deepEqual(p.factions, ["spd", "gruene"])
+  assert.deepEqual(p.points.map((x) => x.label), ["1a", "1b", "1c", "2"])
+  assert.match(p.points[2]!.text, /^sich gegenüber dem Bundesverkehrsministerium .* neu terminiert wird/)
+  assert.match(p.points[3]!.text, /bis zum 30\.06\.2027 zu berichten/)
+  assert.match(p.reasons, /^Betr\.: Korridorsanierung/)
+})
+
+test("simple motion", async () => {
+  const p = await read("23-5967")
+  assert.deepEqual(p.points.map((x) => x.label), ["1", "2"])
+  assert.match(p.points[0]!.text, /Waldbühne, der Avant-Garten und die Wagenburg, dauerhaft erhalten bleiben/)
+  assert.match(p.petitum!, /^Der Senat wird ersucht/)
+})
+
+test("helpers", () => {
+  assert.equal(unwrap("Bau-\narbeiten und Kinder-\nund Jugend"), "Bauarbeiten und Kinder-\nund Jugend")
+  assert.deepEqual(pointsOf("Der Senat wird ersucht,\n1. A zu tun,\n2. zu berichten."), [
+    { label: "1", text: "A zu tun," },
+    { label: "2", text: "zu berichten." },
+  ])
+  assert.equal(parldokUrl("23/5967"), "https://www.buergerschaft-hh.de/parldok/dokument/23/art/Drucksache/num/5967")
+})
