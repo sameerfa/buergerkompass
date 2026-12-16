@@ -11,9 +11,9 @@ import {
   type Localized,
 } from "@workspace/shared-kernel"
 
-import { surveys } from "./schema"
+import { hearings, surveys } from "./schema"
 
-export { surveys } from "./schema"
+export { hearings, surveys } from "./schema"
 
 type Row = typeof surveys.$inferSelect
 
@@ -104,6 +104,114 @@ export async function surveysFor(opts: { lat: number; lon: number; bezirk: strin
     .orderBy(desc(surveys.endsAt))
     .limit(4)
   return { live: live.map(toListItem), ended: ended.map(toListItem) }
+}
+
+type HearingRow = typeof hearings.$inferSelect
+
+const berlinDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
+
+/** A deadline to have a say: shown with the official dates and text, never rewritten. */
+export function hearingItem(r: HearingRow, near = false, now = new Date()): ListItem {
+  const diplan = r.source === "diplan"
+  const start = r.startsAt ? berlinDay(r.startsAt) : undefined
+  const end = r.endsAt ? berlinDay(r.endsAt) : undefined
+  const upcoming = !!r.startsAt && r.startsAt > now
+  const ended = !!r.endsAt && r.endsAt < now
+  const where: Localized = same(r.bezirk ?? "Hamburg")
+  const facts: DetailView["facts"] = [{ label: { de: "Wo?", en: "Where?" }, value: where }]
+  if (start || end) {
+    facts.push({
+      label: diplan ? { de: "Stellungnahme möglich", en: "Comments open" } : { de: "Unterlagen liegen aus", en: "Documents on display" },
+      value: {
+        de: [start && formatDate(start).de, end && formatDate(end).de].filter(Boolean).join(" – "),
+        en: [start && formatDate(start).en, end && formatDate(end).en].filter(Boolean).join(" – "),
+      },
+    })
+  }
+  if (!diplan) {
+    facts.push({
+      label: { de: "Bis wann Einwendungen?", en: "Objections until?" },
+      value: {
+        de: "Die Frist steht in der amtlichen Bekanntmachung. Sie endet oft erst einige Wochen nach der Auslegung.",
+        en: "The deadline is in the official notice. It often ends a few weeks after the display period.",
+      },
+    })
+  }
+  if (r.hearingAt) {
+    const h = berlinDay(r.hearingAt)
+    facts.push({ label: { de: "Erörterungstermin", en: "Public hearing" }, value: formatDate(h) })
+  }
+  if (r.responsible) facts.push({ label: { de: "Wer ist zuständig?", en: "Who is responsible?" }, value: same(r.responsible) })
+
+  const untilDe = end ? formatDate(end, "dayShort").de : ""
+  const untilEn = end ? formatDate(end, "dayShort").en : ""
+  const view: DetailView = {
+    ref: { domain: "participation", id: r.id },
+    kind: diplan
+      ? { de: "Bauleitplan im Entwurf", en: "Draft land-use plan" }
+      : { de: "Großes Vorhaben mit Umweltprüfung", en: "Major project with environmental assessment" },
+    title: r.title,
+    status: ended
+      ? { label: { de: "Beendet", en: "Ended" }, tone: "neutral" }
+      : upcoming
+        ? { label: { de: `Ab ${formatDate(start!, "dayShort").de}`, en: `From ${formatDate(start!, "dayShort").en}` }, tone: "neutral" }
+        : diplan
+          ? { label: { de: "Stellungnahme möglich", en: "Comments open" }, tone: "open" }
+          : { label: { de: "Unterlagen liegen aus", en: "Documents on display" }, tone: "open" },
+    // Official text from the planning office or the authority, as published.
+    about: r.about ? same(r.about) : undefined,
+    forYou: ended
+      ? undefined
+      : diplan
+        ? {
+            de: `${upcoming ? "Sobald die Beteiligung startet, kannst" : "Du kannst"} du die Pläne online ansehen und ${end ? `bis ${untilDe} ` : ""}eine Stellungnahme abgeben, online, per E-Mail oder schriftlich. Jede Stellungnahme, die rechtzeitig eingeht, wird geprüft.`,
+            en: `${upcoming ? "Once it starts, you can" : "You can"} look at the plans online and send a comment${end ? ` until ${untilEn}` : ""}, online, by email or in writing. Every comment that arrives in time is considered.`,
+          }
+        : {
+            de: `Die Unterlagen zum Vorhaben liegen ${end ? `bis ${untilDe} ` : ""}aus. Wer betroffen ist, kann Einwendungen erheben. Wie und bis wann, steht in der amtlichen Bekanntmachung.`,
+            en: `The project documents are on display${end ? ` until ${untilEn}` : ""}. Anyone affected can raise objections. How and until when is set out in the official notice.`,
+          },
+    action: ended
+      ? undefined
+      : diplan
+        ? { label: { de: "Stellungnahme abgeben ↗", en: "Send a comment ↗" }, url: r.link }
+        : { label: { de: r.notice ? "Bekanntmachung lesen ↗" : "Unterlagen ansehen ↗", en: r.notice ? "Read the notice ↗" : "See the documents ↗" }, url: r.notice ?? r.link },
+    facts,
+    officialLink: { url: r.link, owner: "official", pdf: false },
+    sources: [
+      diplan
+        ? { url: "https://hh.beteiligung.diplanung.de", fetchedAt: r.lastSeen.toISOString(), licence: "DiPlanBeteiligung, Freie und Hansestadt Hamburg" }
+        : { url: "https://www.uvp-verbund.de", fetchedAt: r.lastSeen.toISOString(), licence: "UVP-Verbundportal der Länder" },
+    ],
+  }
+  const when: Localized | undefined = ended
+    ? undefined
+    : upcoming
+      ? { de: `ab ${formatDate(start!, "dayShort").de}`, en: `from ${formatDate(start!, "dayShort").en}` }
+      : end
+        ? { de: `noch bis ${untilDe}`, en: `open until ${untilEn}` }
+        : undefined
+  return {
+    id: r.id,
+    view,
+    sub: when ? { de: `${where.de} · ${when.de}`, en: `${where.en} · ${when.en}` } : where,
+    point: r.lat != null && r.lon != null ? { lat: r.lat, lon: r.lon } : undefined,
+    scope: near ? "near" : r.bezirk ? "bezirk" : "city",
+    date: end,
+    ongoing: !ended,
+  }
+}
+
+/** Running and upcoming deadlines in your Bezirk or near you, the soonest end first. */
+export async function hearingsFor(opts: { lat: number; lon: number; bezirk: string }) {
+  const pt = sql`ST_SetSRID(ST_MakePoint(${opts.lon}, ${opts.lat}), 4326)::geography`
+  const near = sql<boolean>`coalesce(ST_DWithin(${hearings.geom}::geography, ${pt}, ${NEAR_RADIUS_M}), false)`
+  const rows = await db()
+    .select({ h: hearings, near })
+    .from(hearings)
+    .where(sql`${hearings.endsAt} >= now() and (${hearings.bezirk} = ${opts.bezirk} or ${near})`)
+    .orderBy(hearings.endsAt)
+  return rows.map((r) => hearingItem(r.h, r.near))
 }
 
 /** Bezirksversammlung pages (checked on hamburg.de, Nov 2026). */

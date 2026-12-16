@@ -1,9 +1,10 @@
 import { sql } from "drizzle-orm"
 import { db } from "@workspace/db"
-import { fetchJson, type Feature } from "@workspace/db/http"
+import { fetchJson, fetchText, type Feature } from "@workspace/db/http"
 import { track } from "@workspace/db/ops"
 
-import { surveys } from "./schema"
+import { DIPLAN_URL, parseDiplan, parseUvp, UVP_URL, type Hearing } from "./hearings"
+import { hearings, surveys } from "./schema"
 
 type CockpitProps = {
   id?: string
@@ -81,6 +82,61 @@ export async function ingestDipas() {
       n++
     }
     if (n === 0) throw new Error("DIPAS returned no projects")
+    return n
+  })
+}
+
+async function saveHearing(h: Hearing) {
+  const geom = h.bbox
+    ? sql`ST_MakeEnvelope(${h.bbox[0]}, ${h.bbox[1]}, ${h.bbox[2]}, ${h.bbox[3]}, 4326)`
+    : h.lat != null && h.lon != null
+      ? sql`ST_SetSRID(ST_MakePoint(${h.lon}, ${h.lat}), 4326)`
+      : null
+  const row = {
+    id: h.id,
+    source: h.source,
+    title: h.title,
+    about: h.about,
+    startsAt: h.startsAt,
+    endsAt: h.endsAt,
+    responsible: h.responsible,
+    link: h.link,
+    notice: h.notice,
+    hearingAt: h.hearingAt,
+    bezirk: h.bezirk,
+    lat: h.lat,
+    lon: h.lon,
+    geom: geom as unknown as string,
+    lastSeen: new Date(),
+  }
+  const { id: _id, ...set } = row
+  await db().insert(hearings).values(row).onConflictDoUpdate({ target: hearings.id, set })
+}
+
+/**
+ * Deadlines to have a say, once a day: land-use plans on DiPlanBeteiligung (only those in participation
+ * are listed, so ended ones simply stay with their end date) and UVP projects in Hamburg.
+ * One source failing doesn't stop the other; the step fails only if both do.
+ */
+export async function ingestHearings() {
+  return track("participation:hearings", async () => {
+    const errors: string[] = []
+    let n = 0
+    for (const [name, load] of [
+      ["DiPlanBeteiligung", async () => parseDiplan(await fetchText(DIPLAN_URL))],
+      ["UVP", async () => parseUvp(await fetchText(UVP_URL))],
+    ] as const) {
+      try {
+        for (const h of await load()) {
+          await saveHearing(h)
+          n++
+        }
+      } catch (e) {
+        errors.push(`${name}: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    if (errors.length === 2) throw new Error(errors.join("; "))
+    if (errors.length) console.error(`[hearings] ${errors[0]}`)
     return n
   })
 }

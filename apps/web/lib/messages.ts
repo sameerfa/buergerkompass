@@ -102,9 +102,9 @@ export const messages = {
 
     joinTitle: "Mitreden",
     joinNow: "Jetzt mitreden",
-    noLive: "Gerade läuft keine Umfrage, die dich betrifft.",
+    noLive: "Gerade läuft keine Beteiligung und keine Umfrage, die dich betrifft.",
     joinPlans: "Pläne in Arbeit bei dir",
-    joinPlansHint: "Solange ein Plan in Arbeit ist, kannst du oft Stellung nehmen. Ob gerade ein Entwurf ausliegt, steht auf der Seite der Stadt.",
+    joinPlansHint: "Solange ein Plan in Arbeit ist, kannst du später Stellung nehmen. Liegt ein Entwurf aus, steht er oben unter „Jetzt mitreden“ mit Frist.",
     otherWays: "Auch ohne Online-Umfrage mitreden",
     joinPast: "Beendete Umfragen",
     participate: "Mitmachen ↗",
@@ -317,9 +317,9 @@ export const messages = {
 
     joinTitle: "Have a say",
     joinNow: "Have your say now",
-    noLive: "No survey that concerns you is open right now.",
+    noLive: "No consultation or survey that concerns you is open right now.",
     joinPlans: "Plans in progress near you",
-    joinPlansHint: "While a plan is in progress you can often comment. The city's page says whether a draft is open right now.",
+    joinPlansHint: "While a plan is in progress you can comment later. When a draft is open for comments, it shows above under “Have your say now” with its deadline.",
     otherWays: "Other ways to have a say",
     joinPast: "Ended surveys",
     participate: "Take part ↗",

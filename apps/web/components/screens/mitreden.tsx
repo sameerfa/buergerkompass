@@ -35,7 +35,7 @@ export function MitredenScreen() {
                       <CardDescription>{t(s.view.kind)}</CardDescription>
                       <CardTitle className="leading-snug">{s.view.title}</CardTitle>
                       <div className="pt-1">
-                        {s.view.status ? <StatusBadge tone="open">{t(s.view.status.label)}</StatusBadge> : null}
+                        {s.view.status ? <StatusBadge tone={s.view.status.tone}>{t(s.view.status.label)}</StatusBadge> : null}
                       </div>
                     </CardHeader>
                     {s.sub ? <CardContent className="px-4 text-sm text-muted-foreground">{t(s.sub)}</CardContent> : null}

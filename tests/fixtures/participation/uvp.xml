@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?><rss xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:ingrid="http://www.portalu.de/opensearch/extension/1.0" version="2.0"><channel><title>ingrid OpenSearch: partner:hh</title><link>https://uvp-verbund.de/interface-search/opensearch/query</link><opensearch:totalResults>212</opensearch:totalResults>
+<item><title>Verlegung der NDO-Rohrfernleitung auf einer Länge von rund 580 Metern</title><link>https://uvp-verbund.de/trefferanzeige?docuuid=39a6bdc5-f69c-48a1-a5ee-73d0f6784649</link><description>Antrag auf Prüfung der UVP-Pflicht.</description><ingrid:docuuid>39a6bdc5-f69c-48a1-a5ee-73d0f6784649</ingrid:docuuid><ingrid:provider-name>Behörde für Umwelt, Klima, Energie und Agrarwirtschaft Hamburg</ingrid:provider-name><ingrid:partner>hh</ingrid:partner><ingrid:details><idf:html><idf:body><idf:idfMdMetadata>
+<spatialValue>20, Nincoper Deich, Neuenfelde, Harburg, Hamburg, 21129, Deutschland (yes): 9.7914163, 53.5126614, 9.7916949, 53.5127832</spatialValue>
+<datePeriod type="uvpNegativeApprovalDate"><from>2026-12-02T23:00:00.000Z</from></datePeriod>
+<steps>
+</steps>
+</idf:idfMdMetadata></idf:body></idf:html></ingrid:details></item>
+<item><title>Neubau eines Teilabschnitts der U-Bahnlinie U5-Mitte Abschnitt City Nord bis Jarrestraße</title><link>https://uvp-verbund.de/trefferanzeige?docuuid=AAAA-U5</link><description>Die Hamburger Hochbahn AG hat die Planfeststellung beantragt.</description><ingrid:docuuid>AAAA-U5</ingrid:docuuid><ingrid:provider-name>Behörde für Verkehr und Mobilitätswende Hamburg</ingrid:provider-name><ingrid:partner>hh</ingrid:partner><ingrid:details><idf:html><idf:body><idf:idfMdMetadata>
+<spatialValue>U5 Mitte, Hamburg (yes): 10.0101, 53.5950, 10.0405, 53.5832</spatialValue>
+<steps>
+    <step type="phase1">
+        <datePeriod><from>2024-01-07T23:00:00.000Z</from><to>2024-02-06T22:00:00.000Z</to></datePeriod>
+    </step>
+    <step type="phase1">
+        <datePeriod><from>2026-08-30T22:00:00.000Z</from><to>2026-09-29T21:59:00.000Z</to></datePeriod>
+<docs type="technicalDocs">
+    <doc><link>https://www.uvp-verbund.de/documents-ige-ng/igc_hh/AAAA-U5/Uebersichtsplan.pdf</link><label>Übersichtsplan</label></doc>
+    <doc><link>https://www.uvp-verbund.de/documents-ige-ng/igc_hh/AAAA-U5/260821%20U5%20Amtl%20Anz%20Auslegung.pdf</link><label>260821 U5 Amtl Anz Auslegung</label></doc>
+</docs>
+    </step>
+    <step type="phase2">
+        <datePeriod><from>2027-02-15T08:00:00.000Z</from></datePeriod>
+    </step>
+</steps>
+</idf:idfMdMetadata></idf:body></idf:html></ingrid:details></item>
+<item><title>Vorhaben in Schleswig-Holstein</title><link>https://uvp-verbund.de/trefferanzeige?docuuid=SH-1</link><ingrid:docuuid>SH-1</ingrid:docuuid><ingrid:partner>sh</ingrid:partner><ingrid:details><steps><step type="phase1"><datePeriod><from>2026-11-01T00:00:00Z</from><to>2026-12-30T00:00:00Z</to></datePeriod></step></steps></ingrid:details></item>
+</channel></rss>

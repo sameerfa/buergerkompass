@@ -8,7 +8,7 @@ import { sourceCache } from "@workspace/db/ops"
 import { draftSourceSummary } from "@workspace/drafts"
 import { papers } from "@workspace/decisions"
 import { parldokUrl } from "@workspace/parliament"
-import { channelsFor, surveys } from "@workspace/participation"
+import { channelsFor, hearings, surveys } from "@workspace/participation"
 import { items } from "@workspace/projects"
 import { mandates } from "@workspace/representation"
 import { BEZIRKE, type Localized, type Ref } from "@workspace/shared-kernel"
@@ -34,6 +34,10 @@ export async function officialUrlFor(ref: Ref): Promise<string | null> {
   if (ref.domain === "participation") {
     if (ref.id.startsWith("dipas:")) {
       const r = await db().select({ link: surveys.link }).from(surveys).where(eq(surveys.id, ref.id.slice(6)))
+      return r[0]?.link ?? null
+    }
+    if (ref.id.startsWith("diplan:") || ref.id.startsWith("uvp:")) {
+      const r = await db().select({ link: hearings.link }).from(hearings).where(eq(hearings.id, ref.id))
       return r[0]?.link ?? null
     }
     for (const b of BEZIRKE) {
