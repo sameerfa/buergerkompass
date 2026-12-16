@@ -45,6 +45,11 @@ export function checkMatter(t: MatterTexts, step?: string): Partial<Record<Matte
   if (/[?:&]/.test(t.title)) add("title", "Frage, Doppelpunkt oder & im Titel")
   if (PARTIES.test(t.title)) add("title", "Partei im Titel")
   if (t.badge.length > 40) add("badge", `zu lang (${t.badge.length} Zeichen, höchstens 40)`)
+  if (/folgt der empfehlung|stimmt der empfehlung zu|info an die politik|^stellungnahme/i.test(t.badge)) add("badge", "nur Verfahren: sag, was entschieden oder geantwortet wurde")
+  for (const [f, v] of [["title", t.title], ["badge", t.badge], ["about", t.about], ["forYou", t.forYou]] as const) {
+    if (v && /hauptausschuss/i.test(v)) add(f, "„Hauptausschuss“ kennt niemand: „Bezirksversammlung“ oder „der Bezirk“")
+  }
+  for (const [f, v] of all) if (v && /(?<!\p{L})verboten(?!\p{L})/iu.test(v)) add(f, "„verboten“ nur, wenn es so im Papier steht")
   if (/[.?]$/.test(t.badge)) add("badge", "Abzeichen ist kein Satz")
   for (const [f, v, max] of [["about", t.about, 240], ["forYou", t.forYou, 220], ["next", t.next, 220]] as const) {
     if (v == null) continue

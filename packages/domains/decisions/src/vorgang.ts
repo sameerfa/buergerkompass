@@ -44,6 +44,9 @@ export function normTitle(title: string): string {
 
 const keyOf = (bezirk: string | null, root: string) => `${bezirk ?? ""}|${root}`
 
+/** Paper tracks that open a matter of their own, even when they name an older paper. */
+const OPENS_MATTER = new Set(["antrag", "eingabe", "frage"])
+
 /** A paper naming more numbers than this is a collection (e.g. the funds list) and joins nothing by reference. */
 const MAX_REFS = 2
 
@@ -66,6 +69,9 @@ export function groupPapers<R extends VorgangRow>(rows: R[]): R[][] {
   for (const r of rows) {
     const own = keyOfRow(r)
     find(own)
+    // A new motion, request or question that names an older paper starts a matter of its own
+    // ("follow-up to Drs. 22-2771"); only replies, recommendations and updates join the one they name.
+    if (OPENS_MATTER.has(trackOf(r.kind) ?? "")) continue
     const refs = refsOf(`${r.title} ${r.excerpt ?? ""}`).filter((n) => !r.number || n !== rootOf(r.number))
     if (refs.length > MAX_REFS) continue
     for (const n of refs) {

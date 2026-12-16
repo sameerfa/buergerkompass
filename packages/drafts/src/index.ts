@@ -220,7 +220,7 @@ Petitum (what was voted on): ${input.petitum.slice(0, 3000)}`,
 export { checkMatter, type MatterField, type MatterTexts } from "./checks"
 
 /** Bump when the matter prompt or checks change: older drafts are redone, newest matters first. */
-export const MATTER_DRAFT_VERSION = 2
+export const MATTER_DRAFT_VERSION = 3
 
 export type MatterPaper = {
   number: string | null
@@ -253,15 +253,21 @@ const MATTER_RULES = `Rules (from the editorial guide, apply to every field):
 5. Neutral: no judgement words (endlich, umstritten, gerettet, leider), no exclamation marks, no emojis, no questions. All parties treated alike.
 6. Plain German with "du". No officialese or abbreviations (Drs., Drucksache, KUM, B-Plan, LSBG, FGÜ, BezVG, TOP, o.g., ggf.). Translate them ("Zebrastreifen" not "Fußgängerüberweg (FGÜ)").
 7. Nothing twice: no party and no date in title, about or forYou (the app shows them elsewhere).
+8. Who decides, precisely. Name the body exactly as the paper does, in plain words: "die Straßenverkehrsbehörde der Polizei" (in Hamburg the traffic authority is part of the police; only it can order Tempo 30, crossings or no-stopping zones), "das Bezirksamt", "die Behörde für Verkehr". Never just "die Stadt".
+9. Report an authority's answer as it is worded. "hält für nicht nötig", "sieht keine Voraussetzung", "will prüfen", "stellt in Aussicht". Write "lehnt ab" or "abgelehnt" only if the paper says so. Nothing is ever "verboten" unless the paper says so.
+10. "Hauptausschuss" decides for the district council between its sessions: write "die Bezirksversammlung" or "der Bezirk". "Regionalausschuss"/"Ausschuss" may stay as "der Ausschuss". A committee decision on a motion addressed to that committee ("Der Ausschuss … möge beschließen") is final.
+11. Questions in a district council ("Anfrage gem. § 24/§ 27 BezVG") go to the Bezirksamt or a state authority, never to the Senat.
 
 Fields:
 - "title": max 45 characters. What changes, plus the place if the papers name a concrete one. No party, no question, no colon, no "&". "soll" only once decided.
   Good: "Holpriges Kopfsteinpflaster glätten", "Tempo 30 am Schulweg Poßmoorweg", "Zebrastreifen an der Fanny-Hensel-Schule". Bad: "Kopfstein glätten: Rad & Fuß schützen", "Volt will endlich das Pflaster loswerden".
-- "badge": max 40 characters, no full stop. Where the matter stands, in what the newest paper SAYS, not just who wrote it.
-  Good: "Polizei sieht keinen Grund für Tempo 30", "Ausschuss empfiehlt geänderte Fassung", "Polizei stellt Zebrastreifen in Aussicht", "Gefordert", "Beantwortet". Bad: "Stellungnahme: Polizei Hamburg", "Info an die Politik".
+- "badge": max 40 characters, no full stop. Where the matter stands, in CONTENT words: what the newest paper says or what was decided, never only the procedure.
+  Good: "Behörde hält Tempo 30 für nicht nötig", "Prüfauftrag beschlossen", "Bezirk lässt Halteverbote prüfen", "Bezirksamt plant den Zebrastreifen", "Feuerwehr wird in den Ausschuss eingeladen", "Gefordert", "Frage gestellt", "Beantwortet".
+  Bad: "Hauptausschuss folgt der Empfehlung" (says nothing), "Stellungnahme: Polizei Hamburg", "Info an die Politik", "Polizei sieht keine hohe Frequenz" (officialese).
 - "about": max two sentences, about 200 characters. Sentence 1: what exactly, with place. Sentence 2 (optional): why, only with its origin ("laut Antrag", "laut Polizei"). No party, no date, no consequences for residents.
 - "forYou": what would concretely change in daily life nearby (ways, closures, parking, buses, noise, new crossings), naming streets only if the newest paper still names them. Max two sentences, no dates. {FOR_YOU}. Null for questions, answers about numbers, staff, money or procedure, and whenever nothing concrete changes for residents.
-- "next": one or two sentences: who acts next and how binding it is (request, check, recommendation). If an authority refused or nothing is planned, say so plainly ("Vorerst nichts."). Null if the papers give no hint.
+- "next": one or two sentences: who acts next and how binding it is (request, check, recommendation). If the body that decides is not the district, say who it is. If an authority sees no need or nothing is planned, say so plainly.
+  Example (traffic authority sees no need for Tempo 30): forYou "Vorerst ändert sich nichts." next "Tempo 30 kann nur die Straßenverkehrsbehörde der Polizei anordnen. Sie hält den Abschnitt für sicher und will die Lage weiter beobachten." Null if the papers give no hint.
 English fields: the same content in natural British English.`
 
 const FOR_YOU_BY_STEP: Record<string, string> = {
@@ -319,11 +325,20 @@ export async function draftMatter(input: { bezirk: string | null; step?: string;
   try {
     let out = await ask()
     let issues = checkMatter(de(out), input.step)
-    if (Object.keys(issues).length) {
+    for (let attempt = 0; attempt < 2 && Object.keys(issues).length; attempt++) {
       const list = Object.entries(issues).map(([f, w]) => `- "${f}": ${w!.join("; ")}`).join("\n")
-      out = await ask(`\n\nYour previous answer broke these rules. Write all fields again and fix them:\n${list}\nPrevious answer: ${JSON.stringify(out)}`)
+      out = await ask(`\n\nYour previous answer broke these rules. Write all fields again and fix them (count the characters):\n${list}\nPrevious answer: ${JSON.stringify(out)}`)
       issues = checkMatter(de(out), input.step)
     }
+    // Still too long: keep the first whole sentence of a text field rather than losing the draft (never a cut sentence).
+    for (const f of ["about", "forYou", "next"] as const) {
+      const why = issues[f]
+      const v = out[f]
+      if (!v || !why?.every((w) => /zu lang|mehr als zwei Sätze/.test(w))) continue
+      const first = (t: string) => t.match(/^.+?[.](?=\s+[A-ZÄÖÜ„]|\s*$)/u)?.[0] ?? t
+      out = { ...out, [f]: { de: first(v.de), en: first(v.en) } }
+    }
+    issues = checkMatter(de(out), input.step)
     const bad = (f: MatterField) => Boolean(issues[f]?.length)
     if (bad("title") || bad("about")) return { title: null, badge: null, about: null, forYou: null, next: null, dropped: issues }
     return {
