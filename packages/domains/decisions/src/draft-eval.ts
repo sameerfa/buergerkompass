@@ -23,7 +23,7 @@ export const TESTSET: TestCase[] = [
     expect: {
       title: { must: ["Tempo 30", "Poßmoorweg|Schulweg|Goldbek"] },
       badge: { must: ["Tempo 30|nötig|Voraussetzung|Grund"], mustNot: ["^Stellungnahme", "Frequenz", "verboten", "abgelehnt"] },
-      forYou: { must: ["nichts"], mustNot: ["langsamer"] },
+      forYou: { must: ["nichts"], mustNot: ["langsamer", "würden Autos", "30 km/h fahren"] },
       next: { must: ["Straßenverkehrsbehörde"], mustNot: ["verboten", "lehnt"] },
     },
   },

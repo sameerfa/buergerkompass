@@ -124,3 +124,10 @@ test("procedure-only badges, 'Hauptausschuss' and 'verboten' are caught", () => 
   assert.ok(c.about!.some((w) => /verboten/.test(w)))
   assert.deepEqual(checkMatter({ ...good, badge: "Behörde hält Tempo 30 für nicht nötig" }, "beratung"), {})
 })
+
+test("first sentence: a full stop after a number or abbreviation is no sentence end", async () => {
+  const { firstSentence } = await import("../packages/drafts/src/index")
+  assert.equal(firstSentence("Das Bezirksamt soll dem Ausschuss bis zum 31. März berichten. Danach entscheidet er."), "Das Bezirksamt soll dem Ausschuss bis zum 31. März berichten.")
+  assert.equal(firstSentence("Es gibt z. B. Bänke an der Str. 5. Mehr nicht."), "Es gibt z. B. Bänke an der Str. 5.")
+  assert.equal(firstSentence("Ein Satz ohne zweiten."), "Ein Satz ohne zweiten.")
+})
