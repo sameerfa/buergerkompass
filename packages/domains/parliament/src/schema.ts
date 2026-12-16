@@ -80,6 +80,8 @@ export const papers = parliament.table("papers", {
   /** "ok", "error" (try again later), "missing" (ParlDok has no PDF). */
   status: text("status").notNull(),
   attempts: smallint("attempts").default(0).notNull(),
+  /** Why the last fetch failed (HTTP status, timeout), shown in the test set. */
+  error: text("error"),
   triedAt: timestamp("tried_at", { withTimezone: true }).defaultNow().notNull(),
   kind: text("kind"),
   date: date("date"),

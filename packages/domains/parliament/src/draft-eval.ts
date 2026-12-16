@@ -1,9 +1,10 @@
-import { eq, sql } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
 import { checkMatter, DECISION_DRAFT_VERSION, hasDrafts, lastDraftError } from "@workspace/drafts"
 
 import { draftFor } from "./ingest"
-import { draftEvals, papers } from "./schema"
+import { shownResult } from "./filters"
+import { draftEvals, papers, results } from "./schema"
 
 /**
  * Test set for the Bürgerschaft prompt: real decisions of November 2026. Runs once per prompt
@@ -32,9 +33,16 @@ const TESTSET: { id: string; name: string; expect: Expect }[] = [
 async function runOne(c: (typeof TESTSET)[number]) {
   const [p] = await db().select().from(papers).where(eq(papers.id, c.id))
   if (!p) return { ...c, draft: null, misses: ["Papier nie geladen"] }
-  if (p.status !== "ok") return { ...c, draft: null, misses: [`Papier nicht lesbar (Status ${p.status})`] }
+  if (p.status !== "ok") return { ...c, draft: null, misses: [`Papier nicht lesbar (Status ${p.status}${p.error ? `: ${p.error}` : ""})`] }
   const d = await draftFor(p)
-  if (d === "nothing") return { ...c, draft: null, misses: ["kein Ergebnis oder kein Petitum"] }
+  if (d === "nothing") {
+    const rows = await db().select({ kind: results.kind }).from(results).where(and(eq(results.drucksache, c.id), shownResult))
+    const why = [
+      rows.length ? null : "kein angezeigtes Ergebnis im Protokoll",
+      p.petitum ? null : `kein Petitum gefunden; Textende: „${(p.reasons ?? "").slice(-200).replace(/\s+/g, " ")}“`,
+    ].filter(Boolean)
+    return { ...c, draft: null, misses: why.length ? (why as string[]) : ["kein Ergebnis oder kein Petitum"] }
+  }
   if (!d) return { ...c, draft: null, misses: ["kein Entwurf"] }
   const misses: string[] = []
   const texts = { title: d.short.de, about: d.about.de, forYou: d.forYou?.de ?? null, next: d.next?.de ?? null }
@@ -61,7 +69,10 @@ export async function evalDecisions(): Promise<{ version: number; status: string
   const v = DECISION_DRAFT_VERSION
   const [row] = await db().select().from(draftEvals).where(eq(draftEvals.version, v))
   const allFailed = (row?.results as { results?: { draft: unknown }[] } | null)?.results?.every((r) => !r.draft)
-  if (row?.status === "done" && !allFailed) return { version: v, status: "done", results: row.results }
+  // Cases that could not run yet (paper not loaded) say nothing about the prompt: run again after an hour.
+  const waiting = (row?.results as { results?: { misses: string[] }[] } | null)?.results?.some((r) => r.misses.some((m) => /nie geladen|nicht lesbar|kein Ergebnis|kein Petitum|kein angezeigtes/.test(m)))
+  const stale = row?.finishedAt ? Date.now() - row.finishedAt.getTime() > 60 * 60_000 : true
+  if (row?.status === "done" && !allFailed && !(waiting && stale)) return { version: v, status: "done", results: row.results }
   if (row?.status === "running" && Date.now() - row.startedAt.getTime() < 10 * 60_000) return { version: v, status: "running" }
   await db().insert(draftEvals).values({ version: v, status: "running", startedAt: new Date() }).onConflictDoUpdate({ target: draftEvals.version, set: { status: "running", startedAt: new Date() } })
   const results = await Promise.all(TESTSET.map(runOne))
