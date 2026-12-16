@@ -25,7 +25,8 @@ export type HandbookMember = {
 
 const PARTY = "SPD|CDU|GRÜNE|Grüne|Die Linke|DIE LINKE|Linke|AfD|FDP|Volt|BSW|fraktionslos"
 const PARTY_LINE = new RegExp(`^(${PARTY})$`)
-const INACTIVE = /ruht|niedergelegt|nicht angenommen|ausgeschieden|verstorben|verzichtet/i
+// "Mandat nicht angenommen" often arrives cut after "nicht" (line break in the PDF).
+const INACTIVE = /ruht|niedergelegt|Mandat nicht|nicht angenommen|ausgeschieden|verstorben|verzichtet/i
 
 export function normaliseHandbookParty(p: string): string {
   if (/^gr(ü|ue)ne$/i.test(p)) return "GRÜNE"
@@ -55,7 +56,7 @@ export function lines(text: string): string[] {
 /** A note on its own line ("nachgerückt") belongs to the row above. */
 const NOTE_LINE = /^(nachgerückt|Mandat .+|ausgeschieden.*|verstorben.*)$/i
 
-const NAME = `([A-ZÄÖÜ\\p{Lu}][\\p{L}\\p{M}' -]{1,40}),\\s*([\\p{L}\\p{M}.' -]{2,60}?)`
+const NAME = `((?:(?:von|van|de|zu|vom|von der|von dem|ten)\\s+)?[A-ZÄÖÜ\\p{Lu}][\\p{L}\\p{M}' -]{1,40}),\\s*([\\p{L}\\p{M}.' -]{2,60}?)`
 /** Constituency table: "Otto, Lena SPD", "Wiese, Dr. Götz Tobias CDU Mandat niedergelegt". The party is required. */
 const WK_MEMBER = new RegExp(`^${NAME}\\s+(${PARTY})(?:\\s+(.+))?$`, "u")
 /** List table under a party heading: "Veit, Carola 2", "Tschentscher, Dr. Peter 1 Mandat ruht zurzeit". The list position is required. */
@@ -79,7 +80,10 @@ function listMember(line: string, party: string | null) {
 export type Handbook = { members: HandbookMember[]; unread: string[]; sections: { constituencies: string; lists: string } }
 
 /** A line that looks like a member row ("Name, Vorname …") but wasn't read as one. */
-const LOOKS_LIKE_ROW = /^[\p{Lu}][\p{L}\p{M}' -]{1,40},\s*\p{L}/u
+const LOOKS_LIKE_ROW = /^(?:(?:von|van|de|zu|vom|ten)\s+)?[\p{Lu}][\p{L}\p{M}' -]{1,40},\s*\p{L}/u
+
+/** The list table is over where other parts begin: birth dates, photo credits (";"-separated names). */
+const PAST_LIST = /;|\b\d{1,2}\.\s*(Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s+\d{4}\b/
 
 /** Reads the handbook's text (from the PDF). Tolerant to page numbers and running heads between rows. */
 export function readHandbook(text: string): Handbook {
@@ -118,7 +122,7 @@ export function readHandbook(text: string): Handbook {
       continue
     }
     // The table ends where the next part of the handbook begins.
-    if (members.some((x) => x.constituencyNo === null) && /^(Mandatsveränderungen|Organigramm|Präsidium|Ältestenrat|Fraktionen)\b/.test(l)) break
+    if (members.some((x) => x.constituencyNo === null) && (/^(Mandatsveränderungen|Organigramm|Präsidium|Ältestenrat|Fraktionen|Bildnachweis)\b/.test(l) || PAST_LIST.test(l))) break
     const last = members[members.length - 1]
     if (NOTE_LINE.test(l) && last && last.constituencyNo === null && !last.note) {
       members[members.length - 1] = { ...last, note: l, active: !INACTIVE.test(l) }
@@ -141,7 +145,8 @@ export function readHandbook(text: string): Handbook {
 
 /**
  * Only a complete read replaces the Wikipedia list: all 17 constituencies with at least 3 sitting
- * members each, and 110–125 sitting members in total (the Bürgerschaft has 121 seats).
+ * members each, 115–121 sitting members in total (121 seats), a successor for every vacated seat,
+ * no unread member rows and no duplicates.
  */
 export function isComplete(members: HandbookMember[], unread: string[] = []): { ok: boolean; why: string[] } {
   const active = members.filter((m) => m.active)
@@ -151,7 +156,8 @@ export function isComplete(members: HandbookMember[], unread: string[] = []): { 
     const n = active.filter((m) => m.constituencyNo === String(i)).length
     if (n < 3) why.push(`Wahlkreis ${i}: ${n} Abgeordnete`)
   }
-  if (active.length < 110 || active.length > 125) why.push(`${active.length} Abgeordnete insgesamt`)
+  // The Bürgerschaft has 121 seats; a few may be briefly vacant, never more than 121 sitting.
+  if (active.length < 115 || active.length > 121) why.push(`${active.length} Abgeordnete insgesamt (121 Sitze)`)
   // Every seat that became vacant has a successor in the same constituency or on the same party list.
   // A missing successor means a row was not read (e.g. a name broken across lines).
   const groups = new Map<string, HandbookMember[]>()
