@@ -14,8 +14,9 @@ import { VoteChip } from "@/components/vote-chips"
 import { ScreenError, ScreenHeader, ScreenSkeleton, StaleNote } from "@/components/screen-state"
 import { areaQuery, useScreen } from "@/lib/use-screen"
 
-type PartyCardData = { key: string; name: string; seats: number; mine: boolean; points: Localized[]; na: boolean }
-type Block = { key: string; label: Localized; source: { label: Localized; url: string }; cards: PartyCardData[] }
+type PartyPoint = { text: Localized; ref: Localized; href: string }
+type PartyCardData = { key: string; name: string; seats: number; mine: boolean; points: PartyPoint[]; na: boolean; programme: { title: string; url: string } }
+type Block = { key: string; label: Localized; source: { label: Localized; url: string | null }; cards: PartyCardData[] }
 type Group = { key: TopicKey; blocks: Block[] }
 type Activity = { party: string; antraege: number; anfragen: number; items: ListItem[] }
 type Programme = { url: string; note?: "city" | "overview" } | null
@@ -123,10 +124,14 @@ function PartyBlock({ block, titled }: { block: Block; titled: boolean }) {
       {block.cards.map((c) => (
         <PartyCard key={c.key} card={c} max={max} />
       ))}
-      <a href={block.source.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1 text-xs text-muted-foreground underline">
-        {t(block.source.label)}
-        <ExternalLink aria-hidden className="size-3" />
-      </a>
+      {block.source.url ? (
+        <a href={block.source.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1 text-xs text-muted-foreground underline">
+          {t(block.source.label)}
+          <ExternalLink aria-hidden className="size-3" />
+        </a>
+      ) : (
+        <p className="py-2 text-xs text-muted-foreground">{t(block.source.label)}</p>
+      )}
     </div>
   )
 }
@@ -158,8 +163,8 @@ function PartyCard({ card: c, max }: { card: PartyCardData; max: number }) {
         <p className="text-sm text-muted-foreground">{m.naParty}</p>
       ) : (
         <>
-          <p className="text-[15px] leading-relaxed">{t(first)}</p>
-          {open ? rest.map((p) => <p key={p.de} className="text-[15px] leading-relaxed">{t(p)}</p>) : null}
+          <PointText point={first} />
+          {open ? rest.map((p) => <PointText key={p.text.de} point={p} />) : null}
           {rest.length ? (
             <button
               type="button"
@@ -172,7 +177,24 @@ function PartyCard({ card: c, max }: { card: PartyCardData; max: number }) {
           ) : null}
         </>
       )}
+      <a href={c.programme.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1 text-xs text-muted-foreground underline">
+        {m.programmeOf(c.programme.title)}
+        <ExternalLink aria-hidden className="size-3" />
+      </a>
     </article>
+  )
+}
+
+/** One point with the page it comes from, so it can be checked in the programme. */
+function PointText({ point }: { point: PartyPoint }) {
+  const { m, t } = useApp()
+  return (
+    <p className="text-[15px] leading-relaxed">
+      {t(point.text)}{" "}
+      <a href={point.href} target="_blank" rel="noreferrer" className="text-xs whitespace-nowrap text-muted-foreground underline" aria-label={m.refAria(t(point.ref))}>
+        {t(point.ref)}
+      </a>
+    </p>
   )
 }
 
