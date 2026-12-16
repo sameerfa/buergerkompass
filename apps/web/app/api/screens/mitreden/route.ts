@@ -1,4 +1,4 @@
-import { channelsFor, hearingsFor, surveysFor } from "@workspace/participation"
+import { channelsFor, guide, hearingsFor, surveysFor } from "@workspace/participation"
 import { projectsFor } from "@workspace/projects"
 import { planKey } from "@workspace/shared-kernel/text-rules"
 import { standOf } from "@workspace/db/ops"
@@ -28,6 +28,7 @@ export async function GET(req: Request) {
       ended: surveys.ended,
       plans,
       channels: channelsFor(a.bezirk, a.stadtteil),
+      guide: guide(a.bezirk),
       stand: stand?.toISOString() ?? null,
     }, stand ? undefined : 0)
   })

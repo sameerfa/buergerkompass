@@ -102,6 +102,8 @@ export const messages = {
 
     joinTitle: "Mitreden",
     joinNow: "Jetzt mitreden",
+    guideTitle: "Wohin mit meinem Anliegen?",
+    guideHint: "Der richtige Weg zur zuständigen Stelle, und was danach passiert. Die App leitet dich weiter, sie schickt nichts für dich ab.",
     noLive: "Gerade läuft keine Beteiligung und keine Umfrage, die dich betrifft.",
     joinPlans: "Pläne in Arbeit bei dir",
     joinPlansHint: "Solange ein Plan in Arbeit ist, kannst du später Stellung nehmen. Liegt ein Entwurf aus, steht er oben unter „Jetzt mitreden“ mit Frist.",
@@ -317,6 +319,8 @@ export const messages = {
 
     joinTitle: "Have a say",
     joinNow: "Have your say now",
+    guideTitle: "Where to take your concern",
+    guideHint: "The right way to the responsible office, and what happens next. The app shows you the way; it never sends anything for you.",
     noLive: "No consultation or survey that concerns you is open right now.",
     joinPlans: "Plans in progress near you",
     joinPlansHint: "While a plan is in progress you can comment later. When a draft is open for comments, it shows above under “Have your say now” with its deadline.",

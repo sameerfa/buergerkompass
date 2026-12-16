@@ -11,6 +11,7 @@ import {
   type Localized,
 } from "@workspace/shared-kernel"
 
+import { guideFor } from "./guide"
 import { hearings, surveys } from "./schema"
 
 export { hearings, surveys } from "./schema"
@@ -281,6 +282,11 @@ const BV_PAGES: Record<string, string> = {
   Wandsbek: "https://www.hamburg.de/politik-und-verwaltung/bezirke/wandsbek/bezirksversammlung-wandsbek",
   Bergedorf: "https://www.hamburg.de/politik-und-verwaltung/bezirke/bergedorf/bezirksversammlung",
   Harburg: "https://www.hamburg.de/politik-und-verwaltung/bezirke/harburg/bezirksversammlung",
+}
+
+/** "Wohin mit meinem Anliegen?" for your Bezirk (guide.ts). */
+export function guide(bezirk: string): ListItem[] {
+  return guideFor(bezirk, BV_PAGES[bezirk], `https://bv-hh.de/${bezirkSlug(bezirk)}/calendar`)
 }
 
 /** Ways to have a say without an online survey. Editorial, reviewed content (no AI). */
