@@ -28,7 +28,8 @@ test("adopted motion: votes per faction in seat order, step and status", async (
   assert.equal(i.step, "entschieden")
   assert.equal(chips(i), "SPD:y CDU:n GRÜNE:y Linke:y AfD:n")
   assert.equal(i.view.votes!.result.de, "Angenommen · Antrag von SPD und GRÜNE")
-  assert.equal(i.view.status!.label.de, "Angenommen am 25. Nov. 2026")
+  assert.equal(i.view.status!.label.de, "Beschlossen")
+  assert.match(i.sub.de, /^Bürgerschaft · Beschlossen · Nov\. 2026$/)
   assert.equal(i.scope, "city") // no places drafted yet: Hamburg-wide
 })
 
@@ -73,4 +74,14 @@ test("owners and places", () => {
   assert.equal(scopeFor(["Barmbek-Nord"], me), "bezirk")
   assert.equal(scopeFor(["Hamburg-Nord"], me), "bezirk")
   assert.equal(scopeFor([], me), "city")
+})
+
+test("badge from the data: request to the Senate, law, amendment, rejected, in committee", async () => {
+  const { badgeOf } = await import("../packages/domains/parliament/src/view")
+  assert.equal(badgeOf("angenommen", "Freiflächen auf Kampnagel erhalten und weiterentwickeln", "Der Senat wird ersucht,\n1. …").de, "Beschlossen: Bitte an den Senat")
+  assert.equal(badgeOf("angenommen", "Drittes Gesetz zur Änderung des Zweitwohnungsteuergesetzes", null).de, "Gesetz beschlossen")
+  assert.equal(badgeOf("angenommen", "Änderungsantrag zum Senatsentwurf des dritten Gesetzes", null).de, "Änderung beschlossen")
+  assert.equal(badgeOf("angenommen", "Gesetzliche Grundlagen schaffen", "Der Senat wird ersucht").de, "Beschlossen: Bitte an den Senat")
+  assert.equal(badgeOf("abgelehnt", "Plan B für die Köhlbrandquerung", "Der Senat wird ersucht").de, "Abgelehnt")
+  assert.equal(badgeOf("ueberwiesen", "Soziale Gruppenarbeit stärken", null).de, "Im Ausschuss")
 })

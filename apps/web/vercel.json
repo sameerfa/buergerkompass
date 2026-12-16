@@ -3,6 +3,6 @@
   "git": { "deploymentEnabled": false },
   "crons": [
     { "path": "/api/cron/daily", "schedule": "17 4 * * *" },
-    { "path": "/api/cron/daily?only=decisions:matters", "schedule": "47 4 * * *" }
+    { "path": "/api/cron/daily?only=parliament:drafts,decisions:matters", "schedule": "47 4 * * *" }
   ]
 }

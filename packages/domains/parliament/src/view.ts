@@ -46,6 +46,8 @@ export type PaperIn = {
   parts: { label: string; text: Localized }[]
   places: string[]
   reviewed: boolean
+  /** What was voted on; decides whether an adopted motion is a request to the Senate or a law. */
+  petitum?: string | null
 } | null
 
 export type DecisionIn = { drucksache: string; rows: ResultIn[]; paper: PaperIn; reports: { drucksache: string; sittingOn: string | null }[] }
@@ -90,6 +92,19 @@ const RESULT: Record<string, Localized> = {
   ueberwiesen: { de: "Im Ausschuss", en: "In committee" },
 }
 
+/**
+ * The badge, from the data alone (never AI): what the decision is, in words a resident understands.
+ * An adopted "Der Senat wird ersucht" is a request, not a law; a law says so in its title.
+ */
+export function badgeOf(result: "angenommen" | "abgelehnt" | "ueberwiesen", title: string, petitum?: string | null): Localized {
+  if (result === "abgelehnt") return { de: "Abgelehnt", en: "Rejected" }
+  if (result === "ueberwiesen") return { de: "Im Ausschuss", en: "In committee" }
+  if (/^Änderungsantrag/i.test(title)) return { de: "Änderung beschlossen", en: "Amendment adopted" }
+  if (/^(?:[\p{L}-]+\s)?Gesetz\b/u.test(title)) return { de: "Gesetz beschlossen", en: "Law passed" }
+  if (/senat wird ersucht|ersucht den senat/i.test(petitum ?? "")) return { de: "Beschlossen: Bitte an den Senat", en: "Adopted: a request to the Senate" }
+  return { de: "Beschlossen", en: "Adopted" }
+}
+
 function names(keys: string[]): string {
   const list = keys.map((k) => FACTIONS.find((f) => f.key === k)?.name ?? k)
   return list.length > 1 ? `${list.slice(0, -1).join(", ")} und ${list[list.length - 1]}` : (list[0] ?? "")
@@ -124,7 +139,7 @@ export function voteBlock(d: DecisionIn, owners: string[]): DetailView["votes"] 
   const voted = latestRows(d.rows).filter((r) => r.kind === "angenommen" || r.kind === "abgelehnt")
   if (!voted.length) return undefined
   const plain = (label: string | null) => (label ? d.paper?.parts.find((p) => p.label === label)?.text : undefined)
-  const parts: VotePart[] = voted.map((r) => ({
+  const each: VotePart[] = voted.map((r) => ({
     // Never the protocol's "Ziffer 1c": plain words from the paper, or nothing.
     label: voted.length > 1 ? plain(r.part) : undefined,
     result: r.unanimous
@@ -132,6 +147,15 @@ export function voteBlock(d: DecisionIn, owners: string[]): DetailView["votes"] 
       : RESULT[r.kind!]!,
     votes: FACTIONS.map((f) => ({ name: f.name, vote: r.understood ? voteOf(r, f.key) : null })),
   }))
+  // Parts with the same result and the same votes are one line ("Teil A und Teil B").
+  const parts: VotePart[] = []
+  for (const p of each) {
+    const twin = parts.find((q) => q.result.de === p.result.de && JSON.stringify(q.votes) === JSON.stringify(p.votes))
+    if (!twin) parts.push({ ...p })
+    else if (twin.label && p.label) twin.label = { de: `${twin.label.de} und ${p.label.de}`, en: `${twin.label.en} and ${p.label.en}` }
+    else twin.label = undefined
+  }
+  if (parts.length === 1) parts[0]!.label = undefined
   const members = [...new Set(voted.flatMap((r) => [...r.yes, ...r.no, ...r.abstain].filter((v) => v.startsWith("abg:"))))]
     .map((m) => {
       const r = voted.find((x) => [...x.yes, ...x.no, ...x.abstain].includes(m))!
@@ -140,7 +164,7 @@ export function voteBlock(d: DecisionIn, owners: string[]): DetailView["votes"] 
     })
   const result = RESULT[resultOf(d.rows)]!
   const by = byLine(owners, voted[0]!.submitter, d.paper?.kind ?? null)
-  const split = voted.length > 1
+  const split = parts.length > 1
   return {
     result: {
       de: [result.de, split ? "in Teilen abgestimmt" : null, by?.de].filter(Boolean).join(" · "),
@@ -189,20 +213,21 @@ export function toDecisionItem(d: DecisionIn, me: { bezirk: string | null; stadt
   const scope: Scope = scopeFor(places, me)
   const url = parldokUrl(d.drucksache)
   const reported = result === "angenommen" && d.reports.length > 0
+  const badge = badgeOf(result, title, p?.petitum)
   const forYou = result === "abgelehnt" ? undefined : (p?.forYou ?? undefined)
   const view: DetailView = {
     ref: { domain: "parliament", id: d.drucksache },
     kind: { de: `Bürgerschaft${places.length ? ` · ${places.slice(0, 2).join(", ")}` : " · ganz Hamburg"}`, en: `State parliament${places.length ? ` · ${places.slice(0, 2).join(", ")}` : " · all Hamburg"}` },
     title: p?.short?.de ?? title,
     topics: topicsOf(p?.short?.de, title, p?.about?.de),
-    status: { label: { de: `${RESULT[result]!.de}${date ? ` am ${formatDate(date).de}` : ""}`, en: `${RESULT[result]!.en}${date ? ` on ${formatDate(date).en}` : ""}` }, tone: "neutral" },
+    status: { label: badge, tone: "neutral" },
     about: p?.about ?? undefined,
     forYou,
     forYouLabel: forYou ? forYouLabelOf(step) : undefined,
     votes: voteBlock(d, owners),
     next:
       result === "abgelehnt"
-        ? { de: "Abgelehnt: Wegen dieses Antrags ändert sich nichts.", en: "Rejected: nothing changes because of this motion." }
+        ? { de: "Wegen dieses Antrags ändert sich nichts.", en: "Nothing changes because of this motion." }
         : result === "ueberwiesen"
           ? { de: "Der Ausschuss berät darüber und gibt der Bürgerschaft eine Empfehlung. Dann stimmt sie ab.", en: "The committee discusses it and recommends a decision; then the Bürgerschaft votes." }
           : reported
@@ -227,7 +252,10 @@ export function toDecisionItem(d: DecisionIn, me: { bezirk: string | null; stadt
     step,
     topics: view.topics,
     short: p?.short ?? same(title),
-    sub: { de: `Bürgerschaft · ${view.status!.label.de}`, en: `State parliament · ${view.status!.label.en}` },
+    sub: {
+      de: ["Bürgerschaft", badge.de, date ? formatDate(date, "month").de : null].filter(Boolean).join(" · "),
+      en: ["State parliament", badge.en, date ? formatDate(date, "month").en : null].filter(Boolean).join(" · "),
+    },
     scope,
     date: date ?? undefined,
   }
