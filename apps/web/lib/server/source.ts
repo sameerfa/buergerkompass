@@ -36,6 +36,7 @@ export async function officialUrlFor(ref: Ref): Promise<string | null> {
       const r = await db().select({ link: surveys.link }).from(surveys).where(eq(surveys.id, ref.id.slice(6)))
       return r[0]?.link ?? null
     }
+    if (ref.id.startsWith("volk:")) return "https://www.hamburg.de/politik-und-verwaltung/behoerden/behoerde-fuer-inneres-und-sport/volksabstimmungen-102484"
     if (ref.id.startsWith("guide:")) return guide("Hamburg-Mitte").find((g) => g.view.ref.id === ref.id)?.view.officialLink?.url ?? null
     if (ref.id.startsWith("diplan:") || ref.id.startsWith("uvp:") || ref.id.startsWith("anzeiger:")) {
       const r = await db().select({ link: hearings.link }).from(hearings).where(eq(hearings.id, ref.id))

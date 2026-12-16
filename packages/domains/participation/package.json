@@ -8,6 +8,7 @@
     "./schema": "./src/schema.ts",
     "./ingest": "./src/ingest.ts",
     "./hearings": "./src/hearings.ts",
+    "./volk": "./src/volk.ts",
     "./anzeiger": "./src/anzeiger.ts"
   },
   "scripts": {

@@ -12,9 +12,10 @@ import {
 } from "@workspace/shared-kernel"
 
 import { guideFor } from "./guide"
-import { hearings, surveys } from "./schema"
+import { hearings, surveys, volk } from "./schema"
+import { initiativeDeadline, VOLK_PAGE } from "./volk"
 
-export { hearings, surveys } from "./schema"
+export { hearings, surveys, volk } from "./schema"
 
 type Row = typeof surveys.$inferSelect
 
@@ -282,6 +283,117 @@ const BV_PAGES: Record<string, string> = {
   Wandsbek: "https://www.hamburg.de/politik-und-verwaltung/bezirke/wandsbek/bezirksversammlung-wandsbek",
   Bergedorf: "https://www.hamburg.de/politik-und-verwaltung/bezirke/bergedorf/bezirksversammlung",
   Harburg: "https://www.hamburg.de/politik-und-verwaltung/bezirke/harburg/bezirksversammlung",
+}
+
+type VolkRow = typeof volk.$inferSelect
+
+/**
+ * Where the signature lists are. Initiators print their own lists (Volksinitiative), so this is the only way to
+ * sign; editorial, checked 16.12.2026. Shown as "Listen bei den Initiatoren", never with campaign figures.
+ */
+const INITIATORS: Record<number, string> = {
+  69: "https://www.vetorecht.de/vetorecht-in-hamburg/",
+  70: "https://www.vetorecht.de/vetorecht-in-hamburg/",
+}
+
+const STAGE: Record<string, Localized> = {
+  initiative: { de: "Volksinitiative", en: "Citizens' initiative" },
+  begehren: { de: "Volksbegehren", en: "Petition for a referendum" },
+  entscheid: { de: "Volksentscheid", en: "Referendum" },
+}
+
+/** A running Volksinitiative, Volksbegehren or Volksentscheid. Official facts only (volk.ts). */
+export function volkItem(r: VolkRow, now = new Date()): ListItem {
+  const today = now.toISOString().slice(0, 10)
+  const short = (iso: string) => formatDate(iso, "dayShort")
+  let status: DetailView["status"]
+  let open = false
+  let deadline: string | null = null
+  const facts: DetailView["facts"] = [{ label: { de: "Stufe", en: "Stage" }, value: STAGE[r.stage] ?? same(r.stage) }]
+  let about: Localized
+  let forYou: Localized | undefined
+  if (r.stage === "initiative") {
+    deadline = r.initiativeTo ?? (r.initiativeFrom ? initiativeDeadline(r.initiativeFrom) : null)
+    open = !r.initiativeTo && !!deadline && deadline >= today
+    if (r.initiativeFrom) facts.push({ label: { de: "Beim Senat angezeigt", en: "Notified to the Senate" }, value: formatDate(r.initiativeFrom) })
+    if (deadline)
+      facts.push({
+        label: r.initiativeTo ? { de: "Unterschriften gesammelt bis", en: "Signatures collected until" } : { de: "Unterschriften spätestens einreichen bis", en: "Signatures due at the latest" },
+        value: formatDate(deadline),
+      })
+    status = open
+      ? { label: { de: `Sammlung läuft, längstens bis ${short(deadline!).de}`, en: `Collecting, until ${short(deadline!).en} at the latest` }, tone: "open" }
+      : { label: { de: "Sammlung beendet, Prüfung folgt", en: "Collection over, being checked" }, tone: "neutral" }
+    about = {
+      de: "Die Volksinitiative ist die erste Stufe der Volksgesetzgebung. Unterstützen mindestens 10.000 Wahlberechtigte sie mit ihrer Unterschrift, muss sich die Bürgerschaft damit befassen. Die Initiatoren dürfen ihr Anliegen in einem Ausschuss erläutern. Übernimmt die Bürgerschaft es nicht innerhalb von vier Monaten, können sie ein Volksbegehren beantragen.",
+      en: "A citizens' initiative is the first stage of direct legislation. If at least 10,000 eligible voters sign it, the parliament has to deal with it, and the initiators may present it in a committee. If the parliament doesn't adopt it within four months, they can apply for a petition for a referendum.",
+    }
+    forYou = open
+      ? {
+          de: "Wenn du in Hamburg wahlberechtigt bist, kannst du unterschreiben. Die Unterschriftenlisten gibt es bei den Initiatoren; die App sammelt keine Unterschriften. Ob du das Anliegen unterstützt, entscheidest du.",
+          en: "If you can vote in Hamburg, you can sign. The lists are available from the initiators; the app doesn't collect signatures. Whether you support the cause is up to you.",
+        }
+      : undefined
+  } else if (r.stage === "begehren") {
+    open = !!r.begehrenFrom && !!r.begehrenTo && r.begehrenFrom <= today && today <= r.begehrenTo
+    deadline = r.begehrenTo
+    if (r.begehrenFrom || r.begehrenTo)
+      facts.push({ label: { de: "Eintragungsfrist", en: "Signing period" }, value: { de: [r.begehrenFrom && formatDate(r.begehrenFrom).de, r.begehrenTo && formatDate(r.begehrenTo).de].filter(Boolean).join(" – "), en: [r.begehrenFrom && formatDate(r.begehrenFrom).en, r.begehrenTo && formatDate(r.begehrenTo).en].filter(Boolean).join(" – ") } })
+    status = open
+      ? { label: { de: `Eintragung bis ${short(r.begehrenTo!).de}`, en: `Sign until ${short(r.begehrenTo!).en}` }, tone: "open" }
+      : r.begehrenFrom && r.begehrenFrom > today
+        ? { label: { de: `Eintragung ab ${short(r.begehrenFrom).de}`, en: `Signing from ${short(r.begehrenFrom).en}` }, tone: "neutral" }
+        : { label: { de: "Eintragung beendet, Prüfung folgt", en: "Signing over, being checked" }, tone: "neutral" }
+    about = {
+      de: "Das Volksbegehren ist die zweite Stufe. Tragen sich genug Wahlberechtigte ein (ein Zwanzigstel), kann es zu einem Volksentscheid kommen, wenn die Bürgerschaft das Anliegen nicht vorher übernimmt.",
+      en: "The petition for a referendum is the second stage. If enough eligible voters sign (one twentieth), a referendum can follow unless the parliament adopts the proposal first.",
+    }
+    forYou = open
+      ? { de: "Wenn du in Hamburg wahlberechtigt bist, kannst du dich eintragen, in einer Eintragungsstelle oder per Briefeintragung. Wie, steht auf der Seite der Stadt.", en: "If you can vote in Hamburg, you can sign at a signing office or by post. The city's page explains how." }
+      : undefined
+  } else {
+    open = !!r.entscheidOn && r.entscheidOn >= today
+    deadline = r.entscheidOn
+    if (r.entscheidOn) facts.push({ label: { de: "Abstimmungstag", en: "Voting day" }, value: formatDate(r.entscheidOn) })
+    status = open
+      ? { label: { de: `Abstimmung am ${short(r.entscheidOn!).de}`, en: `Vote on ${short(r.entscheidOn!).en}` }, tone: "open" }
+      : { label: { de: "Abgestimmt", en: "Voted" }, tone: "neutral" }
+    about = {
+      de: "Beim Volksentscheid stimmen alle Wahlberechtigten über die Vorlage ab. Das Ergebnis bindet Bürgerschaft und Senat; die Bürgerschaft kann es nur unter engen Voraussetzungen wieder ändern.",
+      en: "In a referendum, all eligible voters decide on the proposal. The result binds parliament and Senate; the parliament can change it only under strict conditions.",
+    }
+    forYou = open ? { de: "Wenn du in Hamburg wahlberechtigt bist, kannst du abstimmen, im Abstimmungslokal oder per Brief.", en: "If you can vote in Hamburg, you can vote in person or by post." } : undefined
+  }
+  if (r.remark) facts.push({ label: { de: "Vermerk des Landeswahlamts", en: "Note of the electoral office" }, value: same(r.remark) })
+  facts.push({ label: { de: "Stand der amtlichen Übersicht", en: "Official overview as of" }, value: formatDate(r.stand) })
+  const lists = INITIATORS[r.no]
+  const view: DetailView = {
+    ref: { domain: "participation", id: `volk:${r.no}` },
+    kind: STAGE[r.stage] ?? same(r.stage),
+    title: r.title,
+    status,
+    about,
+    forYou,
+    action: open && r.stage === "initiative" && lists ? { label: { de: "Unterschriftenlisten bei den Initiatoren ↗", en: "Signature lists from the initiators ↗" }, url: lists } : open ? { label: { de: "Mehr bei der Stadt ↗", en: "More from the city ↗" }, url: VOLK_PAGE } : undefined,
+    facts,
+    officialLink: { url: VOLK_PAGE, owner: "city", pdf: false },
+    sources: [{ url: r.source, fetchedAt: r.lastSeen.toISOString(), licence: "Landeswahlamt Hamburg, Übersicht der Volksabstimmungen" }],
+  }
+  return {
+    id: `volk:${r.no}`,
+    view,
+    sub: { de: `Ganz Hamburg · ${status!.label.de}`, en: `All Hamburg · ${status!.label.en}` },
+    scope: "city",
+    date: deadline ?? undefined,
+    ongoing: open,
+  }
+}
+
+/** Running procedures (open now) and the others still listed as current. */
+export async function volkFor(now = new Date()): Promise<{ live: ListItem[]; other: ListItem[] }> {
+  const rows = await db().select().from(volk).orderBy(volk.no)
+  const items = rows.map((r) => volkItem(r, now))
+  return { live: items.filter((i) => i.ongoing), other: items.filter((i) => !i.ongoing) }
 }
 
 /** "Wohin mit meinem Anliegen?" for your Bezirk (guide.ts). */

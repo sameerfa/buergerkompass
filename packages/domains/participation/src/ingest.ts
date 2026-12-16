@@ -8,7 +8,8 @@ import { deadlineAfter } from "@workspace/shared-kernel/text-rules"
 
 import { ANZEIGER_INDEX, berlinTime, isRelevant, noticeText, parseIndex, parseIssue, readNotice } from "./anzeiger"
 import { DIPLAN_URL, parseDiplan, parseUvp, UVP_URL, type Hearing } from "./hearings"
-import { hearings, surveys } from "./schema"
+import { hearings, surveys, volk } from "./schema"
+import { parseVolk, VOLK_URLS, type VolkOverview } from "./volk"
 
 type CockpitProps = {
   id?: string
@@ -199,4 +200,30 @@ export async function readAnzeiger(pages = 2): Promise<Hearing[]> {
     }
   }
   return out
+}
+
+/**
+ * Volksinitiativen, Volksbegehren, Volksentscheide: read every published copy of the Landeswahlamt's overview
+ * and keep the newest "Stand"; the running procedures replace the stored ones.
+ */
+export async function ingestVolk() {
+  return track("participation:volk", async () => {
+    let best: { o: VolkOverview; url: string } | null = null
+    const errors: string[] = []
+    for (const url of VOLK_URLS) {
+      try {
+        const o = parseVolk(await pdfText(url))
+        if (!best || o.stand > best.o.stand) best = { o, url }
+      } catch (e) {
+        errors.push(`${url}: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    if (!best) throw new Error(errors.join("; "))
+    const { o, url } = best
+    await db().transaction(async (tx) => {
+      await tx.delete(volk)
+      for (const p of o.current) await tx.insert(volk).values({ ...p, stand: o.stand, source: url, lastSeen: new Date() })
+    })
+    return o.current.length
+  })
 }
