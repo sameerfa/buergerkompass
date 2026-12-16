@@ -1,0 +1,48 @@
+// "Wen kann ich dazu fragen?" on a matter of a Bezirksversammlung (These 12, Stufe 1).
+//   pnpm test
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import { contactsOf, isBezirkOffice, lastSession } from "../packages/domains/decisions/src/contacts"
+
+const row = (o: Partial<Parameters<typeof contactsOf>[0][number]>) => ({
+  id: o.id ?? "x",
+  number: o.number ?? null,
+  title: o.title ?? "",
+  kind: o.kind ?? null,
+  bezirk: o.bezirk ?? "Hamburg-Nord",
+  excerpt: null,
+  publishedAt: o.publishedAt ?? null,
+  sessions: o.sessions ?? [],
+})
+
+test("a reply from the police: the police decides, ask your MPs too", () => {
+  const g = [
+    row({ id: "a", number: "22-1234", title: "Tempo 30 vor der Grundschule – Antrag der Fraktion X", kind: "Antrag", publishedAt: new Date("2026-09-01"), sessions: ["24.09.2026 · Regionalausschuss Barmbek-Uhlenhorst: beschlossen"] }),
+    row({ id: "b", number: "22-1234.1", title: "Tempo 30 vor der Grundschule – Stellungnahme der Polizei Hamburg", kind: "Stellungnahme", publishedAt: new Date("2026-10-14"), sessions: ["12.11.2026 · Regionalausschuss Barmbek-Uhlenhorst: Kenntnis genommen"] }),
+  ]
+  const c = contactsOf(g, { title: "Tempo 30 vor der Grundschule", status: { de: "Polizei sieht keinen Grund für Tempo 30", en: "x" } })
+  assert.equal(c.decides?.who.de, "Polizei Hamburg")
+  assert.match(c.decides!.note!.de, /14\. Okt/)
+  assert.equal(c.askMps, true)
+  assert.equal(c.council?.committee, "Regionalausschuss Barmbek-Uhlenhorst")
+  assert.equal(c.council?.last, "2026-11-12")
+  assert.equal(c.council?.calendar, "https://bv-hh.de/hamburg-nord/calendar")
+  assert.match(c.reference, /^Betrifft: Drucksache 22-1234, Bezirksversammlung Hamburg-Nord\nTempo 30 vor der Grundschule\nStand: Polizei sieht keinen Grund für Tempo 30/)
+})
+
+test("a matter of the Bezirk itself: the council, no Bürgerschaft MPs", () => {
+  const g = [row({ number: "22-2000", title: "Neue Bänke im Stadtpark – Antrag", kind: "Antrag", publishedAt: new Date("2026-11-01") })]
+  const c = contactsOf(g, { title: "Neue Bänke im Stadtpark" })
+  assert.equal(c.decides?.who.de, "Bezirksversammlung Hamburg-Nord")
+  assert.equal(c.askMps, false)
+  assert.equal(c.council?.last, undefined)
+  const amt = contactsOf([...g, row({ number: "22-2000.1", title: "Neue Bänke – Stellungnahme des Bezirksamtes", publishedAt: new Date("2026-12-01") })], { title: "Neue Bänke im Stadtpark" })
+  assert.equal(amt.askMps, false)
+})
+
+test("helpers", () => {
+  assert.equal(isBezirkOffice("Bezirksamt"), true)
+  assert.equal(isBezirkOffice("Behörde für Verkehr und Mobilitätswende"), false)
+  assert.deepEqual(lastSession([row({ sessions: ["01.02.2026 · Hauptausschuss: x", "05.03.2026 · Bezirksversammlung: y"] })]), { date: "2026-03-05", body: "Bezirksversammlung" })
+})

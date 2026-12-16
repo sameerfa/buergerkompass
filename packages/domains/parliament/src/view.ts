@@ -240,6 +240,12 @@ export function toDecisionItem(d: DecisionIn, me: { bezirk: string | null; stadt
       ...(last[0] ? [{ label: { de: "Sitzung", en: "Sitting" }, value: same(`${last[0].session}. Sitzung${date ? `, ${formatDate(date).de}` : ""}`) }] : []),
     ],
     aiDraft: (Boolean(p?.about) && !p?.reviewed) || undefined,
+    // "Wen kann ich dazu fragen?": the Bürgerschaft decided, so your own MPs are the people to ask.
+    contacts: {
+      decides: { who: { de: "Hamburgische Bürgerschaft", en: "Hamburg parliament" } },
+      askMps: true,
+      reference: [`Betrifft: Drucksache ${d.drucksache} der Hamburgischen Bürgerschaft`, p?.short?.de ?? title, `Stand: ${badge.de}${date ? ` (${formatDate(date).de})` : ""}`].join("\n"),
+    },
     officialLink: { url, owner: "official", pdf: true },
     sources: [
       { url, fetchedAt: date ?? "" },

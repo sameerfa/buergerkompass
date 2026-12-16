@@ -67,6 +67,23 @@ export async function mpsFor(wkBu: string | null): Promise<ListItem[]> {
   return (direct.length ? direct : rows).map(toListItem)
 }
 
+/** Notes that mean the member doesn't hold the seat now (Senate member, given up, not accepted). */
+const NOT_SITTING = /ruht|niedergelegt|nicht angenommen|Mandat nicht|ausgeschieden|verstorben/i
+
+/**
+ * The people to ask about a state matter: the sitting MPs elected in your Wahlkreis, alphabetical by
+ * surname (a fixed, neutral order), with their party. Names only, contact via abgeordnetenwatch.
+ */
+export async function contactMps(wkBu: string | null): Promise<{ name: string; party: string | null }[]> {
+  if (!wkBu) return []
+  const rows = await db().select().from(mandates).where(eq(mandates.constituencyNo, wkBu))
+  const surname = (n: string) => n.replace(/^(Dr\.|Prof\.)\s+/g, "").split(" ").at(-1) ?? n
+  return rows
+    .filter((r) => r.mandateWon === "constituency" && !(r.note && NOT_SITTING.test(r.note)))
+    .map((r) => ({ name: r.name, party: r.party }))
+    .sort((a, b) => surname(a.name).localeCompare(surname(b.name), "de"))
+}
+
 /** Members elected via the Landeslisten: they represent all of Hamburg. Grouped by party (seat order), then list position. */
 export async function listMps(): Promise<ListItem[]> {
   const rows = await db().select().from(mandates).where(eq(mandates.mandateWon, "list"))
