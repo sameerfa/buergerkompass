@@ -70,15 +70,30 @@ export function germanDates(text: string): { iso: string; index: number }[] {
 
 /**
  * "in der Zeit vom 23. November 2026 bis ein-/schließlich 22. Dezember 2026", "vom 1. September 2026 bis
- * zum 30. September 2026" → both dates. The first such range in the text.
+ * zum 30. September 2026" → both dates. All such ranges, in order.
  */
+export function dateRanges(text: string): { from: string; to: string }[] {
+  const re = new RegExp(`vom\\s+${DATE}\\s+bis\\s+(?:zum\\s+|einschließlich\\s+|zum\\s+einschließlich\\s+)?${DATE}`, "gi")
+  const out: { from: string; to: string }[] = []
+  for (const m of joinLines(text).matchAll(re)) {
+    const from = isoOf(m, 1)
+    const to = isoOf(m, 5)
+    if (from && to) out.push({ from, to })
+  }
+  return out
+}
+
+/** The first range in the text. */
 export function dateRange(text: string): { from: string; to: string } | null {
-  const re = new RegExp(`vom\\s+${DATE}\\s+bis\\s+(?:zum\\s+|einschließlich\\s+|zum\\s+einschließlich\\s+)?${DATE}`, "i")
-  const m = joinLines(text).match(re)
-  if (!m) return null
-  const from = isoOf(m, 1)
-  const to = isoOf(m, 5)
-  return from && to ? { from, to } : null
+  return dateRanges(text)[0] ?? null
+}
+
+/**
+ * The current range: the one that ends last. A notice of a repeated participation names the earlier one
+ * first ("Nach der ersten Beteiligung … vom 12. November 2024 bis …"). (Amtlicher Anzeiger 83/2026.)
+ */
+export function latestRange(text: string): { from: string; to: string } | null {
+  return dateRanges(text).reduce<{ from: string; to: string } | null>((a, r) => (!a || r.to > a.to ? r : a), null)
 }
 
 /**

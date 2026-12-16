@@ -47,3 +47,11 @@ test("times: 18.00, 13 30 (lost colon), 9:15", () => {
   assert.equal(timeOf("ab 9:15 Uhr"), "09:15")
   assert.equal(timeOf("ohne Uhrzeit"), null)
 })
+
+test("repeated participation: the current range, not the earlier one named first (Anzeiger 83/2026)", async () => {
+  const { latestRange, dateRanges } = await import("../packages/shared-kernel/src/text-rules")
+  const t =
+    "Nach der ersten Beteiligung der Öffentlichkeit gemäß\n§ 3 Absatz 2 BauGB vom 12. November 2024 bis einschließ-\nlich 12. Dezember 2024 (Amtl. Anz. S. 1912) sind folgende Änderungen beabsichtigt …\nDer Entwurf wird in der Zeit vom 27. Oktober 2026 bis einschließlich 26. November 2026 im Internet veröffentlicht"
+  assert.equal(dateRanges(t).length, 2)
+  assert.deepEqual(latestRange(t), { from: "2026-10-27", to: "2026-11-26" })
+})
