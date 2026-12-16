@@ -62,3 +62,20 @@ export const hearings = participation.table(
   },
   (t) => [index("hearings_geom_idx").using("gist", t.geom), index("hearings_ends_idx").on(t.endsAt)]
 )
+
+/** Running Volksinitiativen, Volksbegehren and Volksentscheide from the Landeswahlamt's overview (volk.ts). Replaced on each read. */
+export const volk = participation.table("volk", {
+  no: integer("no").primaryKey(),
+  title: text("title").notNull(),
+  stage: text("stage").notNull(),
+  initiativeFrom: text("initiative_from"),
+  initiativeTo: text("initiative_to"),
+  begehrenFrom: text("begehren_from"),
+  begehrenTo: text("begehren_to"),
+  entscheidOn: text("entscheid_on"),
+  remark: text("remark"),
+  /** "Stand" of the overview the row comes from (ISO date). */
+  stand: text("stand").notNull(),
+  source: text("source").notNull(),
+  lastSeen: timestamp("last_seen", { withTimezone: true }).defaultNow().notNull(),
+})

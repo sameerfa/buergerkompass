@@ -1,4 +1,4 @@
-import { channelsFor, guide, hearingsFor, surveysFor } from "@workspace/participation"
+import { channelsFor, guide, hearingsFor, surveysFor, volkFor } from "@workspace/participation"
 import { projectsFor } from "@workspace/projects"
 import { planKey } from "@workspace/shared-kernel/text-rules"
 import { standOf } from "@workspace/db/ops"
@@ -10,11 +10,12 @@ import { cached, handle, readArea } from "@/lib/server/http"
 export const maxDuration = 300
 
 export async function GET(req: Request) {
-  refreshInBackground(SOURCES.hearings, SOURCES.dipas, SOURCES.bplaene)
+  refreshInBackground(SOURCES.hearings, SOURCES.volk, SOURCES.dipas, SOURCES.bplaene)
   return handle(async () => {
     const a = readArea(new URL(req.url))
-    const [hearings, surveys, projects, stand] = await Promise.all([
+    const [hearings, volk, surveys, projects, stand] = await Promise.all([
       hearingsFor({ lat: a.lat, lon: a.lon, bezirk: a.bezirk }),
+      volkFor().catch(() => ({ live: [], other: [] })),
       surveysFor({ lat: a.lat, lon: a.lon, bezirk: a.bezirk }),
       projectsFor({ lat: a.lat, lon: a.lon, scope: "near", bezirk: a.bezirk }),
       standOf("participation:"),
@@ -23,9 +24,9 @@ export async function GET(req: Request) {
     const open = new Set(hearings.map((h) => planKey(h.view.title)))
     const plans = projects.items.filter((i) => i.id.startsWith("bp:") && i.stage === "planned" && !open.has(planKey(i.view.title)))
     return cached({
-      // Deadlines first (soonest end first), then online surveys.
-      live: [...hearings, ...surveys.live],
-      ended: surveys.ended,
+      // Deadlines near you first (soonest end first), then citywide Volksabstimmungen, then online surveys.
+      live: [...hearings, ...volk.live, ...surveys.live],
+      ended: [...volk.other, ...surveys.ended],
       plans,
       channels: channelsFor(a.bezirk, a.stadtteil),
       guide: guide(a.bezirk),
