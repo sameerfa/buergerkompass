@@ -48,6 +48,8 @@ export function lines(text: string): string[] {
     if (!l) continue
     const prev = out[out.length - 1]
     if (prev && /\p{L}-$/u.test(prev) && /^\p{L}/u.test(l)) out[out.length - 1] = prev + l
+    // A row broken after the surname's comma ("von Treuenfels-Frowein," / "Anna-Elisabeth 2").
+    else if (prev && /^(?:(?:von|van|de|zu|vom|ten)\s+)?\p{Lu}[\p{L}\p{M}' -]{1,40},$/u.test(prev) && /^\p{L}/u.test(l)) out[out.length - 1] = `${prev} ${l}`
     else out.push(l)
   }
   return out
@@ -166,7 +168,8 @@ export function isComplete(members: HandbookMember[], unread: string[] = []): { 
     groups.set(k, [...(groups.get(k) ?? []), m])
   }
   for (const [k, g] of groups) {
-    const vacated = g.filter((m) => !m.active).length
+    // Only seats that were taken and then left: a seat not accepted goes to the next candidate without a note.
+    const vacated = g.filter((m) => !m.active && !(m.note && /Mandat nicht|nicht angenommen/i.test(m.note))).length
     const successors = g.filter((m) => m.note && /nachgerückt/i.test(m.note)).length
     if (successors < vacated) why.push(`${k}: ${vacated} ausgeschieden, aber nur ${successors} nachgerückt`)
   }
