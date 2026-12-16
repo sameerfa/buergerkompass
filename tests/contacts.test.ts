@@ -34,6 +34,7 @@ test("a reply from the police: the police decides, ask your MPs too", () => {
 test("a matter of the Bezirk itself: the council, no Bürgerschaft MPs", () => {
   const g = [row({ number: "22-2000", title: "Neue Bänke im Stadtpark – Antrag", kind: "Antrag", publishedAt: new Date("2026-11-01") })]
   const c = contactsOf(g, { title: "Neue Bänke im Stadtpark" })
+  assert.match(contactsOf([row({ number: "22-2783.1", title: "Bezirksreform – Info", publishedAt: new Date("2026-12-04") })], { title: "Bezirksreform" }).reference, /^Betrifft: Drucksache 22-2783, /)
   assert.equal(c.decides?.who.de, "Bezirksversammlung Hamburg-Nord")
   assert.equal(c.askMps, false)
   assert.equal(c.council?.last, undefined)
