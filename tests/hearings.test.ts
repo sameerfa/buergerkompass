@@ -141,3 +141,18 @@ test("Amtlicher Anzeiger: a reference '(Amtl. Anz. S. 1912)' doesn't end the not
   assert.equal(day(h.startsAt), "2026-10-23")
   assert.equal(day(h.endsAt), "2026-11-23")
 })
+
+test("Amtlicher Anzeiger: the printed table of contents above the first notice doesn't set the Bezirk (Anzeiger 80/2026)", async () => {
+  const { isTocLine } = await import("../packages/domains/participation/src/anzeiger")
+  assert.equal(isTocLine("Gewässerschau 2026 im Bezirk Eimsbüttel 1349"), true)
+  assert.equal(isTocLine("Verbindung mit § 4a Absatz 3 BauGB 1347"), true)
+  assert.equal(isTocLine("lich 22. Dezember 2026"), false)
+  assert.equal(isTocLine("vom 03.12.2026"), false)
+  const pdf =
+    "Erneute Beteiligung der Öffentlichkeit zum Ent-\nwurf des Bebauungsplans Altona-Nord 30/Bah-\nrenfeld 79 „Erschließung Fern- und Regional-\nbahnhof Hamburg-Altona“ gemäß § 3 Absatz 2 in\nVerbindung mit § 4a Absatz 3 BauGB 1347\nGewässerschau 2026 im Bezirk Eimsbüttel 1349\n" +
+    "Erneute Beteiligung der Öffentlichkeit zum Entwurf\ndes Bebauungsplans Altona-Nord 30/Bahrenfeld 79\nDer Senat hat beschlossen … in der Zeit vom 16. Oktober 2026 bis einschließlich 16. November 2026 …\nHamburg, den 2 Oktober 2026\nDie Behörde für Stadtentwicklung und Wohnen\nAmtl. Anz. S. 1349\n"
+  const title = "Erneute Beteiligung der Öffentlichkeit zum Entwurf des Bebauungsplans Altona-Nord 30/Bahrenfeld 79 „Erschließung Fern- und Regionalbahnhof Hamburg-Altona“ gemäß § 3 Absatz 2 in Verbindung mit § 4a Absatz 3 BauGB"
+  const h = readNotice({ issue: { ...toc93, number: 80 }, issueUrl: "https://www.luewu.de/aanz/a/", title, page: 1347, text: noticeText(pdf, title)! })!
+  assert.equal(h.bezirk, null)
+  assert.equal(day(h.endsAt), "2026-11-16")
+})

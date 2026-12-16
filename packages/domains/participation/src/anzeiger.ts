@@ -98,21 +98,33 @@ export function berlinTime(iso: string, time = "00:00"): Date {
   return new Date(`${iso}T${time}:00+01:00`)
 }
 
+/**
+ * A line of the issue's printed table of contents ("Gewässerschau 2026 im Bezirk Eimsbüttel 1349"): ends with a
+ * page number, not with a date. The first notice of an issue starts right after it (Anzeiger 80/2026).
+ */
+export function isTocLine(line: string): boolean {
+  const l = line.trim()
+  if (!/\s\d{3,4}$/.test(l)) return false
+  return !/(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s+\d{4}$|\d{1,2}\.\d{1,2}\.\d{4}$/.test(l)
+}
+
 /** One relevant notice → a Hearing; null if the text doesn't give the dates we need (then we show nothing). */
 export function readNotice(opts: { issue: IssueToc; issueUrl: string; title: string; page: number; text: string }): Hearing | null {
   const { issue, title, text } = opts
   const t = joinLines(text)
+  // Who signed and which Bezirk: never from the issue's table of contents above the first notice.
+  const body = joinLines(text.split("\n").filter((l) => !isTocLine(l)).join("\n"))
   const kind = kindOf(title)
   const plan = planNameOf(title) ?? planNameOf(t.slice(0, 400))
   // Signed "Das Bezirksamt Hamburg-Nord"; plans of the Senate are signed by a Behörde (citywide).
-  const signer = [...t.matchAll(/Das Bezirksamt\s+([\p{L}-]+)/gu)].at(-1)
+  const signer = [...body.matchAll(/Das Bezirksamt\s+([\p{L}-]+)/gu)].at(-1)
   // Senate plans name the Bezirk in the area description: "(Bezirk Hamburg-Mitte, Ortsteile …)".
   // Prefer "(Bezirk X, Ortsteil …)" in the area description over any other mention (a neighbouring Bezirk).
   const B = "(Hamburg-Mitte|Altona|Eimsbüttel|Hamburg-Nord|Wandsbek|Bergedorf|Harburg)"
   const named =
-    t.match(new RegExp(`\\(Bezirk\\s+${B}\\b`, "u"))?.[1] ??
-    t.match(new RegExp(`\\bBezirk\\s+${B},\\s+Ortsteil`, "u"))?.[1] ??
-    t.match(new RegExp(`\\bBezirk\\s+${B}\\b`, "u"))?.[1]
+    body.match(new RegExp(`\\(Bezirk\\s+${B}\\b`, "u"))?.[1] ??
+    body.match(new RegExp(`\\bBezirk\\s+${B},\\s+Ortsteil`, "u"))?.[1] ??
+    body.match(new RegExp(`\\bBezirk\\s+${B}\\b`, "u"))?.[1]
   const bezirk = bezirkOf(signer ? `Bezirksamt ${signer[1]}` : null) ?? bezirkOf(named ? `Bezirksamt ${named}` : null)
   const base = {
     id: `anzeiger:${issue.year}-${issue.number}-${opts.page}-${planKey(plan ?? title).slice(0, 40)}`,
