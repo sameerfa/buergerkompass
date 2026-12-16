@@ -115,3 +115,12 @@ test("the test set has 20 matters, each a bv-hh paper, no duplicates", () => {
   assert.equal(new Set(TESTSET.map((c) => c.lead)).size, 20)
   for (const c of TESTSET) assert.match(c.lead, /^https:\/\/bv-hh\.de\/hamburg-nord\/documents\/.+-\d+$/)
 })
+
+test("procedure-only badges, 'Hauptausschuss' and 'verboten' are caught", () => {
+  const c = checkMatter({ ...good, badge: "Hauptausschuss folgt der Empfehlung", about: "Der Hauptausschuss hat zugestimmt. Tempo 30 ist dort verboten." }, "beratung")
+  assert.ok(c.badge!.some((w) => /nur Verfahren/.test(w)))
+  assert.ok(c.badge!.some((w) => /Hauptausschuss/.test(w)))
+  assert.ok(c.about!.some((w) => /Hauptausschuss/.test(w)))
+  assert.ok(c.about!.some((w) => /verboten/.test(w)))
+  assert.deepEqual(checkMatter({ ...good, badge: "Behörde hält Tempo 30 für nicht nötig" }, "beratung"), {})
+})

@@ -22,9 +22,9 @@ export const TESTSET: TestCase[] = [
     lead: `${BV}kurze-beine-kurzer-bremsweg-tempo-30-im-herzen-winterhudes-antrag-von-gruene-fraktion-223227`,
     expect: {
       title: { must: ["Tempo 30", "Poßmoorweg|Schulweg|Goldbek"] },
-      badge: { must: ["Polizei|Straßenverkehrsbehörde"], mustNot: ["^Stellungnahme"] },
-      forYou: { mustNot: ["langsamer"] },
-      next: { must: ["Polizei|Straßenverkehrsbehörde|nichts"] },
+      badge: { must: ["Tempo 30|nötig|Voraussetzung|Grund"], mustNot: ["^Stellungnahme", "Frequenz", "verboten", "abgelehnt"] },
+      forYou: { must: ["nichts"], mustNot: ["langsamer"] },
+      next: { must: ["Straßenverkehrsbehörde"], mustNot: ["verboten", "lehnt"] },
     },
   },
   {
@@ -32,8 +32,10 @@ export const TESTSET: TestCase[] = [
     lead: `${BV}kopfsteinpflaster-glaetten-radverkehr-staerken-fussverkehr-schuetzen-und-verkehrslaerm-mindern-gemeinsamer-antrag-der-volt-und-gruene-fraktion-241435`,
     expect: {
       title: { must: ["Kopfsteinpflaster|Pflaster"] },
-      badge: { must: ["Ausschuss|empfiehlt"] },
-      forYou: { must: ["ohnehin|Geld|Mittel|Bauarbeiten|gebaut"], mustNot: ["Krochmann|Baumkamp|Himmelstraße|Husumer|Osterbek"] },
+      // The motion was addressed to the committee itself, so its decision is final.
+      badge: { must: ["Prüf|beschlossen|Ausschuss"] },
+      forYou: { mustNot: ["Krochmann|Baumkamp|Himmelstraße|Husumer|Osterbek"] },
+      next: { must: ["ohnehin|Geld|Mittel|Bauarbeiten|gebaut"] },
     },
   },
   {
@@ -41,7 +43,7 @@ export const TESTSET: TestCase[] = [
     lead: `${BV}sicherer-schulweg-zebrastreifen-an-der-fanny-hensel-schule-schnellstmoeglich-einrichten-beschlussempfehlung-des-regionalausschusses-barmbek-uhlenhorst-hohenfelde-dulsberg-228244`,
     expect: {
       title: { must: ["Zebrastreifen"], mustNot: ["Fußgängerüberweg"] },
-      badge: { must: ["Polizei|Bezirksamt|Zebrastreifen"], mustNot: ["^Info"] },
+      badge: { must: ["Bezirksamt|Zebrastreifen|Polizei"], mustNot: ["^Info", "stimmt .*ab"] },
       next: { must: ["Bezirksamt"] },
     },
   },
@@ -56,11 +58,11 @@ export const TESTSET: TestCase[] = [
   { name: "Geschichtswerkstatt Fuhlsbüttel", lead: `${BV}geschichtswerkstatt-fuhlsbuettel-strukturelle-weiterentwicklung-und-neuausrichtung-sowie-kritische-und-historisch-kontextualisierte-aufbe-reitung-des-wirkens-willi-bredels-fuer-das-jahr-2027-konsequent-umset-zen-zu-drs-22-1691-22-1691-1-gemeinsamer-antrag-von-spd-cdu-und-fdp-fraktion-242104`, expect: {} },
   { name: "Vergabe der Mittel: Sammelliste", lead: `${BV}vergabe-der-mittel-der-bezirksversammlung-241409`, expect: { forYou: null } },
   { name: "Fernwärme Eppendorf: Stellungnahmen von Behörden", lead: `${BV}fernwaermeausbau-eppendorf-hoheluft-ost-stadtteilschutzkonzept-zum-erhalt-von-gewachsenen-gewerbestrukturen-stellungnahme-der-behoerde-fuer-umwelt-klima-energie-und-agrarwirtschaft-240149`, expect: { badge: { mustNot: ["^Stellungnahme:"] } } },
-  { name: "E-Ladesäulen: Einladung", lead: `${BV}referierendeneinladung-steuerung-standortauswahl-beantragung-und-umsetzung-von-e-ladesaeulen-im-oeffentlichen-raum-gemeinsamer-antrag-der-spd-cdu-und-fdp-fraktion-238650`, expect: {} },
+  { name: "E-Ladesäulen: Einladung (ein späterer Antrag gehört nicht dazu)", lead: `${BV}referierendeneinladung-steuerung-standortauswahl-beantragung-und-umsetzung-von-e-ladesaeulen-im-oeffentlichen-raum-gemeinsamer-antrag-der-spd-cdu-und-fdp-fraktion-238650`, expect: { title: { mustNot: ["Pause"] }, about: { mustNot: ["aussetzen|Pause"] } } },
   { name: "Schatten auf Spielplätzen", lead: `${BV}mehr-schatten-fuer-kinder-beschattung-von-spielplaetzen-und-spielplatz-am-tarpenbeker-ufer-fuer-den-sommer-2027-als-pilotflaeche-pruefen-241398`, expect: { forYou: { must: ["würde|könnte|wäre"] } } },
   { name: "Bebauungsplan Hohenfelde 11", lead: `${BV}bebauungsplan-entwurf-hohenfelde-11-hohenfelder-allee-hier-auswertung-der-beteiligung-der-oeffentlichkeit-und-zustimmungsempfehlung-zur-feststellung-an-die-bezirksversammlung-239530`, expect: { title: { mustNot: ["B-Plan|Bebauungsplan-Entwurf"] } } },
   { name: "Eingabe Überseering", lead: `${BV}eingabe-neugestaltung-des-ueberseerings-west-gemeinsame-weiterentwicklung-eines-klimaresilienten-hochwertigen-und-denkmalgerechten-stadtraums-236486`, expect: {} },
-  { name: "Anfrage Integrationszentren", lead: `${BV}ist-die-zukunft-der-migrationsberatung-und-integrationsarbeit-in-hamburg-nord-gefaehrdet-folgen-der-neuausrichtung-der-hamburger-integrationszentren-anfrage-gem-27-bezvg-242074`, expect: { title: { mustNot: ["\\?"] }, forYou: null } },
+  { name: "Anfrage Integrationszentren", lead: `${BV}ist-die-zukunft-der-migrationsberatung-und-integrationsarbeit-in-hamburg-nord-gefaehrdet-folgen-der-neuausrichtung-der-hamburger-integrationszentren-anfrage-gem-27-bezvg-242074`, expect: { title: { mustNot: ["\\?"] }, badge: { mustNot: ["Senat"] }, next: { mustNot: ["Senat"] }, forYou: null } },
   { name: "Ausschussbesetzung (Verfahren)", lead: `${BV}ausschuss-benennungen-antrag-der-gruene-fraktion-242171`, expect: { forYou: null } },
 ]
 
@@ -79,6 +81,7 @@ function judge(c: TestCase, d: MatterDraft | null): string[] {
   if (!d) return ["kein Entwurf"]
   if (!d.title) return ["Titel oder Text fiel zweimal durch die Prüfung"]
   const misses: string[] = []
+  if (/folgt der Empfehlung|Hauptausschuss/i.test(d.badge?.de ?? "")) misses.push("badge: nur Verfahren")
   for (const [f, e] of Object.entries(c.expect) as [keyof Expect, Expect[keyof Expect]][]) {
     const v = d[f]?.de ?? null
     if (e === null) {

@@ -45,12 +45,14 @@ test("the number lineage joins motion, recommendation and reply; same title alon
   assert.equal(groups.filter((g) => g.some((r) => sonder.includes(r))).length, 3, "every Sondermittel motion stays separate")
 })
 
-test("an explicit reference joins papers with different numbers, a collection does not", () => {
-  const a = row("22-2777", "Antrag", "Kopfsteinpflaster - Antrag der Volt-Fraktion", "2026-11-04")
-  const b = row("22-2901", "Interfraktioneller Antrag", "Kopfsteinpflaster sanieren - Antrag der Fraktionen GRÜNE und Volt", "2026-11-12", "Ersetzt Drs. 22-2777.")
-  const list = row("22-2896", "Mitteilungsvorlage Bezirksamt", "Vergabe der Mittel der Bezirksversammlung", "2026-12-02", "Zu 22-2894, 22-2890, 22-2888 und 22-2777")
-  const groups = groupPapers([a, b, list, ...sonder])
-  assert.ok(groups.some((g) => g.length === 2 && g.includes(a) && g.includes(b)))
+test("a reply naming a paper joins it; a new motion naming one, and a collection, do not", () => {
+  const a = row("22-2771", "Antrag", "E-Ladesäulen: Referierendeneinladung - Antrag der SPD-Fraktion", "2026-11-04")
+  const reply = row("-2771.1.1", "Mitteilungsvorlage Bezirksamt", "Ladesäulen - Antwortdrucksache auf BV-Beschluss (Drs. Nr. 22-2771)", "2026-12-02")
+  const newMotion = row("22-2950", "Antrag", "Ausbaupause für Ladesäulen (zu Drs. 22-2771) - Antrag der CDU-Fraktion", "2026-12-05")
+  const list = row("22-2896", "Mitteilungsvorlage Bezirksamt", "Vergabe der Mittel der Bezirksversammlung", "2026-12-02", "Zu 22-2894, 22-2890, 22-2888 und 22-2771")
+  const groups = groupPapers([a, reply, newMotion, list, ...sonder])
+  assert.ok(groups.some((g) => g.length === 2 && g.includes(a) && g.includes(reply)))
+  assert.ok(groups.some((g) => g.length === 1 && g[0] === newMotion))
   assert.ok(groups.some((g) => g.length === 1 && g[0] === list))
 })
 
