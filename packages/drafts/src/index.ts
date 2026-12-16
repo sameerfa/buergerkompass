@@ -41,7 +41,9 @@ German uses "du". English is natural British English.
 Only use facts from the given text. Never invent dates, numbers, places or reasons. If something is unclear, leave it out.
 No marketing tone, no emojis, no exclamation marks.`
 
-const MODEL = () => process.env.OPENAI_MODEL || "gpt-5-mini"
+// gpt-5-mini was shut down by OpenAI on 11 Dec 2026. gpt-6-luna: cheapest current model with structured outputs.
+// If the test set (/api/eval/drafts) shows it misses the guide, set OPENAI_MODEL=gpt-6.1-terra (official replacement).
+const MODEL = () => process.env.OPENAI_MODEL || "gpt-6-luna"
 
 /** Returns null without OPENAI_API_KEY or on any model error (the official text is shown instead). */
 export async function draftProject(input: { kind: string; title: string; text: string }): Promise<Draft | null> {
@@ -218,7 +220,7 @@ Petitum (what was voted on): ${input.petitum.slice(0, 3000)}`,
 export { checkMatter, type MatterField, type MatterTexts } from "./checks"
 
 /** Bump when the matter prompt or checks change: older drafts are redone, newest matters first. */
-export const MATTER_DRAFT_VERSION = 1
+export const MATTER_DRAFT_VERSION = 2
 
 export type MatterPaper = {
   number: string | null
