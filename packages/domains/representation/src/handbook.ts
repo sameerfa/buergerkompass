@@ -33,13 +33,21 @@ export function normaliseHandbookParty(p: string): string {
   return p
 }
 
-function lines(text: string): string[] {
-  return text
-    .replace(/\r/g, "")
-    .split("\n")
-    .map((l) => l.replace(/\s+/g, " ").trim())
-    .filter(Boolean)
+/** One line per row. Names broken at their hyphen ("Barth-" / "Dworzyński, Julia SPD") are joined again. */
+export function lines(text: string): string[] {
+  const out: string[] = []
+  for (const raw of text.replace(/\r/g, "").split("\n")) {
+    const l = raw.replace(/\s+/g, " ").trim()
+    if (!l) continue
+    const prev = out[out.length - 1]
+    if (prev && /\p{L}-$/u.test(prev) && /^\p{L}/u.test(l)) out[out.length - 1] = prev + l
+    else out.push(l)
+  }
+  return out
 }
+
+/** A note on its own line ("nachgerückt") belongs to the row above. */
+const NOTE_LINE = /^(nachgerückt|Mandat .+|ausgeschieden.*|verstorben.*)$/i
 
 const NAME = `([A-ZÄÖÜ][\\p{L}' -]{1,40}),\\s*([\\p{L}.' -]{2,60}?)`
 /** Constituency table: "Otto, Lena SPD", "Wiese, Dr. Götz Tobias CDU Mandat niedergelegt". The party is required. */
@@ -81,6 +89,11 @@ export function readHandbook(text: string): Handbook {
       continue
     }
     if (!wk) continue
+    if (NOTE_LINE.test(l) && members.length && members[members.length - 1]!.constituencyNo === wk.no && !members[members.length - 1]!.note) {
+      const last = members[members.length - 1]!
+      members[members.length - 1] = { ...last, note: l, active: !INACTIVE.test(l) }
+      continue
+    }
     const m = wkMember(l)
     if (m) members.push({ ...m, constituencyNo: wk.no, constituencyLabel: wk.label })
   }
@@ -95,6 +108,11 @@ export function readHandbook(text: string): Handbook {
     }
     // The table ends where the next part of the handbook begins.
     if (members.some((x) => x.constituencyNo === null) && /^(Mandatsveränderungen|Organigramm|Präsidium|Ältestenrat|Fraktionen)\b/.test(l)) break
+    const last = members[members.length - 1]
+    if (NOTE_LINE.test(l) && last && last.constituencyNo === null && !last.note) {
+      members[members.length - 1] = { ...last, note: l, active: !INACTIVE.test(l) }
+      continue
+    }
     const m = listMember(l, party)
     if (m) members.push({ ...m, constituencyNo: null, constituencyLabel: null })
   }
@@ -120,6 +138,18 @@ export function isComplete(members: HandbookMember[]): { ok: boolean; why: strin
     if (n < 3) why.push(`Wahlkreis ${i}: ${n} Abgeordnete`)
   }
   if (active.length < 110 || active.length > 125) why.push(`${active.length} Abgeordnete insgesamt`)
+  // Every seat that became vacant has a successor in the same constituency or on the same party list.
+  // A missing successor means a row was not read (e.g. a name broken across lines).
+  const groups = new Map<string, HandbookMember[]>()
+  for (const m of members) {
+    const k = m.constituencyNo ? `Wahlkreis ${m.constituencyNo}` : `Liste ${m.party}`
+    groups.set(k, [...(groups.get(k) ?? []), m])
+  }
+  for (const [k, g] of groups) {
+    const vacated = g.filter((m) => !m.active).length
+    const successors = g.filter((m) => m.note && /nachgerückt/i.test(m.note)).length
+    if (successors < vacated) why.push(`${k}: ${vacated} ausgeschieden, aber nur ${successors} nachgerückt`)
+  }
   const twice = active.map((m) => m.name).filter((n, i, a) => a.indexOf(n) !== i)
   if (twice.length) why.push(`doppelt: ${[...new Set(twice)].join(", ")}`)
   return { ok: why.length === 0, why }

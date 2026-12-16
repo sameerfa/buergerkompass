@@ -14,7 +14,8 @@ Wahlkreisabgeordnete
 Wahlkreis 1 Hamburg-Mitte
 SPD 26,3 % Die Linke 22,3 %
 Schmidt, Hansjörg SPD
-Barth-Dworzyński, Julia SPD
+Barth-
+Dworzyński, Julia SPD
 Blaschka, Stefanie CDU
 Stoop, David Die Linke
 Zagst, Lena Elleander GRÜNE
@@ -22,7 +23,9 @@ Wahlkreis 8 Eppendorf – Winterhude – Hoheluft-Ost
 GRÜNE 26,5 % SPD 26,1 %
 Otto, Lena SPD
 Wiese, Dr. Götz Tobias CDU Mandat niedergelegt
-Goldner, Dr. Antonia-Katharina CDU nachgerückt
+Goldner, Dr. Antonia-
+Katharina CDU
+nachgerückt
 Imhof, Sina GRÜNE
 Hosemann, Marco Die Linke
 110
@@ -75,4 +78,12 @@ test("only a complete read replaces Wikipedia", () => {
   for (let wk = 1; wk <= 17; wk++) for (let i = 0; i < 4; i++) full.push({ name: `P${wk}-${i}`, party: "SPD", constituencyNo: String(wk), constituencyLabel: null, listPosition: null, note: null, active: true })
   for (let i = 0; i < 53; i++) full.push({ name: `L${i}`, party: "CDU", constituencyNo: null, constituencyLabel: null, listPosition: i + 1, note: null, active: true })
   assert.deepEqual(isComplete(full), { ok: true, why: [] })
+})
+
+test("a vacated seat without a read successor makes the read incomplete", () => {
+  const ms: HandbookMember[] = [
+    { name: "A", party: "CDU", constituencyNo: "8", constituencyLabel: null, listPosition: null, note: "Mandat niedergelegt", active: false },
+    { name: "B", party: "SPD", constituencyNo: "8", constituencyLabel: null, listPosition: null, note: null, active: true },
+  ]
+  assert.ok(isComplete(ms).why.some((w) => /Wahlkreis 8: 1 ausgeschieden, aber nur 0 nachgerückt/.test(w)))
 })
