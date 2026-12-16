@@ -5,6 +5,10 @@
  * looks complete (see isComplete); otherwise the app keeps the Wikipedia data.
  */
 
+import { fixAccents } from "@workspace/shared-kernel/text-rules"
+
+export { fixAccents }
+
 /** 1. Auflage, Stand Februar 2026. A new edition gets a new URL: update here. */
 export const HANDBOOK_URL =
   "https://www.hamburgische-buergerschaft.de/resource/blob/1153278/4d4c1a8f9c62c592065df8ea0b8fadec/handbuch-1-februar-2026-data.pdf"
@@ -35,11 +39,6 @@ export function normaliseHandbookParty(p: string): string {
 }
 
 /** One line per row. Names broken at their hyphen ("Barth-" / "Dworzyński, Julia SPD") are joined again. */
-/** PDF text gives some accents as a separate mark before the letter ("Dworzy´nski"): put them back on the letter ("Dworzyński"). */
-const SPACING: Record<string, string> = { "´": "\u0301", "`": "\u0300", "¨": "\u0308", "ˇ": "\u030C", "˜": "\u0303", "¸": "\u0327", "˛": "\u0328", "˝": "\u030B", "˚": "\u030A" }
-export function fixAccents(s: string): string {
-  return s.replace(/([´`¨ˇ˜¸˛˝˚])(\p{L})/gu, (_, mark: string, letter: string) => letter + SPACING[mark]!).normalize("NFC")
-}
 
 export function lines(text: string): string[] {
   const out: string[] = []

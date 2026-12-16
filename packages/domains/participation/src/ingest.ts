@@ -1,8 +1,12 @@
 import { sql } from "drizzle-orm"
 import { db } from "@workspace/db"
-import { fetchJson, fetchText, type Feature } from "@workspace/db/http"
+import { fetchJson, fetchText, fetchWithRetry, type Feature } from "@workspace/db/http"
 import { track } from "@workspace/db/ops"
 
+import { extractText, getDocumentProxy } from "unpdf"
+import { deadlineAfter } from "@workspace/shared-kernel/text-rules"
+
+import { ANZEIGER_INDEX, berlinTime, isRelevant, noticeText, parseIndex, parseIssue, readNotice } from "./anzeiger"
 import { DIPLAN_URL, parseDiplan, parseUvp, UVP_URL, type Hearing } from "./hearings"
 import { hearings, surveys } from "./schema"
 
@@ -103,6 +107,10 @@ async function saveHearing(h: Hearing) {
     link: h.link,
     notice: h.notice,
     hearingAt: h.hearingAt,
+    kind: h.kind,
+    place: h.place,
+    planKey: h.planKey,
+    objectionUntil: h.objectionUntil,
     bezirk: h.bezirk,
     lat: h.lat,
     lon: h.lon,
@@ -116,7 +124,7 @@ async function saveHearing(h: Hearing) {
 /**
  * Deadlines to have a say, once a day: land-use plans on DiPlanBeteiligung (only those in participation
  * are listed, so ended ones simply stay with their end date) and UVP projects in Hamburg.
- * One source failing doesn't stop the other; the step fails only if both do.
+ * One source failing doesn't stop the others; the step fails only if all do.
  */
 export async function ingestHearings() {
   return track("participation:hearings", async () => {
@@ -124,7 +132,8 @@ export async function ingestHearings() {
     let n = 0
     for (const [name, load] of [
       ["DiPlanBeteiligung", async () => parseDiplan(await fetchText(DIPLAN_URL))],
-      ["UVP", async () => parseUvp(await fetchText(UVP_URL))],
+      ["UVP", async () => withObjectionDeadlines(parseUvp(await fetchText(UVP_URL)))],
+      ["Amtlicher Anzeiger", () => readAnzeiger()],
     ] as const) {
       try {
         for (const h of await load()) {
@@ -135,8 +144,59 @@ export async function ingestHearings() {
         errors.push(`${name}: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
-    if (errors.length === 2) throw new Error(errors.join("; "))
+    if (errors.length === 3) throw new Error(errors.join("; "))
     if (errors.length) console.error(`[hearings] ${errors[0]}`)
     return n
   })
+}
+
+export async function pdfText(url: string): Promise<string> {
+  const res = await fetchWithRetry(url, {}, 2, 45_000)
+  if (!res.ok) throw new Error(`${res.status} for ${url}`)
+  const doc = await getDocumentProxy(new Uint8Array(await res.arrayBuffer()))
+  const { text } = await extractText(doc, { mergePages: true })
+  return text
+}
+
+/**
+ * The UVP data has the display period but not the deadline for objections. The official notice (a PDF the
+ * authority attaches) says it: "Einwendungen … können demnach bis zum 14. Oktober 2026 …". Only for
+ * displays that ended at most 6 weeks ago or are still running.
+ */
+export async function withObjectionDeadlines(list: Hearing[]): Promise<Hearing[]> {
+  const recent = Date.now() - 42 * 24 * 3600 * 1000
+  for (const h of list) {
+    if (!h.notice || !h.endsAt || h.endsAt.getTime() < recent) continue
+    try {
+      const iso = deadlineAfter(await pdfText(h.notice), /Einwendungen|Äußerungen/i)
+      const until = iso ? berlinTime(iso, "23:59") : null
+      // A deadline before the display ends would be a misread (another date in the notice): ignore it.
+      if (until && until >= h.endsAt) h.objectionUntil = until
+    } catch (e) {
+      console.error(`[hearings] notice ${h.notice}: ${e instanceof Error ? e.message : e}`)
+    }
+  }
+  return list
+}
+
+/** Notices from the last two pages of issues (~20 issues, about 10 weeks): only issues with a relevant title are read as PDF. */
+export async function readAnzeiger(pages = 2): Promise<Hearing[]> {
+  const issues = []
+  for (let p = 1; p <= pages; p++) issues.push(...parseIndex(await fetchText(p === 1 ? ANZEIGER_INDEX : `${ANZEIGER_INDEX}?paged1=${p}`)))
+  if (!issues.length) throw new Error("Amtlicher Anzeiger: no issues on the overview (page layout changed?)")
+  const out: Hearing[] = []
+  for (const issue of issues) {
+    const toc = parseIssue(await fetchText(issue.url))
+    if (!toc) continue
+    const rows = toc.rows.filter((r) => isRelevant(r.title))
+    if (!rows.length) continue
+    const text = await pdfText(toc.pdf)
+    for (const r of rows) {
+      const notice = noticeText(text, r.title)
+      const h = notice ? readNotice({ issue: toc, issueUrl: issue.url, title: r.title, page: r.page, text: notice }) : null
+      if (h) out.push(h)
+      else console.error(`[hearings] Anzeiger ${toc.year}/${toc.number} S. ${r.page}: not read: ${r.title.slice(0, 80)}`)
+    }
+  }
+  return out
 }

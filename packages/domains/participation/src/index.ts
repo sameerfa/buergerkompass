@@ -109,88 +109,133 @@ export async function surveysFor(opts: { lat: number; lon: number; bezirk: strin
 type HearingRow = typeof hearings.$inferSelect
 
 const berlinDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
+const berlinClock = (d: Date) => d.toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })
+const span = (a?: string, b?: string): Localized => ({
+  de: [a && formatDate(a).de, b && formatDate(b).de].filter(Boolean).join(" – "),
+  en: [a && formatDate(a).en, b && formatDate(b).en].filter(Boolean).join(" – "),
+})
 
-/** A deadline to have a say: shown with the official dates and text, never rewritten. */
+const SOURCE: Record<string, { url: string; licence: string }> = {
+  diplan: { url: "https://hh.beteiligung.diplanung.de", licence: "DiPlanBeteiligung, Freie und Hansestadt Hamburg" },
+  uvp: { url: "https://www.uvp-verbund.de", licence: "UVP-Verbundportal der Länder" },
+  anzeiger: { url: "https://www.luewu.de/amtlicher_anzeiger_hamburg/", licence: "Amtlicher Anzeiger, Freie und Hansestadt Hamburg" },
+}
+
+/** A deadline or date to have a say: shown with the official dates and text, never rewritten. */
 export function hearingItem(r: HearingRow, near = false, now = new Date()): ListItem {
-  const diplan = r.source === "diplan"
   const start = r.startsAt ? berlinDay(r.startsAt) : undefined
   const end = r.endsAt ? berlinDay(r.endsAt) : undefined
+  const objection = r.objectionUntil ? berlinDay(r.objectionUntil) : undefined
+  const lastDay = r.objectionUntil ?? r.endsAt
+  const ended = !!lastDay && lastDay < now
   const upcoming = !!r.startsAt && r.startsAt > now
-  const ended = !!r.endsAt && r.endsAt < now
+  const displayOver = !!r.endsAt && r.endsAt < now
+  const short = (iso: string) => formatDate(iso, "dayShort")
   const where: Localized = same(r.bezirk ?? "Hamburg")
   const facts: DetailView["facts"] = [{ label: { de: "Wo?", en: "Where?" }, value: where }]
-  if (start || end) {
+  const fromAnzeiger = r.source === "anzeiger"
+
+  let kind: Localized
+  let status: DetailView["status"]
+  let forYou: Localized | undefined
+  let action: DetailView["action"]
+  let when: Localized | undefined
+
+  if (r.kind === "plandiskussion") {
+    const day = start!
+    const time = r.hearingAt ? berlinClock(r.hearingAt) : null
+    kind = { de: "Öffentliche Plandiskussion", en: "Public planning discussion" }
     facts.push({
-      label: diplan ? { de: "Stellungnahme möglich", en: "Comments open" } : { de: "Unterlagen liegen aus", en: "Documents on display" },
-      value: {
-        de: [start && formatDate(start).de, end && formatDate(end).de].filter(Boolean).join(" – "),
-        en: [start && formatDate(start).en, end && formatDate(end).en].filter(Boolean).join(" – "),
-      },
+      label: { de: "Wann?", en: "When?" },
+      value: { de: `${formatDate(day).de}${time && time !== "00:00" ? `, ${time} Uhr` : ""}`, en: `${formatDate(day).en}${time && time !== "00:00" ? `, ${time}` : ""}` },
     })
-  }
-  if (!diplan) {
+    if (r.place) facts.push({ label: { de: "Treffpunkt", en: "Venue" }, value: same(r.place) })
+    status = ended ? { label: { de: "Vorbei", en: "Past" }, tone: "neutral" } : { label: { de: `Termin ${short(day).de}`, en: `On ${short(day).en}` }, tone: "open" }
+    forYou = ended
+      ? undefined
+      : {
+          de: "Du kannst hingehen, dir die Planung erklären lassen, Fragen stellen und deine Meinung sagen. Das ist die frühe Beteiligung, bevor ein Entwurf feststeht.",
+          en: "You can go, have the plans explained, ask questions and give your view. This is the early stage, before a draft is fixed.",
+        }
+    when = ended ? undefined : { de: `am ${short(day).de}`, en: `on ${short(day).en}` }
+  } else if (r.kind === "planfeststellung") {
+    kind = { de: "Großes Vorhaben mit Umweltprüfung", en: "Major project with environmental assessment" }
+    if (start || end) facts.push({ label: { de: "Unterlagen liegen aus", en: "Documents on display" }, value: span(start, end) })
     facts.push({
       label: { de: "Bis wann Einwendungen?", en: "Objections until?" },
-      value: {
-        de: "Die Frist steht in der amtlichen Bekanntmachung. Sie endet oft erst einige Wochen nach der Auslegung.",
-        en: "The deadline is in the official notice. It often ends a few weeks after the display period.",
-      },
+      value: objection
+        ? formatDate(objection)
+        : {
+            de: "Die Frist steht in der amtlichen Bekanntmachung. Sie endet oft erst einige Wochen nach der Auslegung.",
+            en: "The deadline is in the official notice. It often ends a few weeks after the display period.",
+          },
     })
-  }
-  if (r.hearingAt) {
-    const h = berlinDay(r.hearingAt)
-    facts.push({ label: { de: "Erörterungstermin", en: "Public hearing" }, value: formatDate(h) })
-  }
-  if (r.responsible) facts.push({ label: { de: "Wer ist zuständig?", en: "Who is responsible?" }, value: same(r.responsible) })
-
-  const untilDe = end ? formatDate(end, "dayShort").de : ""
-  const untilEn = end ? formatDate(end, "dayShort").en : ""
-  const view: DetailView = {
-    ref: { domain: "participation", id: r.id },
-    kind: diplan
-      ? { de: "Bauleitplan im Entwurf", en: "Draft land-use plan" }
-      : { de: "Großes Vorhaben mit Umweltprüfung", en: "Major project with environmental assessment" },
-    title: r.title,
-    status: ended
+    status = ended
       ? { label: { de: "Beendet", en: "Ended" }, tone: "neutral" }
       : upcoming
-        ? { label: { de: `Ab ${formatDate(start!, "dayShort").de}`, en: `From ${formatDate(start!, "dayShort").en}` }, tone: "neutral" }
-        : diplan
-          ? { label: { de: "Stellungnahme möglich", en: "Comments open" }, tone: "open" }
-          : { label: { de: "Unterlagen liegen aus", en: "Documents on display" }, tone: "open" },
-    // Official text from the planning office or the authority, as published.
-    about: r.about ? same(r.about) : undefined,
-    forYou: ended
+        ? { label: { de: `Ab ${short(start!).de}`, en: `From ${short(start!).en}` }, tone: "neutral" }
+        : displayOver && objection
+          ? { label: { de: "Einwendungen möglich", en: "Objections open" }, tone: "open" }
+          : { label: { de: "Unterlagen liegen aus", en: "Documents on display" }, tone: "open" }
+    forYou = ended
       ? undefined
-      : diplan
+      : objection
         ? {
-            de: `${upcoming ? "Sobald die Beteiligung startet, kannst" : "Du kannst"} du die Pläne online ansehen und ${end ? `bis ${untilDe} ` : ""}eine Stellungnahme abgeben, online, per E-Mail oder schriftlich. Jede Stellungnahme, die rechtzeitig eingeht, wird geprüft.`,
-            en: `${upcoming ? "Once it starts, you can" : "You can"} look at the plans online and send a comment${end ? ` until ${untilEn}` : ""}, online, by email or in writing. Every comment that arrives in time is considered.`,
+            de: `Wer betroffen ist, kann bis ${short(objection).de} Einwendungen erheben. Wie das geht, steht in der amtlichen Bekanntmachung.`,
+            en: `Anyone affected can raise objections until ${short(objection).en}. The official notice explains how.`,
           }
         : {
-            de: `Die Unterlagen zum Vorhaben liegen ${end ? `bis ${untilDe} ` : ""}aus. Wer betroffen ist, kann Einwendungen erheben. Wie und bis wann, steht in der amtlichen Bekanntmachung.`,
-            en: `The project documents are on display${end ? ` until ${untilEn}` : ""}. Anyone affected can raise objections. How and until when is set out in the official notice.`,
-          },
-    action: ended
+            de: `Die Unterlagen zum Vorhaben liegen ${end ? `bis ${short(end).de} ` : ""}aus. Wer betroffen ist, kann Einwendungen erheben. Wie und bis wann, steht in der amtlichen Bekanntmachung.`,
+            en: `The project documents are on display${end ? ` until ${short(end).en}` : ""}. Anyone affected can raise objections. How and until when is set out in the official notice.`,
+          }
+    when = ended
       ? undefined
-      : diplan
-        ? { label: { de: "Stellungnahme abgeben ↗", en: "Send a comment ↗" }, url: r.link }
-        : { label: { de: r.notice ? "Bekanntmachung lesen ↗" : "Unterlagen ansehen ↗", en: r.notice ? "Read the notice ↗" : "See the documents ↗" }, url: r.notice ?? r.link },
+      : upcoming
+        ? { de: `ab ${short(start!).de}`, en: `from ${short(start!).en}` }
+        : objection && displayOver
+          ? { de: `Einwendungen bis ${short(objection).de}`, en: `objections until ${short(objection).en}` }
+          : end
+            ? { de: `liegt aus bis ${short(end).de}`, en: `on display until ${short(end).en}` }
+            : undefined
+  } else {
+    kind = { de: "Bauleitplan im Entwurf", en: "Draft land-use plan" }
+    if (start || end) facts.push({ label: { de: "Stellungnahme möglich", en: "Comments open" }, value: span(start, end) })
+    status = ended
+      ? { label: { de: "Beendet", en: "Ended" }, tone: "neutral" }
+      : upcoming
+        ? { label: { de: `Ab ${short(start!).de}`, en: `From ${short(start!).en}` }, tone: "neutral" }
+        : { label: { de: "Stellungnahme möglich", en: "Comments open" }, tone: "open" }
+    forYou = ended
+      ? undefined
+      : {
+          de: `${upcoming ? "Sobald die Beteiligung startet, kannst" : "Du kannst"} du die Pläne online ansehen und ${end ? `bis ${short(end).de} ` : ""}eine Stellungnahme abgeben, online, per E-Mail oder schriftlich. Jede Stellungnahme, die rechtzeitig eingeht, wird geprüft.`,
+          en: `${upcoming ? "Once it starts, you can" : "You can"} look at the plans online and send a comment${end ? ` until ${short(end).en}` : ""}, online, by email or in writing. Every comment that arrives in time is considered.`,
+        }
+    when = ended ? undefined : upcoming ? { de: `ab ${short(start!).de}`, en: `from ${short(start!).en}` } : end ? { de: `noch bis ${short(end).de}`, en: `open until ${short(end).en}` } : undefined
+  }
+
+  if (r.hearingAt && r.kind !== "plandiskussion") facts.push({ label: { de: "Erörterungstermin", en: "Public hearing" }, value: formatDate(berlinDay(r.hearingAt)) })
+  if (r.responsible) facts.push({ label: { de: "Wer ist zuständig?", en: "Who is responsible?" }, value: same(r.responsible) })
+
+  if (!ended) {
+    if (r.source === "diplan") action = { label: { de: "Stellungnahme abgeben ↗", en: "Send a comment ↗" }, url: r.link }
+    else if (r.notice) action = { label: { de: "Bekanntmachung lesen ↗", en: "Read the notice ↗" }, url: r.notice }
+    else action = { label: { de: "Unterlagen ansehen ↗", en: "See the documents ↗" }, url: r.link }
+  }
+  const src = SOURCE[r.source] ?? SOURCE.diplan!
+  const view: DetailView = {
+    ref: { domain: "participation", id: r.id },
+    kind,
+    title: r.title,
+    status,
+    // Official text from the planning office or the authority, as published.
+    about: r.about ? same(r.about) : undefined,
+    forYou,
+    action,
     facts,
     officialLink: { url: r.link, owner: "official", pdf: false },
-    sources: [
-      diplan
-        ? { url: "https://hh.beteiligung.diplanung.de", fetchedAt: r.lastSeen.toISOString(), licence: "DiPlanBeteiligung, Freie und Hansestadt Hamburg" }
-        : { url: "https://www.uvp-verbund.de", fetchedAt: r.lastSeen.toISOString(), licence: "UVP-Verbundportal der Länder" },
-    ],
+    sources: [{ url: fromAnzeiger && r.notice ? r.notice : src.url, fetchedAt: r.lastSeen.toISOString(), licence: src.licence }],
   }
-  const when: Localized | undefined = ended
-    ? undefined
-    : upcoming
-      ? { de: `ab ${formatDate(start!, "dayShort").de}`, en: `from ${formatDate(start!, "dayShort").en}` }
-      : end
-        ? { de: `noch bis ${untilDe}`, en: `open until ${untilEn}` }
-        : undefined
   return {
     id: r.id,
     view,
@@ -202,15 +247,28 @@ export function hearingItem(r: HearingRow, near = false, now = new Date()): List
   }
 }
 
-/** Running and upcoming deadlines in your Bezirk or near you, the soonest end first. */
+/**
+ * Running and upcoming dates to have a say in your Bezirk or near you, the soonest first.
+ * The same plan can come from several sources; we show it once:
+ *  - a plan open on DiPlanBeteiligung hides the Amtlicher Anzeiger's notice of the same plan;
+ *  - a UVP project hides the Anzeiger's notice of a plan approval that started on the same day.
+ */
 export async function hearingsFor(opts: { lat: number; lon: number; bezirk: string }) {
   const pt = sql`ST_SetSRID(ST_MakePoint(${opts.lon}, ${opts.lat}), 4326)::geography`
   const near = sql<boolean>`coalesce(ST_DWithin(${hearings.geom}::geography, ${pt}, ${NEAR_RADIUS_M}), false)`
+  const day = (c: unknown) => sql`(${c} at time zone 'Europe/Berlin')::date`
   const rows = await db()
     .select({ h: hearings, near })
     .from(hearings)
-    .where(sql`${hearings.endsAt} >= now() and (${hearings.bezirk} = ${opts.bezirk} or ${near})`)
-    .orderBy(hearings.endsAt)
+    .where(
+      sql`coalesce(${hearings.objectionUntil}, ${hearings.endsAt}) >= now()
+        and (${hearings.bezirk} = ${opts.bezirk} or ${near})
+        and not (${hearings.source} = 'anzeiger' and ${hearings.kind} = 'auslegung' and exists (
+          select 1 from participation.hearings d where d.source = 'diplan' and d.plan_key = ${hearings.planKey}))
+        and not (${hearings.source} = 'anzeiger' and ${hearings.kind} = 'planfeststellung' and exists (
+          select 1 from participation.hearings u where u.source = 'uvp' and ${day(sql`u.starts_at`)} = ${day(hearings.startsAt)}))`
+    )
+    .orderBy(sql`coalesce(case when ${hearings.kind} = 'plandiskussion' then ${hearings.hearingAt} end, ${hearings.objectionUntil}, ${hearings.endsAt})`)
   return rows.map((r) => hearingItem(r.h, r.near))
 }
 

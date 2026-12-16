@@ -63,3 +63,68 @@ test("helpers", () => {
   assert.equal(prettyPlanName("Neugraben-Fischbek 74"), "Neugraben-Fischbek 74")
   assert.equal(plainText("<p>Erste Zeile<br>zweite &amp; dritte</p><p></p>"), "Erste Zeile\nzweite & dritte")
 })
+
+import { isRelevant, kindOf, noticeText, parseIndex, parseIssue, planNameOf, readNotice } from "../packages/domains/participation/src/anzeiger"
+import { deadlineAfter } from "../packages/shared-kernel/src/text-rules"
+
+test("Amtlicher Anzeiger: overview and issue page", () => {
+  const issues = parseIndex(fx("anzeiger-index.html"))
+  assert.deepEqual(issues.map((i) => i.url), [
+    "https://www.luewu.de/aanz/ausgabe-nr-98-vom-15-12-2026-seiten-1747-1754-groesse-695-kb/",
+    "https://www.luewu.de/aanz/ausgabe-nr-93-vom-24-11-2026-seiten-1539-1546-groesse-15-mb/",
+  ])
+  const toc = parseIssue(fx("anzeiger-issue.html"))!
+  assert.equal(toc.pdf, "https://www.luewu.de/wp-content/uploads/2026/11/AANZ_HH_2026-93.pdf")
+  assert.equal(toc.number, 93)
+  assert.equal(toc.year, 2026)
+  assert.equal(toc.rows.length, 3)
+  assert.deepEqual(toc.rows.filter((r) => isRelevant(r.title)).map((r) => r.page), [1540])
+  assert.match(toc.rows[2]!.title, /Langenhorn 76 „Diekmoor“/)
+})
+
+test("Amtlicher Anzeiger: kinds and plan names from the titles", () => {
+  assert.equal(kindOf("Öffentliche Plandiskussion zum Entwurf des Bebauungsplans Langenhorn 76"), "plandiskussion")
+  assert.equal(kindOf("Beteiligung der Öffentlichkeit zum Entwurf des Bebauungsplans Lohbrügge 94 gemäß § 3 Absatz 2 des Baugesetzbuchs"), "auslegung")
+  assert.equal(kindOf("Planfeststellungsverfahren U5 – Auslegung"), "planfeststellung")
+  assert.equal(isRelevant("Herstellung einer Erschließungsanlage in dem Stadtteil Rissen"), false)
+  assert.equal(isRelevant("Beschluss zur Aufstellung des Bebauungsplans Lohbrügge 94"), false)
+  assert.equal(planNameOf("Öffentliche Plandiskussion zum Entwurf des Bebauungsplans Langenhorn 76 „Diekmoor“ sowie zu"), "Langenhorn 76 „Diekmoor“")
+  assert.equal(planNameOf("Beteiligung der Öffentlichkeit zum Entwurf des Bebauungsplans Lohbrügge 94 gemäß § 3"), "Lohbrügge 94")
+  assert.equal(planNameOf("Bebauungsplan-Entwurf Neugraben-Fischbek 74"), "Neugraben-Fischbek 74")
+})
+
+const toc93 = { pdf: "https://www.luewu.de/wp-content/uploads/2026/11/AANZ_HH_2026-93.pdf", number: 93, year: 2026, rows: [] }
+
+test("Amtlicher Anzeiger: Plandiskussion with date, time, venue and Bezirk", () => {
+  const title = "Öffentliche Plandiskussion zum Entwurf des Bebauungsplans Langenhorn 76 „Diekmoor“ sowie zu den parallelen Änderungen des Flächennutzungsplans und des Landschaftsprogramms gemäß § 3 Absatz 1 BauGB"
+  const text = noticeText(fx("anzeiger-93.txt"), title)!
+  assert.ok(text && !/Wochenmarkt/.test(text) && !/Dienstausweis/.test(text))
+  const h = readNotice({ issue: toc93, issueUrl: "https://www.luewu.de/aanz/x/", title, page: 1540, text })!
+  assert.equal(h.kind, "plandiskussion")
+  assert.equal(h.title, "Langenhorn 76 „Diekmoor“")
+  assert.equal(h.planKey, "langenhorn76")
+  assert.equal(h.bezirk, "Hamburg-Nord")
+  assert.equal(h.hearingAt!.toISOString(), "2026-12-03T17:00:00.000Z")
+  assert.equal(h.place, "Pausenhalle der Fritz-Schumacher-Schule, Timmerloh 27-29, 22417 Hamburg")
+  assert.equal(h.notice, toc93.pdf)
+  assert.equal(h.id, "anzeiger:2026-93-1540-langenhorn76")
+})
+
+test("Amtlicher Anzeiger: draft plan with its period, not the earlier 'Aufstellung' notice", () => {
+  const issue = { ...toc93, number: 91, pdf: "https://www.luewu.de/wp-content/uploads/2026/11/AANZ_HH_2026-91.pdf" }
+  const title = "Beteiligung der Öffentlichkeit zum Entwurf des Bebauungsplans Lohbrügge 94 gemäß § 3 Absatz 2 des Baugesetzbuchs"
+  const text = noticeText(fx("anzeiger-91.txt"), title)!
+  assert.ok(!/aufzustellen/.test(text))
+  const h = readNotice({ issue, issueUrl: "https://www.luewu.de/aanz/y/", title, page: 1525, text })!
+  assert.equal(h.kind, "auslegung")
+  assert.equal(h.title, "Lohbrügge 94")
+  assert.equal(h.planKey, "lohbruegge94")
+  assert.equal(h.bezirk, "Bergedorf")
+  assert.equal(h.responsible, "Bezirksamt Bergedorf")
+  assert.equal(day(h.startsAt), "2026-11-23")
+  assert.equal(day(h.endsAt), "2026-12-22")
+})
+
+test("UVP notice: the objection deadline", () => {
+  assert.equal(deadlineAfter(fx("uvp-notice.txt"), /Einwendungen|Äußerungen/i), "2026-10-14")
+})

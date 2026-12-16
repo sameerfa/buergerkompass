@@ -1,5 +1,6 @@
 import { channelsFor, hearingsFor, surveysFor } from "@workspace/participation"
 import { projectsFor } from "@workspace/projects"
+import { planKey } from "@workspace/shared-kernel/text-rules"
 import { standOf } from "@workspace/db/ops"
 
 import { refreshInBackground, SOURCES } from "@/lib/server/refresh"
@@ -7,11 +8,6 @@ import { cached, handle, readArea } from "@/lib/server/http"
 
 // Long enough for the background refresh (after()) to finish an import.
 export const maxDuration = 300
-
-/** "Lohbrügge 94", "Bebauungsplan Lohbrügge94" → "lohbrügge94". */
-function planKey(s: string): string {
-  return s.toLowerCase().replace(/bebauungsplan(-entwurf)?|[^\p{L}\d]/gu, "")
-}
 
 export async function GET(req: Request) {
   refreshInBackground(SOURCES.hearings, SOURCES.dipas, SOURCES.bplaene)

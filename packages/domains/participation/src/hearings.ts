@@ -7,15 +7,25 @@
 // Pure parsers; fetching and storing is in ingest.ts.
 
 import { BEZIRKE } from "@workspace/shared-kernel"
+import { planKey } from "@workspace/shared-kernel/text-rules"
 
 export const DIPLAN_URL = "https://hh.beteiligung.diplanung.de"
 export const UVP_URL =
   "https://www.uvp-verbund.de/interface-opensearch/query?q=partner:hh+datatype:default+ranking:date&ingrid=1&detail=1&h=100"
 
+export type HearingKind =
+  /** Draft plan open for comments (BauGB § 3 Abs. 2). */
+  | "auslegung"
+  /** Early public discussion of a plan, an event (BauGB § 3 Abs. 1). */
+  | "plandiskussion"
+  /** Plan approval for a major project: documents on display, then objections (UVPG, VwVfG § 73). */
+  | "planfeststellung"
+
 export type Hearing = {
-  /** "diplan:<procedure id>" or "uvp:<docuuid>". */
+  /** "diplan:<procedure id>", "uvp:<docuuid>" or "anzeiger:<year>-<issue>-<page>-<key>". */
   id: string
-  source: "diplan" | "uvp"
+  source: "diplan" | "uvp" | "anzeiger"
+  kind: HearingKind
   title: string
   /** Official text, shown as published. */
   about: string | null
@@ -25,8 +35,14 @@ export type Hearing = {
   link: string
   /** UVP: the official notice (Bekanntmachung), if the authority attached it. */
   notice: string | null
-  /** UVP: date of the public hearing (Erörterungstermin), if set. */
+  /** UVP: date of the public hearing (Erörterungstermin); Plandiskussion: date and time of the event. */
   hearingAt: Date | null
+  /** Plandiskussion: where it takes place. */
+  place: string | null
+  /** Plan name for matching across sources ("lohbruegge94"), from shared text rules. */
+  planKey: string | null
+  /** Planfeststellung: last day for objections, from the official notice. */
+  objectionUntil: Date | null
   bezirk: string | null
   lat: number | null
   lon: number | null
@@ -115,6 +131,7 @@ export function parseDiplan(html: string, base = DIPLAN_URL): Hearing[] {
     out.push({
       id: `diplan:${p.id}`,
       source: "diplan",
+      kind: "auslegung",
       title: prettyPlanName(title),
       about: plainText(p.externalDesc),
       startsAt: p.publicParticipationStartDate ? new Date(p.publicParticipationStartDate * 1000) : null,
@@ -123,6 +140,9 @@ export function parseDiplan(html: string, base = DIPLAN_URL): Hearing[] {
       link: `${base}/verfahren/${p.id}/public/detail`,
       notice: null,
       hearingAt: null,
+      place: null,
+      planKey: planKey(title) || null,
+      objectionUntil: null,
       bezirk: bezirkOf(org),
       lat: pt?.lat ?? null,
       lon: pt?.lon ?? null,
@@ -197,6 +217,7 @@ export function parseUvp(xml: string): Hearing[] {
     out.push({
       id: `uvp:${uuid}`,
       source: "uvp",
+      kind: "planfeststellung",
       title: title.replace(/\s+/g, " "),
       about: plainText(tag(body, "description")),
       startsAt: from,
@@ -205,6 +226,9 @@ export function parseUvp(xml: string): Hearing[] {
       link: link.replace(/^https:\/\/uvp-verbund\.de/, "https://www.uvp-verbund.de"),
       notice,
       hearingAt,
+      place: null,
+      planKey: null,
+      objectionUntil: null,
       bezirk: null,
       lat: bbox ? (bbox[1] + bbox[3]) / 2 : null,
       lon: bbox ? (bbox[0] + bbox[2]) / 2 : null,

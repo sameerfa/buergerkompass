@@ -48,6 +48,11 @@ export const hearings = participation.table(
     link: text("link").notNull(),
     notice: text("notice"),
     hearingAt: timestamp("hearing_at", { withTimezone: true }),
+    /** auslegung | plandiskussion | planfeststellung */
+    kind: text("kind").notNull().default("auslegung"),
+    place: text("place"),
+    planKey: text("plan_key"),
+    objectionUntil: timestamp("objection_until", { withTimezone: true }),
     bezirk: text("bezirk"),
     lat: doublePrecision("lat"),
     lon: doublePrecision("lon"),

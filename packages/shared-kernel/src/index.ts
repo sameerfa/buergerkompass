@@ -300,3 +300,4 @@ export function plausibleDate(value: string | null | undefined, now: Date = new 
   if (d.getUTCFullYear() < 2000 || d.getTime() > now.getTime() + 366 * 86400000) return null
   return d
 }
+export * from "./text-rules"
