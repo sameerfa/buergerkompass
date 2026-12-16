@@ -34,9 +34,15 @@ export function normaliseHandbookParty(p: string): string {
 }
 
 /** One line per row. Names broken at their hyphen ("Barth-" / "Dworzyński, Julia SPD") are joined again. */
+/** PDF text gives some accents as a separate mark before the letter ("Dworzy´nski"): put them back on the letter ("Dworzyński"). */
+const SPACING: Record<string, string> = { "´": "\u0301", "`": "\u0300", "¨": "\u0308", "ˇ": "\u030C", "˜": "\u0303", "¸": "\u0327", "˛": "\u0328", "˝": "\u030B", "˚": "\u030A" }
+export function fixAccents(s: string): string {
+  return s.replace(/([´`¨ˇ˜¸˛˝˚])(\p{L})/gu, (_, mark: string, letter: string) => letter + SPACING[mark]!).normalize("NFC")
+}
+
 export function lines(text: string): string[] {
   const out: string[] = []
-  for (const raw of text.replace(/\r/g, "").split("\n")) {
+  for (const raw of fixAccents(text.replace(/\r/g, "")).split("\n")) {
     const l = raw.replace(/\s+/g, " ").trim()
     if (!l) continue
     const prev = out[out.length - 1]
@@ -49,7 +55,7 @@ export function lines(text: string): string[] {
 /** A note on its own line ("nachgerückt") belongs to the row above. */
 const NOTE_LINE = /^(nachgerückt|Mandat .+|ausgeschieden.*|verstorben.*)$/i
 
-const NAME = `([A-ZÄÖÜ][\\p{L}' -]{1,40}),\\s*([\\p{L}.' -]{2,60}?)`
+const NAME = `([A-ZÄÖÜ\\p{Lu}][\\p{L}\\p{M}' -]{1,40}),\\s*([\\p{L}\\p{M}.' -]{2,60}?)`
 /** Constituency table: "Otto, Lena SPD", "Wiese, Dr. Götz Tobias CDU Mandat niedergelegt". The party is required. */
 const WK_MEMBER = new RegExp(`^${NAME}\\s+(${PARTY})(?:\\s+(.+))?$`, "u")
 /** List table under a party heading: "Veit, Carola 2", "Tschentscher, Dr. Peter 1 Mandat ruht zurzeit". The list position is required. */
@@ -70,7 +76,10 @@ function listMember(line: string, party: string | null) {
   return m && party ? { ...person(m[1]!, m[2]!, m[4]), party: normaliseHandbookParty(party), listPosition: Number(m[3]) } : null
 }
 
-export type Handbook = { members: HandbookMember[]; sections: { constituencies: string; lists: string } }
+export type Handbook = { members: HandbookMember[]; unread: string[]; sections: { constituencies: string; lists: string } }
+
+/** A line that looks like a member row ("Name, Vorname …") but wasn't read as one. */
+const LOOKS_LIKE_ROW = /^[\p{Lu}][\p{L}\p{M}' -]{1,40},\s*\p{L}/u
 
 /** Reads the handbook's text (from the PDF). Tolerant to page numbers and running heads between rows. */
 export function readHandbook(text: string): Handbook {
@@ -78,6 +87,7 @@ export function readHandbook(text: string): Handbook {
   const wkStart = all.findIndex((l) => /^Wahlkreisabgeordnete\b/i.test(l))
   const listStart = all.findIndex((l, i) => i > wkStart && /^Über die Landeslisten/i.test(l))
   const members: HandbookMember[] = []
+  const unread: string[] = []
 
   // Wahlkreisabgeordnete: "Wahlkreis 8 Eppendorf – Winterhude – Hoheluft-Ost", then the elected with their party.
   const wkLines = wkStart >= 0 ? all.slice(wkStart, listStart > wkStart ? listStart : undefined) : []
@@ -96,6 +106,7 @@ export function readHandbook(text: string): Handbook {
     }
     const m = wkMember(l)
     if (m) members.push({ ...m, constituencyNo: wk.no, constituencyLabel: wk.label })
+    else if (LOOKS_LIKE_ROW.test(l)) unread.push(l)
   }
 
   // Landeslisten: a party heading, then "Name, Vorname <Listenplatz> <Mandatsveränderung>".
@@ -115,10 +126,12 @@ export function readHandbook(text: string): Handbook {
     }
     const m = listMember(l, party)
     if (m) members.push({ ...m, constituencyNo: null, constituencyLabel: null })
+    else if (party && LOOKS_LIKE_ROW.test(l) && !/^Nachname, Vorname/.test(l)) unread.push(l)
   }
 
   return {
     members,
+    unread,
     sections: {
       constituencies: wkLines.slice(0, 40).join("\n"),
       lists: listLines.slice(0, 40).join("\n"),
@@ -130,9 +143,10 @@ export function readHandbook(text: string): Handbook {
  * Only a complete read replaces the Wikipedia list: all 17 constituencies with at least 3 sitting
  * members each, and 110–125 sitting members in total (the Bürgerschaft has 121 seats).
  */
-export function isComplete(members: HandbookMember[]): { ok: boolean; why: string[] } {
+export function isComplete(members: HandbookMember[], unread: string[] = []): { ok: boolean; why: string[] } {
   const active = members.filter((m) => m.active)
   const why: string[] = []
+  if (unread.length) why.push(`nicht gelesen: ${unread.slice(0, 5).join(" | ")}`)
   for (let i = 1; i <= 17; i++) {
     const n = active.filter((m) => m.constituencyNo === String(i)).length
     if (n < 3) why.push(`Wahlkreis ${i}: ${n} Abgeordnete`)

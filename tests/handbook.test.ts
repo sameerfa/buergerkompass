@@ -15,7 +15,7 @@ Wahlkreis 1 Hamburg-Mitte
 SPD 26,3 % Die Linke 22,3 %
 Schmidt, Hansjörg SPD
 Barth-
-Dworzyński, Julia SPD
+Dworzy´nski, Julia SPD
 Blaschka, Stefanie CDU
 Stoop, David Die Linke
 Zagst, Lena Elleander GRÜNE
@@ -54,6 +54,7 @@ test("reads constituency MPs with party and seat changes", () => {
   ])
   assert.equal(wk8[0]!.constituencyLabel, "8 - Eppendorf – Winterhude – Hoheluft-Ost")
   assert.equal(members.filter((m) => m.constituencyNo === "1").length, 5)
+  assert.ok(members.some((m) => m.name === "Julia Barth-Dworzyński"), "accent given as a separate mark is put back")
   assert.ok(!members.some((m) => m.name === "Lena OTTO" || m.name.includes("26,3")), "biographies and vote shares are not members")
 })
 
@@ -86,4 +87,10 @@ test("a vacated seat without a read successor makes the read incomplete", () => 
     { name: "B", party: "SPD", constituencyNo: "8", constituencyLabel: null, listPosition: null, note: null, active: true },
   ]
   assert.ok(isComplete(ms).why.some((w) => /Wahlkreis 8: 1 ausgeschieden, aber nur 0 nachgerückt/.test(w)))
+})
+
+test("a row that looks like a member but can't be read makes the read incomplete", () => {
+  const { members, unread } = readHandbook("Wahlkreisabgeordnete\nWahlkreis 1 Mitte\nSchmidt, Hansjörg SPD\nMüller, Anna Partei XY\n")
+  assert.deepEqual(unread, ["Müller, Anna Partei XY"])
+  assert.ok(isComplete(members, unread).why.some((w) => /nicht gelesen: Müller, Anna/.test(w)))
 })

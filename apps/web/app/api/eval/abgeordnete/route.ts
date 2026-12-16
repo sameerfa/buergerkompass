@@ -9,14 +9,14 @@ export const dynamic = "force-dynamic"
 
 export async function GET() {
   try {
-    const { members, sections } = readHandbook(await handbookText())
-    const check = isComplete(members)
+    const { members, unread, sections } = readHandbook(await handbookText())
+    const check = isComplete(members, unread)
     const byWk: Record<string, string[]> = {}
     for (const m of members.filter((x) => x.constituencyNo)) (byWk[m.constituencyNo!] ??= []).push(`${m.name} (${m.party}${m.note ? `, ${m.note}` : ""})`)
     const lists: Record<string, string[]> = {}
     for (const m of members.filter((x) => !x.constituencyNo)) (lists[m.party] ??= []).push(`${m.listPosition}. ${m.name}${m.note ? ` (${m.note})` : ""}`)
     return NextResponse.json(
-      { source: HANDBOOK_URL, complete: check.ok, problems: check.why, active: members.filter((m) => m.active).length, constituencies: byWk, lists, raw: sections },
+      { source: HANDBOOK_URL, complete: check.ok, problems: check.why, unread, active: members.filter((m) => m.active).length, constituencies: byWk, lists, raw: sections },
       { headers: { "Cache-Control": "public, s-maxage=3600" } }
     )
   } catch (e) {
