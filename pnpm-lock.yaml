@@ -350,6 +350,9 @@ importers:
       node-html-parser:
         specifier: ^9.0.7
         version: 9.0.7
+      unpdf:
+        specifier: ^2.2.3
+        version: 2.2.3
     devDependencies:
       '@types/node':
         specifier: ^25.1.0

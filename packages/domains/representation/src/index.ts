@@ -3,6 +3,7 @@ import { db } from "@workspace/db"
 import { same, type DetailView, type ListItem, type Localized, type TopicKey as AppTopicKey } from "@workspace/shared-kernel"
 
 import { PARTIES, partyKey, TOPIC_LABELS, TOPIC_ORDER, type PartyKey, type TopicKey } from "./positions"
+import { HANDBOOK_STAND, HANDBOOK_URL } from "./handbook"
 import { mandates } from "./schema"
 
 export { mandates } from "./schema"
@@ -10,8 +11,11 @@ export { PARTIES, TOPIC_LABELS, TOPIC_ORDER, partyKey, type PartyKey, type Topic
 
 type Row = typeof mandates.$inferSelect
 
+const WIKI_LIST = "https://de.wikipedia.org/wiki/Liste_der_Mitglieder_der_Hamburgischen_B%C3%BCrgerschaft_(23._Wahlperiode)"
+
 export function toListItem(r: Row): ListItem {
   const direct = r.mandateWon === "constituency"
+  const handbook = r.source === "handbook"
   const facts: DetailView["facts"] = [
     { label: { de: "Partei", en: "Party" }, value: same(r.party ?? "–") },
     ...(r.constituencyLabel ? [{ label: { de: "Wahlkreis", en: "Constituency" }, value: same(r.constituencyLabel) }] : []),
@@ -19,33 +23,38 @@ export function toListItem(r: Row): ListItem {
       label: { de: "Wie gewählt?", en: "How elected?" },
       value: direct
         ? { de: "Direkt in deinem Wahlkreis", en: "Directly in your constituency" }
-        : { de: "Über die Landesliste", en: "Via the party list" },
+        : { de: "Über die Landesliste für ganz Hamburg", en: "Via the party list for all of Hamburg" },
     },
     ...(r.listPosition ? [{ label: { de: "Listenplatz", en: "List position" }, value: same(String(r.listPosition)) }] : []),
+    ...(r.note && /nachgerückt/i.test(r.note) ? [{ label: { de: "Hinweis", en: "Note" }, value: { de: "Nachgerückt für ein ausgeschiedenes Mitglied", en: "Took over a seat that became vacant" } }] : []),
+    { label: { de: "Quelle", en: "Source" }, value: handbook ? { de: `Handbuch der Hamburgischen Bürgerschaft, Stand ${HANDBOOK_STAND}`, en: `Handbook of the Hamburg parliament, as of ${HANDBOOK_STAND}` } : same("Wikipedia (Mitgliederliste)") },
   ]
   const view: DetailView = {
     ref: { domain: "representation", id: r.id },
     kind: { de: "Abgeordnete:r · Bürgerschaft", en: "MP · Hamburg parliament" },
     title: r.name,
-    about: {
-      de: `Vertritt deinen Wahlkreis in der Hamburgischen Bürgerschaft${r.party ? ` für die ${r.party}` : ""}.`,
-      en: `Represents your constituency in the Hamburg parliament${r.party ? ` for the ${r.party}` : ""}.`,
-    },
+    about: direct
+      ? { de: `Vertritt deinen Wahlkreis in der Hamburgischen Bürgerschaft${r.party ? ` für die ${r.party}` : ""}.`, en: `Represents your constituency in the Hamburg parliament${r.party ? ` for the ${r.party}` : ""}.` }
+      : { de: `Vertritt ganz Hamburg in der Bürgerschaft${r.party ? ` für die ${r.party}` : ""}, gewählt über die Landesliste.`, en: `Represents all of Hamburg in the parliament${r.party ? ` for the ${r.party}` : ""}, elected via the party list.` },
     forYou: {
       de: "Du kannst Abgeordneten öffentlich Fragen stellen, zum Beispiel über abgeordnetenwatch.de, oder ihnen direkt schreiben.",
       en: "You can ask MPs questions in public, for example via abgeordnetenwatch.de, or write to them directly.",
     },
     action: { label: { de: "Frag auf abgeordnetenwatch ↗", en: "Ask on abgeordnetenwatch ↗" }, url: "https://www.abgeordnetenwatch.de" },
     facts,
-    officialLink: r.profileUrl ? { url: r.profileUrl, owner: "wikipedia", pdf: false } : undefined,
-    sources: [{ url: "https://de.wikipedia.org/wiki/Liste_der_Mitglieder_der_Hamburgischen_B%C3%BCrgerschaft_(23._Wahlperiode)", fetchedAt: r.updatedAt.toISOString(), licence: "Wikipedia (Mitgliederliste)" }],
+    officialLink: handbook ? { url: HANDBOOK_URL, owner: "official", pdf: true } : r.profileUrl ? { url: r.profileUrl, owner: "wikipedia", pdf: false } : undefined,
+    sources: [
+      handbook
+        ? { url: HANDBOOK_URL, fetchedAt: r.updatedAt.toISOString(), licence: `Handbuch „Abgeordnete und Gremien“, Stand ${HANDBOOK_STAND}` }
+        : { url: WIKI_LIST, fetchedAt: r.updatedAt.toISOString(), licence: "Wikipedia (Mitgliederliste)" },
+    ],
   }
-  const how: Localized = direct ? { de: "direkt gewählt", en: "elected directly" } : { de: "über die Landesliste", en: "via the party list" }
+  const how: Localized = direct ? { de: "direkt gewählt", en: "elected directly" } : { de: "Landesliste", en: "party list" }
   return {
     id: `mp:${r.id}`,
     view,
     sub: { de: [r.party, how.de].filter(Boolean).join(" · "), en: [r.party, how.en].filter(Boolean).join(" · ") },
-    scope: "near",
+    scope: direct ? "near" : "city",
     party: r.party,
   }
 }
@@ -56,6 +65,18 @@ export async function mpsFor(wkBu: string | null): Promise<ListItem[]> {
   const rows = await db().select().from(mandates).where(eq(mandates.constituencyNo, wkBu))
   const direct = rows.filter((r) => r.mandateWon === "constituency")
   return (direct.length ? direct : rows).map(toListItem)
+}
+
+/** Members elected via the Landeslisten: they represent all of Hamburg. Grouped by party (seat order), then list position. */
+export async function listMps(): Promise<ListItem[]> {
+  const rows = await db().select().from(mandates).where(eq(mandates.mandateWon, "list"))
+  const order = PARTIES.order as readonly string[]
+  const rank = (p: string | null) => {
+    const k = partyKey(p)
+    const i = k ? order.indexOf(k) : -1
+    return i < 0 ? 99 : i
+  }
+  return rows.sort((a, b) => rank(a.party) - rank(b.party) || (a.listPosition ?? 999) - (b.listPosition ?? 999)).map(toListItem)
 }
 
 export async function seatsByParty(): Promise<Record<PartyKey, number>> {

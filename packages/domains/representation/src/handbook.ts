@@ -1,0 +1,126 @@
+/**
+ * Members of the Bürgerschaft from its own handbook "Abgeordnete und Gremien" (Band 1), the official
+ * source: Wahlkreisabgeordnete per constituency and members elected via the Landeslisten, with seat
+ * changes (nachgerückt, Mandat ruht, Mandat niedergelegt). Replaces the Wikipedia list once a read
+ * looks complete (see isComplete); otherwise the app keeps the Wikipedia data.
+ */
+
+/** 1. Auflage, Stand Februar 2026. A new edition gets a new URL: update here. */
+export const HANDBOOK_URL =
+  "https://www.hamburgische-buergerschaft.de/resource/blob/1153278/4d4c1a8f9c62c592065df8ea0b8fadec/handbuch-1-februar-2026-data.pdf"
+export const HANDBOOK_STAND = "Februar 2026"
+
+export type HandbookMember = {
+  name: string
+  party: string
+  /** "1"…"17" for Wahlkreisabgeordnete, null for the Landeslisten. */
+  constituencyNo: string | null
+  constituencyLabel: string | null
+  listPosition: number | null
+  /** As the handbook writes it: "nachgerückt", "Mandat ruht zurzeit", "Mandat niedergelegt" … */
+  note: string | null
+  /** False when the seat rests (member of the Senate), was given up or not accepted. */
+  active: boolean
+}
+
+const PARTY = "SPD|CDU|GRÜNE|Grüne|Die Linke|DIE LINKE|Linke|AfD|FDP|Volt|BSW|fraktionslos"
+const PARTY_LINE = new RegExp(`^(${PARTY})$`)
+const INACTIVE = /ruht|niedergelegt|nicht angenommen|ausgeschieden|verstorben|verzichtet/i
+
+export function normaliseHandbookParty(p: string): string {
+  if (/^gr(ü|ue)ne$/i.test(p)) return "GRÜNE"
+  if (/linke/i.test(p)) return "Die Linke"
+  return p
+}
+
+function lines(text: string): string[] {
+  return text
+    .replace(/\r/g, "")
+    .split("\n")
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+}
+
+const NAME = `([A-ZÄÖÜ][\\p{L}' -]{1,40}),\\s*([\\p{L}.' -]{2,60}?)`
+/** Constituency table: "Otto, Lena SPD", "Wiese, Dr. Götz Tobias CDU Mandat niedergelegt". The party is required. */
+const WK_MEMBER = new RegExp(`^${NAME}\\s+(${PARTY})(?:\\s+(.+))?$`, "u")
+/** List table under a party heading: "Veit, Carola 2", "Tschentscher, Dr. Peter 1 Mandat ruht zurzeit". The list position is required. */
+const LIST_MEMBER = new RegExp(`^${NAME}\\s+(\\d{1,3})(?:\\s+(.+))?$`, "u")
+
+function person(last: string, first: string, note: string | undefined) {
+  const n = note?.trim() || null
+  return { name: `${first.trim()} ${last.trim()}`, note: n, active: !(n && INACTIVE.test(n)) }
+}
+
+function wkMember(line: string) {
+  const m = line.match(WK_MEMBER)
+  return m ? { ...person(m[1]!, m[2]!, m[4]), party: normaliseHandbookParty(m[3]!), listPosition: null } : null
+}
+
+function listMember(line: string, party: string | null) {
+  const m = line.match(LIST_MEMBER)
+  return m && party ? { ...person(m[1]!, m[2]!, m[4]), party: normaliseHandbookParty(party), listPosition: Number(m[3]) } : null
+}
+
+export type Handbook = { members: HandbookMember[]; sections: { constituencies: string; lists: string } }
+
+/** Reads the handbook's text (from the PDF). Tolerant to page numbers and running heads between rows. */
+export function readHandbook(text: string): Handbook {
+  const all = lines(text)
+  const wkStart = all.findIndex((l) => /^Wahlkreisabgeordnete\b/i.test(l))
+  const listStart = all.findIndex((l, i) => i > wkStart && /^Über die Landeslisten/i.test(l))
+  const members: HandbookMember[] = []
+
+  // Wahlkreisabgeordnete: "Wahlkreis 8 Eppendorf – Winterhude – Hoheluft-Ost", then the elected with their party.
+  const wkLines = wkStart >= 0 ? all.slice(wkStart, listStart > wkStart ? listStart : undefined) : []
+  let wk: { no: string; label: string } | null = null
+  for (const l of wkLines) {
+    const h = l.match(/^Wahlkreis\s+(\d{1,2})\b\s*[:–-]?\s*(.*)$/)
+    if (h && Number(h[1]) >= 1 && Number(h[1]) <= 17) {
+      wk = { no: h[1]!, label: `${h[1]} - ${h[2]!.trim()}`.replace(/\s+-\s*$/, "") }
+      continue
+    }
+    if (!wk) continue
+    const m = wkMember(l)
+    if (m) members.push({ ...m, constituencyNo: wk.no, constituencyLabel: wk.label })
+  }
+
+  // Landeslisten: a party heading, then "Name, Vorname <Listenplatz> <Mandatsveränderung>".
+  const listLines = listStart >= 0 ? all.slice(listStart) : []
+  let party: string | null = null
+  for (const l of listLines) {
+    if (PARTY_LINE.test(l)) {
+      party = l
+      continue
+    }
+    // The table ends where the next part of the handbook begins.
+    if (members.some((x) => x.constituencyNo === null) && /^(Mandatsveränderungen|Organigramm|Präsidium|Ältestenrat|Fraktionen)\b/.test(l)) break
+    const m = listMember(l, party)
+    if (m) members.push({ ...m, constituencyNo: null, constituencyLabel: null })
+  }
+
+  return {
+    members,
+    sections: {
+      constituencies: wkLines.slice(0, 40).join("\n"),
+      lists: listLines.slice(0, 40).join("\n"),
+    },
+  }
+}
+
+/**
+ * Only a complete read replaces the Wikipedia list: all 17 constituencies with at least 3 sitting
+ * members each, and 110–125 sitting members in total (the Bürgerschaft has 121 seats).
+ */
+export function isComplete(members: HandbookMember[]): { ok: boolean; why: string[] } {
+  const active = members.filter((m) => m.active)
+  const why: string[] = []
+  for (let i = 1; i <= 17; i++) {
+    const n = active.filter((m) => m.constituencyNo === String(i)).length
+    if (n < 3) why.push(`Wahlkreis ${i}: ${n} Abgeordnete`)
+  }
+  if (active.length < 110 || active.length > 125) why.push(`${active.length} Abgeordnete insgesamt`)
+  const twice = active.map((m) => m.name).filter((n, i, a) => a.indexOf(n) !== i)
+  if (twice.length) why.push(`doppelt: ${[...new Set(twice)].join(", ")}`)
+  return { ok: why.length === 0, why }
+}

@@ -22,7 +22,7 @@ type Programme = { url: string; note?: "city" | "overview" } | null
 type BezirkData = { name: string; since: string | null; parties: string[]; topics: Partial<Record<TopicKey, Activity[]>>; programmes: Record<string, Programme> }
 type FactionVote = Vote | "mixed" | null
 type VoteRow = { item: ListItem; votes: Record<string, FactionVote>; own: string[] }
-type Data = { mps: ListItem[]; topics: Group[]; bezirk: BezirkData | null; votes: Partial<Record<TopicKey, VoteRow[]>> | null }
+type Data = { mps: ListItem[]; mpsList?: ListItem[]; topics: Group[]; bezirk: BezirkData | null; votes: Partial<Record<TopicKey, VoteRow[]>> | null }
 type Nearby = { items: ListItem[]; papers: ListItem[] }
 
 const ASK_URL = "https://www.abgeordnetenwatch.de"
@@ -53,6 +53,7 @@ export function ParteienScreen() {
         <>
           <Section title={m.mpsTitle} sub={m.mpsSub(wk)}>
             {data.mps.length ? <ListRows items={data.mps} /> : <p className="text-sm text-muted-foreground">{m.mpsNone}</p>}
+            {data.mpsList?.length ? <ListMps items={data.mpsList} /> : null}
             <a
               href={ASK_URL}
               target="_blank"
@@ -300,5 +301,23 @@ function VotesBlock({ rows }: { rows: VoteRow[] }) {
       </ul>
       <p className="text-xs text-muted-foreground">{m.votesNote}</p>
     </div>
+  )
+}
+
+/** Members elected via the party lists: collapsed under the constituency MPs, they represent all of Hamburg too. */
+function ListMps({ items }: { items: ListItem[] }) {
+  const { m } = useApp()
+  const [open, setOpen] = React.useState(false)
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-1 text-left text-sm font-medium text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        {open ? <ChevronDown aria-hidden className="size-4" /> : <ChevronRight aria-hidden className="size-4" />}
+        {m.mpsList(items.length)}
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col gap-2 pt-1">
+        <p className="text-sm text-muted-foreground">{m.mpsListHint}</p>
+        <ListRows items={items} />
+      </CollapsibleContent>
+    </Collapsible>
   )
 }

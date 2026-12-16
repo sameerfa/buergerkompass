@@ -1,7 +1,7 @@
 import { bezirkActivity } from "@workspace/decisions"
 import { votesByTopic } from "@workspace/parliament"
 import { BEZIRKE, TOPICS } from "@workspace/shared-kernel"
-import { APP_TOPIC, mpsFor, partyCards, partyKey, seatsByParty, topicSource, TOPIC_LABELS, TOPIC_ORDER, type PartyKey } from "@workspace/representation"
+import { APP_TOPIC, listMps, mpsFor, partyCards, partyKey, seatsByParty, topicSource, TOPIC_LABELS, TOPIC_ORDER, type PartyKey } from "@workspace/representation"
 
 import { refreshInBackground, SOURCES } from "@/lib/server/refresh"
 import { cached, handle } from "@/lib/server/http"
@@ -15,8 +15,9 @@ export async function GET(req: Request) {
     const q = new URL(req.url).searchParams
     const wkBu = q.get("wkBu")?.slice(0, 4) || null
     const bezirk = (BEZIRKE as readonly string[]).find((b) => b === q.get("bezirk")) ?? null
-    const [mps, seats, activity, votes] = await Promise.all([
+    const [mps, mpsList, seats, activity, votes] = await Promise.all([
       mpsFor(wkBu),
+      listMps(),
       seatsByParty(),
       // Optional: the screen still works if the Bezirk feed is down.
       bezirk ? bezirkActivity(bezirk).catch(() => null) : null,
@@ -36,6 +37,6 @@ export async function GET(req: Request) {
         cards: partyCards(k, seats, mine),
       })),
     })).filter((g) => g.blocks.length > 0)
-    return cached({ mps, topics, bezirk: activity && bezirk ? { name: bezirk, ...activity } : null, votes }, mps.length ? 3600 : 0)
+    return cached({ mps, mpsList, topics, bezirk: activity && bezirk ? { name: bezirk, ...activity } : null, votes }, mps.length ? 3600 : 0)
   })
 }

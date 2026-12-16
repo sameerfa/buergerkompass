@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
-    "./ingest": "./src/ingest.ts"
+    "./ingest": "./src/ingest.ts",
+    "./handbook": "./src/handbook.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -15,7 +16,8 @@
     "@workspace/db": "workspace:*",
     "@workspace/shared-kernel": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "node-html-parser": "^9.0.7"
+    "node-html-parser": "^9.0.7",
+    "unpdf": "^2.2.3"
   },
   "devDependencies": {
     "@types/node": "^25.1.0",
