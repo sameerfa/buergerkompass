@@ -220,7 +220,7 @@ Petitum (what was voted on): ${input.petitum.slice(0, 3000)}`,
 export { checkMatter, type MatterField, type MatterTexts } from "./checks"
 
 /** Bump when the matter prompt or checks change: older drafts are redone, newest matters first. */
-export const MATTER_DRAFT_VERSION = 3
+export const MATTER_DRAFT_VERSION = 4
 
 export type MatterPaper = {
   number: string | null
@@ -256,7 +256,8 @@ const MATTER_RULES = `Rules (from the editorial guide, apply to every field):
 8. Who decides, precisely. Name the body exactly as the paper does, in plain words: "die Straßenverkehrsbehörde der Polizei" (in Hamburg the traffic authority is part of the police; only it can order Tempo 30, crossings or no-stopping zones), "das Bezirksamt", "die Behörde für Verkehr". Never just "die Stadt".
 9. Report an authority's answer as it is worded. "hält für nicht nötig", "sieht keine Voraussetzung", "will prüfen", "stellt in Aussicht". Write "lehnt ab" or "abgelehnt" only if the paper says so. Nothing is ever "verboten" unless the paper says so.
 10. "Hauptausschuss" decides for the district council between its sessions: write "die Bezirksversammlung" or "der Bezirk". "Regionalausschuss"/"Ausschuss" may stay as "der Ausschuss". A committee decision on a motion addressed to that committee ("Der Ausschuss … möge beschließen") is final.
-11. Questions in a district council ("Anfrage gem. § 24/§ 27 BezVG") go to the Bezirksamt or a state authority, never to the Senat.
+11. When the NEWEST paper is an authority's answer (Stellungnahme, Antwort, Mitteilung), "badge", "forYou" and "next" describe what follows from THAT answer, not the original wish. If the authority sees no need or no basis, forYou is "Vorerst ändert sich nichts." (plus what already applies there, if the answer says so); never describe the wished-for change as if it could still come.
+12. Questions in a district council ("Anfrage gem. § 24/§ 27 BezVG") go to the Bezirksamt or a state authority, never to the Senat.
 
 Fields:
 - "title": max 45 characters. What changes, plus the place if the papers name a concrete one. No party, no question, no colon, no "&". "soll" only once decided.
@@ -285,6 +286,14 @@ const matterSchema = z.object({
   forYou: localized.nullable(),
   next: localized.nullable(),
 })
+
+/** The first whole sentence. A full stop after a number ("bis zum 31. März", "Nr. 5") or an abbreviation is no sentence end. */
+export function firstSentence(t: string): string {
+  const months = "Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Quartal|Lebensjahr"
+  const re = new RegExp(`(?<!\\b(?:z\\. ?B|bzw|ca|Nr|Str|St|Dr|u\\. ?a|d\\. ?h|usw|vgl|etc))(?<!\\d\\.)(?<!(?:^|\\s)\\p{L})\\.(?=\\s*$|\\s+(?!(?:${months})\\b)[A-ZÄÖÜ„])`, "gu")
+  const m = re.exec(t)
+  return m ? t.slice(0, m.index + 1) : t
+}
 
 function matterPrompt(input: { bezirk: string | null; step?: string; papers: MatterPaper[] }): string {
   // Newest paper in full, older ones shorter: the newest one decides what is true now.
@@ -335,7 +344,7 @@ export async function draftMatter(input: { bezirk: string | null; step?: string;
       const why = issues[f]
       const v = out[f]
       if (!v || !why?.every((w) => /zu lang|mehr als zwei Sätze/.test(w))) continue
-      const first = (t: string) => t.match(/^.+?[.](?=\s+[A-ZÄÖÜ„]|\s*$)/u)?.[0] ?? t
+      const first = firstSentence
       out = { ...out, [f]: { de: first(v.de), en: first(v.en) } }
     }
     issues = checkMatter(de(out), input.step)
