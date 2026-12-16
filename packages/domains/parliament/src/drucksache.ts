@@ -50,12 +50,18 @@ export function readPaperText(raw: string): PaperText {
   const submitters = head.split(/Betr\.:/)[0] ?? ""
   const factions = FACTION_TAG.filter(([re]) => re.test(submitters)).map(([, f]) => f)
 
-  // The Petitum starts at the last "… beschließen:" (Anträge) or "Petitum" (Senatsanträge).
-  const marks = [...text.matchAll(/(möge|wolle)\s+(die Bürgerschaft\s+)?(Folgendes\s+)?beschließen\s*:|^Petitum\b.*$/gim)]
-  const last = marks[marks.length - 1]
-  const petitum = last ? text.slice(last.index! + last[0].length).trim() : null
+  // The Petitum starts at the last "… beschließen:" (Anträge) or a "Petitum" heading (Senatsanträge,
+  // often numbered: "5. Petitum"). Senatsanträge without either end with "Der Senat beantragt, die
+  // Bürgerschaft wolle … beschließen." — then that sentence and what follows is the Petitum.
+  const marks = [...text.matchAll(/(möge|wolle)\s+(die Bürgerschaft\s+)?(Folgendes\s+)?beschließen\s*:|^\s*(?:[IVX\d]+\.\s*)?Petitum\b.*$/gim)]
+  let last: { index: number; length: number } | undefined = marks.length ? { index: marks[marks.length - 1]!.index!, length: marks[marks.length - 1]![0].length } : undefined
+  if (!last) {
+    const req = [...text.matchAll(/Der Senat beantragt,?\s+die Bürgerschaft (?:wolle|möge)/g)].pop()
+    if (req) last = { index: req.index!, length: 0 }
+  }
+  const petitum = last ? text.slice(last.index + last.length).trim() || null : null
   const betr = text.indexOf("Betr.:")
-  const reasons = (last ? text.slice(betr >= 0 ? betr : 0, last.index) : text).trim()
+  const reasons = (last ? text.slice(betr >= 0 && betr < last.index ? betr : 0, last.index) : text).trim()
   return {
     kind,
     date: date ? `20${date[3]}-${date[2]}-${date[1]}` : null,

@@ -1,0 +1,1 @@
+ALTER TABLE "parliament"."papers" ADD COLUMN "error" text;

@@ -34,3 +34,13 @@ test("helpers", () => {
   ])
   assert.equal(parldokUrl("23/5967"), "https://www.buergerschaft-hh.de/parldok/dokument/23/art/Drucksache/num/5967")
 })
+
+test("Petitum of Senatsanträge: numbered heading, or 'Der Senat beantragt, die Bürgerschaft wolle … beschließen.'", async () => {
+  const { readPaperText } = await import("../packages/domains/parliament/src/drucksache")
+  const head = "BÜRGERSCHAFT DER FREIEN UND HANSESTADT HAMBURG Drucksache 23/5655\n23. Wahlperiode 02.09.26\nMitteilung des Senats an die Bürgerschaft\nBetr.: Drittes Gesetz zur Änderung des Zweitwohnungsteuergesetzes\n1. Anlass\nDie Steuer wird angepasst.\n"
+  const a = readPaperText(head + "5. Petitum\nDer Senat beantragt, die Bürgerschaft wolle das aus der Anlage ersichtliche Gesetz beschließen.\nAnlage\n§ 1 …")
+  assert.match(a.petitum!, /^Der Senat beantragt, die Bürgerschaft wolle das aus der Anlage ersichtliche Gesetz beschließen\./)
+  assert.match(a.reasons, /Die Steuer wird angepasst\./)
+  const b = readPaperText(head + "Der Senat beantragt, die Bürgerschaft wolle das aus der Anlage ersichtliche Gesetz beschließen.\nAnlage")
+  assert.match(b.petitum!, /^Der Senat beantragt/)
+})

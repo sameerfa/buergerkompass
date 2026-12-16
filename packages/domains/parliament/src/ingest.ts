@@ -72,7 +72,9 @@ export async function parseProtocols() {
 
 // The daily cron shares 300 s with every other source: at most 40 papers and 60 s, the rest follows next night.
 const FETCH_PER_RUN = 40
-const DAY = 24 * 3600 * 1000
+/** A failed paper is tried again after two hours, at most five times (ParlDok turns some requests away in bursts). */
+const RETRY_AFTER = 2 * 3600 * 1000
+const MAX_ATTEMPTS = 5
 
 /** "%PDF" body, or an HTML page that links the PDF. */
 async function loadPaperPdf(url: string): Promise<Uint8Array | "missing"> {
@@ -90,7 +92,7 @@ async function loadPaperPdf(url: string): Promise<Uint8Array | "missing"> {
   return Buffer.from(body.subarray(0, 4)).toString() === "%PDF" ? body : "missing"
 }
 
-/** Fetches the papers behind shown results from ParlDok. Failures are retried on later days, three times. */
+/** Fetches the papers behind shown results from ParlDok. Failures are retried after two hours, five times. */
 export async function fetchPapers(opts: { limit?: number; budgetMs?: number; pauseMs?: number } = {}) {
   const limit = opts.limit ?? FETCH_PER_RUN
   const budget = opts.budgetMs ?? 60_000
@@ -100,7 +102,12 @@ export async function fetchPapers(opts: { limit?: number; budgetMs?: number; pau
       .selectDistinct({ id: results.drucksache })
       .from(results)
       .leftJoin(papers, eq(papers.id, results.drucksache))
-      .where(and(shownResult, or(isNull(papers.id), and(eq(papers.status, "error"), lt(papers.attempts, 3), lt(papers.triedAt, new Date(Date.now() - DAY))))))
+      .where(and(shownResult, or(
+            isNull(papers.id),
+            and(eq(papers.status, "error"), lt(papers.attempts, MAX_ATTEMPTS), lt(papers.triedAt, new Date(Date.now() - RETRY_AFTER))),
+            // Read before the parser knew Senatsanträge: read once more.
+            and(eq(papers.status, "ok"), isNull(papers.petitum), lt(papers.attempts, MAX_ATTEMPTS))
+          )))
       .limit(limit)
     let ok = 0
     const errors: string[] = []
@@ -118,6 +125,7 @@ export async function fetchPapers(opts: { limit?: number; budgetMs?: number; pau
         const t = readPaperText(await pdfText(pdf))
         await upsertPaper(id, {
           status: "ok",
+          error: null,
           kind: t.kind,
           date: t.date,
           factions: t.factions,
@@ -127,8 +135,9 @@ export async function fetchPapers(opts: { limit?: number; budgetMs?: number; pau
         })
         ok++
       } catch (e) {
-        errors.push(`${id}: ${e instanceof Error ? e.message : String(e)}`)
-        await upsertPaper(id, { status: "error" })
+        const why = (e instanceof Error ? e.message : String(e)).slice(0, 300)
+        errors.push(`${id}: ${why}`)
+        await upsertPaper(id, { status: "error", error: why })
       }
     }
     // Every paper failing at once means ParlDok is shut to us (blocked or moved): worth an alert.
@@ -218,7 +227,7 @@ export async function catchUp(): Promise<{ status: "busy" | "done"; loaded?: num
         .leftJoin(papers, eq(papers.id, results.drucksache))
         .where(and(shownResult, isNull(papers.id)))
     ).length
-  const loaded = await fetchPapers({ limit: 300, budgetMs: 150_000, pauseMs: 300 })
+  const loaded = await fetchPapers({ limit: 300, budgetMs: 150_000, pauseMs: 1000 })
   const drafted = await draftPapers(100_000, 200)
   return { status: "done", loaded: loaded.items ?? 0, drafted: drafted.items ?? 0, missing: await missing() }
 }
