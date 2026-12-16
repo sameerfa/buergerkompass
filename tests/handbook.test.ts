@@ -37,7 +37,8 @@ Nachname, Vorname platz Mandatsveränderung
 SPD
 Tschentscher, Dr. Peter 1 Mandat ruht zurzeit
 Veit, Carola 2
-von Treuenfels-Frowein, Anna 2 
+von Treuenfels-Frowein,
+Anna 2
 Kienscherf, Dirk 3
 Platzbecker, Arne 7 nachgerückt
 GRÜNE
@@ -102,4 +103,12 @@ test("a row that looks like a member but can't be read makes the read incomplete
   const { members, unread } = readHandbook("Wahlkreisabgeordnete\nWahlkreis 1 Mitte\nSchmidt, Hansjörg SPD\nMüller, Anna Partei XY\n")
   assert.deepEqual(unread, ["Müller, Anna Partei XY"])
   assert.ok(isComplete(members, unread).why.some((w) => /nicht gelesen: Müller, Anna/.test(w)))
+})
+
+test("a seat not accepted needs no marked successor; a seat given up does", () => {
+  const base = { party: "Die Linke", constituencyNo: null, constituencyLabel: null, listPosition: 1 }
+  const ok = isComplete([{ ...base, name: "A", note: "Mandat nicht", active: false }]).why
+  assert.ok(!ok.some((w) => /nachgerückt/.test(w)))
+  const bad = isComplete([{ ...base, name: "A", note: "Mandat niedergelegt", active: false }]).why
+  assert.ok(bad.some((w) => /Liste Die Linke: 1 ausgeschieden/.test(w)))
 })
