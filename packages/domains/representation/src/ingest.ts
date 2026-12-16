@@ -123,8 +123,8 @@ export async function handbookText(): Promise<string> {
 
 /** Sitting members from the handbook, or null with the reason when the read is not complete. */
 export async function handbookMembers(): Promise<{ members: HandbookMember[] | null; why: string[] }> {
-  const { members } = readHandbook(await handbookText())
-  const check = isComplete(members)
+  const { members, unread } = readHandbook(await handbookText())
+  const check = isComplete(members, unread)
   return { members: check.ok ? members.filter((m) => m.active) : null, why: check.why }
 }
 
