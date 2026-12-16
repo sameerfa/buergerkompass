@@ -278,7 +278,7 @@ Petitum (what was voted on): ${input.petitum.slice(0, 3000)}`
 export { checkMatter, type MatterField, type MatterTexts } from "./checks"
 
 /** Bump when the matter prompt or checks change: older drafts are redone, newest matters first. */
-export const MATTER_DRAFT_VERSION = 4
+export const MATTER_DRAFT_VERSION = 5
 
 export type MatterPaper = {
   number: string | null
@@ -309,7 +309,7 @@ const MATTER_RULES = `Rules (from the editorial guide, apply to every field):
 3. Honest about the step: a motion "will"/"möchte", a recommendation "empfiehlt", a decision "soll"; a request to check something is a "Prüfauftrag" ("zuerst würde geprüft"). The district council (Bezirk) often can only ASK another authority (police, state authority): say so where it matters.
 4. Leave a field null rather than guess. Never cut a sentence off.
 5. Neutral: no judgement words (endlich, umstritten, gerettet, leider), no exclamation marks, no emojis, no questions. All parties treated alike.
-6. Plain German with "du". No officialese or abbreviations (Drs., Drucksache, KUM, B-Plan, LSBG, FGÜ, BezVG, TOP, o.g., ggf.). Translate them ("Zebrastreifen" not "Fußgängerüberweg (FGÜ)").
+6. Plain German with "du". No officialese or abbreviations (Drs., Drucksache, KUM, B-Plan, LSBG, FGÜ, BezVG, TOP, o.g., ggf.) and no technical terms copied from the paper (hochfrequentiert, in Rede stehend, Erforderlichkeit, Maßgabe, Beschlussempfehlung, Sachstand). Translate them ("Zebrastreifen" not "Fußgängerüberweg (FGÜ)").
 7. Nothing twice: no party and no date in title, about or forYou (the app shows them elsewhere).
 8. Who decides, precisely. Name the body exactly as the paper does, in plain words: "die Straßenverkehrsbehörde der Polizei" (in Hamburg the traffic authority is part of the police; only it can order Tempo 30, crossings or no-stopping zones), "das Bezirksamt", "die Behörde für Verkehr". Never just "die Stadt".
 9. Report an authority's answer as it is worded. "hält für nicht nötig", "sieht keine Voraussetzung", "will prüfen", "stellt in Aussicht". Write "lehnt ab" or "abgelehnt" only if the paper says so. Nothing is ever "verboten" unless the paper says so.
@@ -322,6 +322,7 @@ Fields:
   Good: "Holpriges Kopfsteinpflaster glätten", "Tempo 30 am Schulweg Poßmoorweg", "Zebrastreifen an der Fanny-Hensel-Schule". Bad: "Kopfstein glätten: Rad & Fuß schützen", "Volt will endlich das Pflaster loswerden".
 - "badge": max 40 characters, no full stop. Where the matter stands, in CONTENT words: what the newest paper says or what was decided, never only the procedure.
   Good: "Behörde hält Tempo 30 für nicht nötig", "Prüfauftrag beschlossen", "Bezirk lässt Halteverbote prüfen", "Bezirksamt plant den Zebrastreifen", "Feuerwehr wird in den Ausschuss eingeladen", "Gefordert", "Frage gestellt", "Beantwortet".
+  If an authority sees no need for what was asked, say THAT, not its technical reason: "Behörde hält Tempo 30 für nicht nötig", not "Schulweg gilt nicht als hochfrequentiert".
   Bad: "Hauptausschuss folgt der Empfehlung" (says nothing), "Stellungnahme: Polizei Hamburg", "Info an die Politik", "Polizei sieht keine hohe Frequenz" (officialese).
 - "about": max two sentences, about 200 characters. Sentence 1: what exactly, with place. Sentence 2 (optional): why, only with its origin ("laut Antrag", "laut Polizei"). No party, no date, no consequences for residents.
 - "forYou": what would concretely change in daily life nearby (ways, closures, parking, buses, noise, new crossings), naming streets only if the newest paper still names them. Max two sentences, no dates. {FOR_YOU}. Null for questions, answers about numbers, staff, money or procedure, and whenever nothing concrete changes for residents.

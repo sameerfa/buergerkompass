@@ -131,3 +131,9 @@ test("first sentence: a full stop after a number or abbreviation is no sentence 
   assert.equal(firstSentence("Es gibt z. B. Bänke an der Str. 5. Mehr nicht."), "Es gibt z. B. Bänke an der Str. 5.")
   assert.equal(firstSentence("Ein Satz ohne zweiten."), "Ein Satz ohne zweiten.")
 })
+
+test("officialese copied from the papers is caught", () => {
+  const c = checkMatter({ ...good, badge: "Schulweg gilt nicht als hochfrequentiert", next: "Der in Rede stehende Abschnitt ist sicher." }, "beratung")
+  assert.ok(c.badge!.some((w) => /Amtsdeutsch.*hochfrequentiert/.test(w)))
+  assert.ok(c.next!.some((w) => /Amtsdeutsch.*in Rede stehende/.test(w)))
+})
