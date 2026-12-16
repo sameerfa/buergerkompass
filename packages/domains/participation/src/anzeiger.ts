@@ -6,7 +6,7 @@
 // Each issue page has an HTML table of contents; only issues with a relevant notice are read as PDF.
 // Text rules (dates, line breaks, umlauts) come from the shared library in shared-kernel/text-rules.
 
-import { dateRange, deadlineAfter, foldGerman, germanDates, joinLines, planKey, timeOf } from "@workspace/shared-kernel/text-rules"
+import { deadlineAfter, latestRange, foldGerman, germanDates, joinLines, planKey, timeOf } from "@workspace/shared-kernel/text-rules"
 
 import { bezirkOf, type Hearing, type HearingKind } from "./hearings"
 
@@ -105,7 +105,8 @@ export function readNotice(opts: { issue: IssueToc; issueUrl: string; title: str
   const plan = planNameOf(title) ?? planNameOf(t.slice(0, 400))
   // Signed "Das Bezirksamt Hamburg-Nord"; plans of the Senate are signed by a Behörde (citywide).
   const signer = [...t.matchAll(/Das Bezirksamt\s+([\p{L}-]+)/gu)].at(-1)
-  const named = t.match(/\(Bezirk\s+([\p{L}-]+)/u)?.[1]
+  // Senate plans name the Bezirk in the area description: "(Bezirk Hamburg-Mitte, Ortsteile …)".
+  const named = t.match(/\bBezirk\s+(Hamburg-Mitte|Altona|Eimsbüttel|Hamburg-Nord|Wandsbek|Bergedorf|Harburg)\b/u)?.[1]
   const bezirk = bezirkOf(signer ? `Bezirksamt ${signer[1]}` : null) ?? bezirkOf(named ? `Bezirksamt ${named}` : null)
   const base = {
     id: `anzeiger:${issue.year}-${issue.number}-${opts.page}-${planKey(plan ?? title).slice(0, 40)}`,
@@ -135,7 +136,7 @@ export function readNotice(opts: { issue: IssueToc; issueUrl: string; title: str
     return { ...base, startsAt: when, endsAt: berlinTime(day, "23:59"), hearingAt: when, place, objectionUntil: null }
   }
 
-  const range = dateRange(t)
+  const range = latestRange(t)
   if (!range) return null
   const until = kind === "planfeststellung" ? deadlineAfter(t, /Einwendungen/i) : null
   return {
