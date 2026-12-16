@@ -77,7 +77,8 @@ const squash = (s: string) => foldGerman(s).replace(/[^\p{L}\d]/gu, "")
  * heads and lost hyphens don't matter because we compare letters and digits only.
  */
 export function noticeText(pdfText: string, title: string): string | null {
-  const parts = pdfText.split(/Amtl\.?\s*Anz\.?\s*S\.?\s*\d+/)
+  // "(Amtl. Anz. S. 1912)" inside a notice is a reference to an earlier one, not its end (Anzeiger 83/2026).
+  const parts = pdfText.split(/(?<!\(\s*)Amtl\.?\s*Anz\.?\s*S\.?\s*\d+(?!\s*\))/)
   const want = squash(title).slice(0, 60)
   for (const p of parts) {
     const head = squash(p).slice(0, 600)
@@ -106,7 +107,12 @@ export function readNotice(opts: { issue: IssueToc; issueUrl: string; title: str
   // Signed "Das Bezirksamt Hamburg-Nord"; plans of the Senate are signed by a Behörde (citywide).
   const signer = [...t.matchAll(/Das Bezirksamt\s+([\p{L}-]+)/gu)].at(-1)
   // Senate plans name the Bezirk in the area description: "(Bezirk Hamburg-Mitte, Ortsteile …)".
-  const named = t.match(/\bBezirk\s+(Hamburg-Mitte|Altona|Eimsbüttel|Hamburg-Nord|Wandsbek|Bergedorf|Harburg)\b/u)?.[1]
+  // Prefer "(Bezirk X, Ortsteil …)" in the area description over any other mention (a neighbouring Bezirk).
+  const B = "(Hamburg-Mitte|Altona|Eimsbüttel|Hamburg-Nord|Wandsbek|Bergedorf|Harburg)"
+  const named =
+    t.match(new RegExp(`\\(Bezirk\\s+${B}\\b`, "u"))?.[1] ??
+    t.match(new RegExp(`\\bBezirk\\s+${B},\\s+Ortsteil`, "u"))?.[1] ??
+    t.match(new RegExp(`\\bBezirk\\s+${B}\\b`, "u"))?.[1]
   const bezirk = bezirkOf(signer ? `Bezirksamt ${signer[1]}` : null) ?? bezirkOf(named ? `Bezirksamt ${named}` : null)
   const base = {
     id: `anzeiger:${issue.year}-${issue.number}-${opts.page}-${planKey(plan ?? title).slice(0, 40)}`,

@@ -128,3 +128,16 @@ test("Amtlicher Anzeiger: draft plan with its period, not the earlier 'Aufstellu
 test("UVP notice: the objection deadline", () => {
   assert.equal(deadlineAfter(fx("uvp-notice.txt"), /Einwendungen|Äußerungen/i), "2026-10-14")
 })
+
+test("Amtlicher Anzeiger: a reference '(Amtl. Anz. S. 1912)' doesn't end the notice (Anzeiger 83/2026)", () => {
+  const pdf =
+    "Die Behörde für Gesundheit\nAmtl. Anz. S. 1403\nErneute Beteiligung der Öffentlichkeit\nzum Entwurf des Bebauungsplans\nHafenCity 12/Hamburg-Altstadt 48\nDer Senat hat beschlossen …\nGebiet der Speicherstadt im Stadtteil HafenCity\n(Bezirk Hamburg-Mitte, Ortsteile 103, 102 und 101).\nNach der ersten Beteiligung der Öffentlichkeit gemäß\n§ 3 Absatz 2 BauGB vom 12. November 2024 bis einschließ-\nlich 12. Dezember 2024 (Amtl. Anz. S. 1912) sind folgende Änderungen beabsichtigt:\n… die nachfol-\ngend genannten Unterlagen werden in der Zeit vom 23. Oktober 2026 bis einschließlich 23. November 2026 im\nInternet veröffentlicht\nHamburg, den 13. Oktober 2026\nDie Behörde für Stadtentwicklung und Wohnen\nAmtl. Anz. S. 1406\n"
+  const title = "Erneute Beteiligung der Öffentlichkeit zum Entwurf des Bebauungsplans HafenCity 12/Hamburg-Altstadt 48"
+  const text = noticeText(pdf, title)!
+  assert.match(text, /23\. Oktober 2026/)
+  const h = readNotice({ issue: { ...toc93, number: 83 }, issueUrl: "https://www.luewu.de/aanz/z/", title, page: 1406, text })!
+  assert.equal(h.title, "HafenCity 12/Hamburg-Altstadt 48")
+  assert.equal(h.bezirk, "Hamburg-Mitte")
+  assert.equal(day(h.startsAt), "2026-10-23")
+  assert.equal(day(h.endsAt), "2026-11-23")
+})
