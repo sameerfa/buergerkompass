@@ -2,12 +2,12 @@ import { eq, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
 import { same, type DetailView, type ListItem, type Localized, type TopicKey as AppTopicKey } from "@workspace/shared-kernel"
 
-import { PARTIES, partyKey, TOPIC_LABELS, TOPIC_ORDER, type PartyKey, type TopicKey } from "./positions"
+import { PARTIES, pointHref, pointRef, partyKey, TOPIC_LABELS, TOPIC_ORDER, type PartyKey, type TopicKey } from "./positions"
 import { HANDBOOK_STAND, HANDBOOK_URL } from "./handbook"
 import { mandates } from "./schema"
 
 export { mandates } from "./schema"
-export { PARTIES, TOPIC_LABELS, TOPIC_ORDER, partyKey, type PartyKey, type TopicKey } from "./positions"
+export { PARTIES, TOPIC_LABELS, TOPIC_ORDER, pointHref, pointRef, partyKey, type PartyKey, type TopicKey } from "./positions"
 
 type Row = typeof mandates.$inferSelect
 
@@ -113,7 +113,16 @@ export async function seatsByParty(): Promise<Record<PartyKey, number>> {
   return out
 }
 
-export type PartyCard = { key: PartyKey; name: string; seats: number; mine: boolean; points: Localized[]; na: boolean }
+export type PartyPoint = { text: Localized; ref: Localized; href: string }
+export type PartyCard = {
+  key: PartyKey
+  name: string
+  seats: number
+  mine: boolean
+  points: PartyPoint[]
+  na: boolean
+  programme: { title: string; url: string }
+}
 
 export function partyCards(topic: TopicKey, seats: Record<PartyKey, number>, myParties: Set<PartyKey>): PartyCard[] {
   const t = PARTIES.topics[topic]
@@ -126,8 +135,9 @@ export function partyCards(topic: TopicKey, seats: Record<PartyKey, number>, myP
         name: PARTIES.names[k],
         seats: seats[k],
         mine: myParties.has(k),
-        na: Boolean(pos.na),
-        points: pos.de.map((de, i) => ({ de, en: pos.en[i] ?? de })),
+        na: Boolean(pos.na) || !pos.points.length,
+        points: pos.points.map((x) => ({ text: { de: x.de, en: x.en }, ref: pointRef(x), href: pointHref(k, x) })),
+        programme: { title: PARTIES.programmes[k].title, url: PARTIES.programmes[k].url },
       }
     })
 }
@@ -147,6 +157,14 @@ export const APP_TOPIC: Record<TopicKey, AppTopicKey> = {
   gesundheit: "gesundheit",
 }
 
+/** Every topic comes from the same source: the parties' own programmes, page given per point. */
 export function topicSource(topic: TopicKey) {
-  return { label: PARTIES.topics[topic].src, url: PARTIES.topics[topic].url, name: TOPIC_LABELS[topic] }
+  return {
+    label: {
+      de: "Quelle: Wahlprogramme der Parteien zur Bürgerschaftswahl 2025, kurz zusammengefasst. Seitenzahl oder Kapitel führen zur Stelle im Programm.",
+      en: "Source: the parties' programmes for the 2025 Bürgerschaft election, briefly summarised. The page or chapter leads to the passage.",
+    } as Localized,
+    url: null,
+    name: TOPIC_LABELS[topic],
+  }
 }
