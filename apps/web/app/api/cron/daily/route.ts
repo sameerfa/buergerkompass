@@ -24,29 +24,30 @@ const STEPS: [string, () => Promise<unknown>][] = [
   ["parliament:protocols", () => archiveProtocols()],
   ["parliament:results", () => parseProtocols()],
   ["parliament:papers", () => fetchPapers()],
-  ["parliament:drafts", () => draftPapers()],
   ["decisions:feeds", () => refreshVisitedFeeds()],
   ["funding:grants", () => ingestGrants()],
   ["projects:drafts", () => draftNewProjects()],
   ["decisions:kinds", () => draftNewKinds()],
   ["decisions:drafts", () => draftNewPapers()],
-  // Own cron 30 minutes later (vercel.json): reads pages and drafts whole matters, needs most of the 300 s.
+  // Own cron 30 minutes later (vercel.json): AI texts, which need most of the 300 s.
+  ["parliament:drafts", () => draftPapers()],
   ["decisions:matters", () => draftMatters()],
 ]
 
 /** Steps with their own cron entry; the main tick skips them. */
-const OWN_CRON = new Set(["decisions:matters"])
+const OWN_CRON = new Set(["parliament:drafts", "decisions:matters"])
 
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 })
   }
-  const only = new URL(req.url).searchParams.get("only")
+  // "?only=a,b": steps whose id starts with one of these.
+  const only = new URL(req.url).searchParams.get("only")?.split(",").filter(Boolean) ?? null
   const started = Date.now()
   const results: unknown[] = []
   for (const [id, run] of STEPS) {
-    if (only ? !id.startsWith(only) : OWN_CRON.has(id)) continue
+    if (only ? !only.some((o) => id.startsWith(o)) : OWN_CRON.has(id)) continue
     if (Date.now() - started > 270_000) {
       results.push({ id, ok: false, error: "out of time, runs tomorrow" })
       continue

@@ -99,7 +99,7 @@ export async function draftMatters() {
     let n = 0
     for (let i = 0; i < todo.length; i += PARALLEL) {
       // Leave room for the cron's other steps.
-      if (Date.now() - started > 200_000) break
+      if (Date.now() - started > 170_000) break
       const done = await Promise.all(
         todo.slice(i, i + PARALLEL).map(async (light) => {
           const g = light.map((r) => full.get(r.id)!).filter(Boolean)

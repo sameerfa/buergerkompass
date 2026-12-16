@@ -9,6 +9,7 @@ import { DECISION_DRAFT_VERSION, draftDecision, hasDrafts } from "@workspace/dra
 import { findProtocolLinks, PROTOCOLS_PAGE, TERM } from "./discover"
 import { parldokUrl, pdfText, readPaperText } from "./drucksache"
 import { ALL_PLACES } from "./places"
+import { badgeOf } from "./view"
 import { PARSER_VERSION, readProtocol } from "./protocol"
 import { shownResult } from "./filters"
 import { papers, protocols, results } from "./schema"
@@ -138,8 +139,33 @@ async function upsertPaper(id: string, set: Partial<typeof papers.$inferInsert> 
     .onConflictDoUpdate({ target: papers.id, set: { ...set, attempts: sql`${papers.attempts} + 1`, triedAt: now } })
 }
 
-const DRAFTS_PER_RUN = 24
+const DRAFTS_PER_RUN = 40
 const DRAFT_PARALLEL = 8
+
+type PaperRow = typeof papers.$inferSelect
+
+/** The AI draft for one fetched paper, from its latest result; "nothing" when there is no result or Petitum yet. Not stored. */
+export async function draftFor(p: PaperRow): Promise<Awaited<ReturnType<typeof draftDecision>> | "nothing"> {
+  const rows = await db()
+    .select({ kind: results.kind, title: results.title, part: results.part, sittingOn: protocols.sittingOn, session: protocols.session })
+    .from(results)
+    .innerJoin(protocols, eq(protocols.id, results.protocolId))
+    .where(and(eq(results.drucksache, p.id), shownResult))
+    .orderBy(desc(protocols.session))
+  const latest = rows.filter((r) => r.session === rows[0]?.session)
+  const result = (latest.find((r) => r.kind === "angenommen") ?? latest[0])?.kind as "angenommen" | "abgelehnt" | "ueberwiesen" | undefined
+  if (!result || !p.petitum) return "nothing"
+  return draftDecision({
+    badge: badgeOf(result, rows[0]?.title ?? "", p.petitum).de,
+    title: rows[0]?.title ?? p.id,
+    kind: p.kind ?? "Drucksache",
+    result,
+    reasons: p.reasons ?? "",
+    petitum: p.petitum,
+    partLabels: [...new Set(latest.map((r) => r.part).filter((x): x is string => !!x))],
+    places: ALL_PLACES,
+  })
+}
 
 /** Plain-language drafts for fetched papers, newest decisions first. */
 export async function draftPapers() {
@@ -153,26 +179,9 @@ export async function draftPapers() {
       .limit(DRAFTS_PER_RUN)
     let n = 0
     const one = async (p: (typeof todo)[number]) => {
-      const rows = await db()
-        .select({ kind: results.kind, title: results.title, part: results.part, sittingOn: protocols.sittingOn, session: protocols.session })
-        .from(results)
-        .innerJoin(protocols, eq(protocols.id, results.protocolId))
-        .where(and(eq(results.drucksache, p.id), shownResult))
-        .orderBy(desc(protocols.session))
-      const latest = rows.filter((r) => r.session === rows[0]?.session)
-      const result = (latest.find((r) => r.kind === "angenommen") ?? latest[0])?.kind as "angenommen" | "abgelehnt" | "ueberwiesen" | undefined
+      const d = await draftFor(p)
       // Nothing to explain yet; a later result resets draftVersion (parseProtocols).
-      const skip = () => db().update(papers).set({ draftVersion: DECISION_DRAFT_VERSION }).where(eq(papers.id, p.id))
-      if (!result || !p.petitum) return void (await skip())
-      const d = await draftDecision({
-        title: rows[0]?.title ?? p.id,
-        kind: p.kind ?? "Drucksache",
-        result,
-        reasons: p.reasons ?? "",
-        petitum: p.petitum,
-        partLabels: [...new Set(latest.map((r) => r.part).filter((x): x is string => !!x))],
-        places: ALL_PLACES,
-      })
+      if (d === "nothing") return void (await db().update(papers).set({ draftVersion: DECISION_DRAFT_VERSION }).where(eq(papers.id, p.id)))
       if (!d) return
       await db()
         .update(papers)
@@ -180,7 +189,9 @@ export async function draftPapers() {
         .where(eq(papers.id, p.id))
       n++
     }
-    for (let i = 0; i < todo.length; i += DRAFT_PARALLEL) await Promise.all(todo.slice(i, i + DRAFT_PARALLEL).map(one))
+    // At most 80 s, so the matter texts that run after this in the same cron get their turn.
+    const started = Date.now()
+    for (let i = 0; i < todo.length && Date.now() - started < 80_000; i += DRAFT_PARALLEL) await Promise.all(todo.slice(i, i + DRAFT_PARALLEL).map(one))
     return n
   })
 }

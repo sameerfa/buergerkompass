@@ -100,3 +100,12 @@ export const papers = parliament.table("papers", {
   draftVersion: smallint("draft_version").default(0).notNull(),
   reviewed: boolean("reviewed").default(false).notNull(),
 })
+
+/** Test-set runs of the Bürgerschaft prompt, one per prompt version (see draft-eval.ts). */
+export const draftEvals = parliament.table("draft_evals", {
+  version: smallint("version").primaryKey(),
+  status: text("status").notNull(), // running | done
+  results: jsonb("results").$type<unknown>(),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+})

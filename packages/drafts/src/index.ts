@@ -163,16 +163,38 @@ export async function draftSourceSummary(input: { title: string; text: string })
 }
 
 /** Bump when the Bürgerschaft prompt changes: older drafts are redone. */
-export const DECISION_DRAFT_VERSION = 1
+export const DECISION_DRAFT_VERSION = 2
+
+const DECISION_RULES = `Rules (from the editorial guide, apply to every field):
+1. Only facts from the paper. No invented places, dates, reasons or consequences.
+2. Honest about the outcome. An adopted "Der Senat wird ersucht" is a REQUEST to the Senate, not a law: "Die Bürgerschaft bittet den Senat …". A rejected motion: "Der Antrag wollte …". A motion sent to a committee: nothing is decided yet.
+3. Leave a field null rather than guess. Never cut a sentence off.
+4. Neutral: no judgement words (endlich, umstritten, gerettet, leider), no exclamation marks, no emojis, no questions. No party names in the texts (the app shows who submitted it and how each faction voted). All parties treated alike.
+5. Plain German with "du". No officialese or abbreviations (Drs., Drucksache, Petitum, ggf., gem.). Translate technical terms ("Korridorsanierung" → "Sanierung der ganzen Strecke").
+6. Name who decides in full: "der Senat", "das Bundesverkehrsministerium", "die Deutsche Bahn". Never a bare "die", "sie" or "man" without a clear noun; whole sentences, no clipped colloquial phrases ("Entscheiden müssen die.").
+7. Report what was voted on as it is worded ("soll prüfen", "soll sich einsetzen"); "verboten" or "abgelehnt" only if the paper says so.
+
+Fields:
+- "title": max 45 characters. What changes, plus the place if concrete. No party, no question, no colon, no "&". Adopted: "soll"/"sollen"; rejected or in committee: describe the wish neutrally.
+  Good: "Offene Flächen auf Kampnagel sollen bleiben", "S4-Bau und Bahnsanierung abstimmen", "Notbrücke neben der Köhlbrandbrücke prüfen".
+- "about": max two sentences, about 200 characters. What exactly, with place; then why, only with its origin ("laut Antrag").
+- "forYou": what would concretely change in daily life (ways, buses and trains, closures, places to go), max two sentences, no dates, no parties. {FOR_YOU} Null for budgets, reports, procedure, staff, and whenever nothing concrete changes for residents.
+- "next": one or two sentences: who acts next, how binding it is, and the report deadline if the paper sets one ("Bis 31. Dezember 2027 muss der Senat berichten.").
+- "parts": for each label, one short phrase (max 60 characters) saying what that part asks for, so nobody needs "Ziffer 1c".
+- "places": only Stadtteile or Bezirke the paper is concretely about (a building, a street, a line there), not places mentioned as background.
+English fields: the same content in natural British English.`
 
 /**
- * Plain words for a Bürgerschaft decision, from the paper's own text (reasons + Petitum) only.
- * `places` must come from the given list; `parts` explains each separately voted part by its protocol label.
+ * Plain words for a Bürgerschaft decision, from the paper's own text (reasons + Petitum) only,
+ * by the editorial guide. Every text runs through the guide's checks with up to three tries;
+ * a field that still fails is left out (title or about failing: no draft at all).
  */
 export async function draftDecision(input: {
   title: string
   kind: string
   result: "angenommen" | "abgelehnt" | "ueberwiesen"
+  /** The badge the app shows (from the data, not AI), so the texts don't repeat or contradict it. */
+  badge: string
   reasons: string
   petitum: string
   partLabels: string[]
@@ -180,34 +202,70 @@ export async function draftDecision(input: {
 }): Promise<{ short: Localized; about: Localized; forYou: Localized | null; next: Localized | null; parts: { label: string; text: Localized }[]; places: string[] } | null> {
   if (!hasDrafts()) return null
   const schema = z.object({
-    short: localized.describe("Friendly title, max 60 characters"),
-    about: localized.describe("1-2 sentences: what this is about and what the paper wants"),
-    forYou: localized.nullable().describe("1-2 sentences on what would concretely change for residents, or null"),
-    next: localized.nullable().describe("1-2 sentences: what happens now, from the Petitum (who has to do what, report deadline), or null"),
-    parts: z.array(z.object({ label: z.string(), text: localized.describe("One short sentence: what this part asks for") })),
-    places: z.array(z.enum(input.places as [string, ...string[]])).describe("Hamburg Bezirke/Stadtteile the paper concretely concerns; empty if city-wide"),
+    title: localized,
+    about: localized,
+    forYou: localized.nullable(),
+    next: localized.nullable(),
+    parts: z.array(z.object({ label: z.string(), text: localized })),
+    places: z.array(z.enum(input.places as [string, ...string[]])),
   })
-  const rule = {
-    angenommen: `The Bürgerschaft ADOPTED it. "forYou": what is meant to change ("soll"; English "is meant to"), only if concrete. "next": who has to do what now, as the Petitum says. Most adopted motions only ASK the Senate ("Der Senat wird ersucht"): say it is a request, not a law, and give the report deadline if there is one.`,
-    abgelehnt: `The Bürgerschaft REJECTED it. Nothing changes because of it. Set "forYou" and "next" to null. Describe what it wanted in "about".`,
-    ueberwiesen: `The Bürgerschaft sent it to a committee; nothing is decided. "forYou" only in the conditional ("würde"; English "would"). Set "next" to null.`,
+  type Out = z.infer<typeof schema>
+  const forYouRule = {
+    angenommen: `It was adopted: what is meant to change ("soll"; English "is meant to").`,
+    abgelehnt: `It was rejected: set "forYou" to null.`,
+    ueberwiesen: `Nothing is decided: conditional only ("würde"; English "would").`,
   }[input.result]
-  try {
-    const { output } = await generateText({
-      model: openai(MODEL()),
-      system: SYSTEM,
-      prompt: `This is a paper of the Hamburg state parliament (Bürgerschaft). Type: ${input.kind}. ${rule}
-Use only facts from the text. No party opinions, no judgement.
+  const outcome = {
+    angenommen: `The Bürgerschaft ADOPTED it. The app's badge says: "${input.badge}".`,
+    abgelehnt: `The Bürgerschaft REJECTED it. Nothing changes because of it; "next" is null (the app says so itself).`,
+    ueberwiesen: `The Bürgerschaft sent it to a committee; nothing is decided. "next" is null (the app explains the committee step itself).`,
+  }[input.result]
+  const prompt = `This is a paper of the Hamburg state parliament (Bürgerschaft). Type: ${input.kind}. ${outcome}
+${DECISION_RULES.replace("{FOR_YOU}", forYouRule)}
 ${input.partLabels.length ? `It was voted on in parts. For each label write "parts" (same label, verbatim): ${input.partLabels.map((l) => `"${l}"`).join(", ")}. Labels refer to the numbered points of the Petitum ("Ziffer 1c" = point 1 c).` : `Return "parts" as an empty list.`}
-"places": only Stadtteile or Bezirke the paper is concretely about (a building, a street, a project there), not places mentioned as background.
 Official title: ${input.title}
 Text before the decision: ${input.reasons.slice(0, 4000)}
-Petitum (what was voted on): ${input.petitum.slice(0, 3000)}`,
-      output: Output.object({ schema }),
-      maxRetries: 1,
-    })
-    const out = output as z.infer<typeof schema>
-    return input.result === "abgelehnt" ? { ...out, forYou: null, next: null } : input.result === "ueberwiesen" ? { ...out, next: null } : out
+Petitum (what was voted on): ${input.petitum.slice(0, 3000)}`
+  const step = input.result === "angenommen" ? "entschieden" : "beratung"
+  const texts = (o: Out): MatterTexts => ({ title: o.title.de, badge: input.badge, about: o.about.de, forYou: o.forYou?.de ?? null, next: o.next?.de ?? null })
+  const partIssues = (o: Out) => o.parts.filter((p) => p.text.de.length > 60 || /Ziffer|Punkt \d/.test(p.text.de)).map((p) => `part "${p.label}": höchstens 60 Zeichen, ohne „Ziffer“`)
+  const ask = async (extra = "") =>
+    (await generateText({ model: openai(MODEL()), system: SYSTEM, prompt: prompt + extra, output: Output.object({ schema }), maxRetries: 1 })).output as Out
+  try {
+    let out = await ask()
+    if (input.result === "abgelehnt") out = { ...out, forYou: null, next: null }
+    if (input.result === "ueberwiesen") out = { ...out, next: null }
+    let issues = checkMatter(texts(out), step)
+    delete issues.badge
+    let extra = partIssues(out)
+    for (let attempt = 0; attempt < 2 && (Object.keys(issues).length || extra.length); attempt++) {
+      const list = [...Object.entries(issues).map(([f, w]) => `- "${f}": ${w!.join("; ")}`), ...extra.map((e) => `- ${e}`)].join("\n")
+      out = await ask(`\n\nYour previous answer broke these rules. Write all fields again and fix them (count the characters):\n${list}\nPrevious answer: ${JSON.stringify(out)}`)
+      if (input.result === "abgelehnt") out = { ...out, forYou: null, next: null }
+      if (input.result === "ueberwiesen") out = { ...out, next: null }
+      issues = checkMatter(texts(out), step)
+      delete issues.badge
+      extra = partIssues(out)
+    }
+    for (const f of ["about", "forYou", "next"] as const) {
+      const v = out[f]
+      if (!v || !issues[f]?.every((w) => /zu lang|mehr als zwei Sätze/.test(w))) continue
+      out = { ...out, [f]: { de: firstSentence(v.de), en: firstSentence(v.en) } }
+    }
+    issues = checkMatter(texts(out), step)
+    delete issues.badge
+    if (issues.title?.length || issues.about?.length) {
+      noteError("decision", new Error(`checks failed: ${JSON.stringify(issues)}`))
+      return null
+    }
+    return {
+      short: out.title,
+      about: out.about,
+      forYou: issues.forYou?.length ? null : out.forYou,
+      next: issues.next?.length ? null : out.next,
+      parts: out.parts.filter((p) => p.text.de.length <= 60 && !/Ziffer/.test(p.text.de)),
+      places: out.places,
+    }
   } catch (e) {
     noteError("decision", e)
     return null
