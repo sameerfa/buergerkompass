@@ -11,9 +11,11 @@ import { mattersFor, type MatterRow } from "./matters"
 import { groupPapers, leadOf, mergeVorgang, relatedOf, rootOf } from "./vorgang"
 
 import { contactsOf } from "./contacts"
+import { upcomingMeetings } from "./meetings"
 
 export { papers } from "./schema"
-export { contactsOf, lastSession } from "./contacts"
+export { contactsOf, lastSession, nextMeeting } from "./contacts"
+export { ingestMeetings } from "./meetings"
 export type { BezirkActivity, PartyActivity } from "./activity"
 
 export type KindMap = Map<string, KindLabel>
@@ -219,11 +221,12 @@ export async function papersFor(opts: { scope: Scope; bezirk: string; stadtteil:
   const related = relatedOf(groups)
   // AI drafts per matter, where one passed the guide's checks (decisions.matters).
   const drafts = await mattersFor(groups.map((g) => leadOf(g).id)).catch(() => new Map<string, MatterRow>())
+  const upcoming = await upcomingMeetings([...new Set(all.map((r) => r.bezirk).filter((b): b is string => Boolean(b)))]).catch(() => [])
   return groups
     .map((g) => {
       const item = mergeVorgang(g, g.map(itemOf), related.get(g), drafts.get(leadOf(g).id))
       // Spread: a single-paper matter shares its view object with the paper's list item.
-      return { ...item, view: { ...item.view, contacts: contactsOf(g, { title: item.view.title, status: item.view.status?.label }) } }
+      return { ...item, view: { ...item.view, contacts: contactsOf(g, { title: item.view.title, status: item.view.status?.label, meetings: upcoming }) } }
     })
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
 }

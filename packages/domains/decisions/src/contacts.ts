@@ -4,6 +4,7 @@
 
 import { bezirkSlug, formatDate, type ContactBlock, type Localized } from "@workspace/shared-kernel"
 
+import { bodyKey, type Meeting } from "./meetings"
 import { replierOf, rootOf, type VorgangRow } from "./vorgang"
 
 type Row = VorgangRow & { sessions?: string[] | null }
@@ -27,7 +28,24 @@ export function isBezirkOffice(who: string): boolean {
   return /Bezirksamt|Bezirksversammlung|Fachamt|Regionalausschuss|Hauptausschuss|Ausschuss/i.test(who)
 }
 
-export function contactsOf(group: Row[], opts: { title: string; status?: Localized }): ContactBlock {
+const PUBLIC = (m: Meeting) => !/nicht\s*öffentlich|nichtöffentlich|entfällt/i.test(m.title)
+const bodyOf = (title: string) => title.replace(/^(?:ENTFÄLLT!?-?\s*)?Sitzung\s+(?:des|der)\s+/i, "").replace(/(Ausschuss|Regionalausschuss|Unterausschuss)es\b/g, "$1")
+
+/**
+ * The next public meeting for a matter: one whose agenda lists any of its Drucksachen (same root number), else
+ * the next one of the committee that last dealt with it. `meetings` are upcoming ones of the Bezirk, soonest first.
+ */
+export function nextMeeting(group: Row[], meetings: Meeting[], lastBody: string | null): NonNullable<NonNullable<ContactBlock["council"]>["next"]> | null {
+  const roots = new Set(group.map((r) => r.number).filter((n): n is string => Boolean(n)).map(rootOf))
+  const pub = meetings.filter(PUBLIC)
+  const onAgenda = pub.find((m) => m.agenda.some((n) => roots.has(rootOf(n))))
+  const key = lastBody ? bodyKey(lastBody) : null
+  const m = onAgenda ?? (key ? pub.find((x) => bodyKey(x.title) === key) : undefined)
+  if (!m) return null
+  return { date: m.date, time: m.time ?? undefined, body: bodyOf(m.title), place: m.place ?? undefined, url: m.id, onAgenda: Boolean(onAgenda) }
+}
+
+export function contactsOf(group: Row[], opts: { title: string; status?: Localized; meetings?: Meeting[] }): ContactBlock {
   const sorted = [...group].sort((a, b) => (a.publishedAt?.getTime() ?? 0) - (b.publishedAt?.getTime() ?? 0))
   const bezirk = sorted.find((r) => r.bezirk)?.bezirk ?? null
   const bv = bezirk ? `Bezirksversammlung ${bezirk}` : "Bezirksversammlung"
@@ -52,6 +70,7 @@ export function contactsOf(group: Row[], opts: { title: string; status?: Localiz
       committee: session?.body,
       last: session?.date,
       calendar: bezirk ? `https://bv-hh.de/${bezirkSlug(bezirk)}/calendar` : "https://bv-hh.de",
+      next: nextMeeting(sorted, (opts.meetings ?? []).filter((m) => m.bezirk === bezirk), session?.body ?? null) ?? undefined,
     },
     askMps: Boolean(reply && !isBezirkOffice(reply.who!)),
     reference: [

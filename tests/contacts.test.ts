@@ -47,3 +47,24 @@ test("helpers", () => {
   assert.equal(isBezirkOffice("Behörde für Verkehr und Mobilitätswende"), false)
   assert.deepEqual(lastSession([row({ sessions: ["01.02.2026 · Hauptausschuss: x", "05.03.2026 · Bezirksversammlung: y"] })]), { date: "2026-03-05", body: "Bezirksversammlung" })
 })
+
+test("next meeting: on the agenda first, else the committee that last dealt with it; no closed or cancelled ones", async () => {
+  const { nextMeeting } = await import("../packages/domains/decisions/src/contacts")
+  const mk = (id: string, date: string, title: string, agenda: string[] = []) => ({ id, bezirk: "Hamburg-Nord", date, time: "18:00", title, place: "Rathaus", agenda, readAt: null })
+  const g = [row({ number: "22-2759", title: "Sichere Schulwege – Antrag", sessions: ["12.11.2026 · Regionalausschuss Barmbek-Uhlenhorst-Hohenfelde-Dulsberg: vertagt"] })]
+  const ms = [
+    mk("a", "2026-12-20", "Sitzung des Hauptausschusses"),
+    mk("b", "2027-01-11", "Sitzung des Regionalausschusses Barmbek-Uhlenhorst-Hohenfelde-Dulsberg"),
+    mk("c", "2027-01-14", "Sitzung der Bezirksversammlung", ["22-2759.1"]),
+    mk("d", "2027-01-05", "Sitzung des Regionalausschusses Barmbek-Uhlenhorst-Hohenfelde-Dulsberg (nichtöffentlich)", ["22-2759"]),
+  ]
+  const n = nextMeeting(g, ms, "Regionalausschuss Barmbek-Uhlenhorst-Hohenfelde-Dulsberg")!
+  assert.equal(n.url, "c")
+  assert.equal(n.onAgenda, true)
+  assert.equal(n.body, "Bezirksversammlung")
+  const n2 = nextMeeting(g, ms.filter((m) => m.id !== "c"), "Regionalausschuss Barmbek-Uhlenhorst-Hohenfelde-Dulsberg")!
+  assert.equal(n2.url, "b")
+  assert.equal(n2.onAgenda, false)
+  assert.equal(n2.body, "Regionalausschuss Barmbek-Uhlenhorst-Hohenfelde-Dulsberg")
+  assert.equal(nextMeeting(g, [], null), null)
+})

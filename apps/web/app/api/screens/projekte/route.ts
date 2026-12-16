@@ -4,7 +4,7 @@ import { decisionsFor } from "@workspace/parliament"
 import { projectsFor } from "@workspace/projects"
 import { standOf } from "@workspace/db/ops"
 
-import { refreshInBackground, SOURCES } from "@/lib/server/refresh"
+import { meetingsSource, refreshInBackground, SOURCES } from "@/lib/server/refresh"
 import { cached, handle, readArea } from "@/lib/server/http"
 
 // Long enough for the background refresh (after()) to finish an import.
@@ -14,6 +14,7 @@ export async function GET(req: Request) {
   refreshInBackground(SOURCES.bezirke, SOURCES.baustellen, SOURCES.bplaene, SOURCES.projectDrafts, SOURCES.paperDrafts)
   return handle(async () => {
     const a = readArea(new URL(req.url))
+    refreshInBackground(meetingsSource(a.bezirk))
     // Optional: without the street register, papers simply get no pin.
     const locate = await streetIndex().catch(() => undefined)
     if (locate && locate.size === 0) refreshInBackground(SOURCES.streetPoints)

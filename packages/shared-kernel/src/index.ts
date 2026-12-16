@@ -88,7 +88,15 @@ export type VoteBlock = {
  */
 export type ContactBlock = {
   decides?: { who: Localized; note?: Localized }
-  council?: { name: string; committee?: string; /** ISO date of the last meeting that dealt with it. */ last?: string; calendar: string }
+  council?: {
+    name: string
+    committee?: string
+    /** ISO date of the last meeting that dealt with it. */
+    last?: string
+    calendar: string
+    /** The next public meeting: on whose agenda the matter is, or else of the committee that last dealt with it. */
+    next?: { date: string; time?: string; body: string; place?: string; url: string; onAgenda: boolean }
+  }
   /** Show the MPs of the user's Wahlkreis (the sheet loads them): when a state authority or the Bürgerschaft decides. */
   askMps?: boolean
   /** Plain text to copy into an email or letter. */
