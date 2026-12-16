@@ -9,6 +9,7 @@
     "./ingest": "./src/ingest.ts",
     "./matters": "./src/matters.ts",
     "./meetings": "./src/meetings.ts",
+    "./watch": "./src/watch.ts",
     "./draft-eval": "./src/draft-eval.ts"
   },
   "scripts": {

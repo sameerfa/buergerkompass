@@ -132,6 +132,8 @@ export type DetailView = {
   next?: Localized
   /** "Wen kann ich dazu fragen?" */
   contacts?: ContactBlock
+  /** Matters that can be followed on the device ("Beobachten"): papers in the matter now. */
+  follow?: { count: number }
   /** Labels phrased as plain questions. */
   facts: { label: Localized; value: Localized }[]
   /** True when about/forYou/short are an unreviewed AI draft: the sheet labels it "automatisch zusammengefasst". */

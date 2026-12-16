@@ -226,7 +226,10 @@ export async function papersFor(opts: { scope: Scope; bezirk: string; stadtteil:
     .map((g) => {
       const item = mergeVorgang(g, g.map(itemOf), related.get(g), drafts.get(leadOf(g).id))
       // Spread: a single-paper matter shares its view object with the paper's list item.
-      return { ...item, view: { ...item.view, contacts: contactsOf(g, { title: item.view.title, status: item.view.status?.label, meetings: upcoming }) } }
+      return {
+        ...item,
+        view: { ...item.view, contacts: contactsOf(g, { title: item.view.title, status: item.view.status?.label, meetings: upcoming }), follow: { count: g.length } },
+      }
     })
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
 }

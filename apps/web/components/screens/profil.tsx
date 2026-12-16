@@ -9,6 +9,7 @@ import { LanguageSwitch } from "@/components/language-switch"
 import { ThemeSwitch } from "@/components/theme-switch"
 import { useApp } from "@/components/providers"
 import { ScreenHeader } from "@/components/screen-state"
+import { Followed } from "@/components/followed"
 
 export function ProfilScreen() {
   const { area, m, lang, setArea } = useApp()
@@ -47,6 +48,8 @@ export function ProfilScreen() {
           </CardAction>
         </CardHeader>
       </Card>
+
+      <Followed />
 
       <Card>
         <CardHeader>
