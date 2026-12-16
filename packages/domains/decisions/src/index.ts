@@ -10,7 +10,10 @@ import { kindLabels, papers } from "./schema"
 import { mattersFor, type MatterRow } from "./matters"
 import { groupPapers, leadOf, mergeVorgang, relatedOf, rootOf } from "./vorgang"
 
+import { contactsOf } from "./contacts"
+
 export { papers } from "./schema"
+export { contactsOf, lastSession } from "./contacts"
 export type { BezirkActivity, PartyActivity } from "./activity"
 
 export type KindMap = Map<string, KindLabel>
@@ -217,7 +220,11 @@ export async function papersFor(opts: { scope: Scope; bezirk: string; stadtteil:
   // AI drafts per matter, where one passed the guide's checks (decisions.matters).
   const drafts = await mattersFor(groups.map((g) => leadOf(g).id)).catch(() => new Map<string, MatterRow>())
   return groups
-    .map((g) => mergeVorgang(g, g.map(itemOf), related.get(g), drafts.get(leadOf(g).id)))
+    .map((g) => {
+      const item = mergeVorgang(g, g.map(itemOf), related.get(g), drafts.get(leadOf(g).id))
+      // Spread: a single-paper matter shares its view object with the paper's list item.
+      return { ...item, view: { ...item.view, contacts: contactsOf(g, { title: item.view.title, status: item.view.status?.label }) } }
+    })
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
 }
 

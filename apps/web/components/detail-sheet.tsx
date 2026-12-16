@@ -9,6 +9,7 @@ import {
   CalendarDays,
   ChevronDown,
   Clock,
+  Copy,
   Euro,
   ExternalLink,
   FileText,
@@ -16,12 +17,13 @@ import {
   Landmark,
   Loader2,
   MapPin,
+  MessagesSquare,
   Navigation,
   Sparkles,
   Users,
   type LucideIcon,
 } from "lucide-react"
-import { TOPIC_LABEL, type DetailView, type Localized, type Stage, type TimelineStep } from "@workspace/shared-kernel"
+import { formatDate, TOPIC_LABEL, type ContactBlock, type DetailView, type Localized, type Stage, type TimelineStep } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@workspace/ui/components/collapsible"
@@ -196,6 +198,101 @@ function Timeline({ steps }: { steps: TimelineStep[] }) {
   )
 }
 
+/** "Wen kann ich dazu fragen?" (These 12): who decides, the council, your MPs where they're the right people, a reference to copy. */
+function Contacts({ c }: { c: ContactBlock }) {
+  const { m, t, area } = useApp()
+  const [mps, setMps] = React.useState<{ name: string; party: string | null }[] | null>(null)
+  const [copied, setCopied] = React.useState(false)
+  const wkBu = area?.wkBu ?? null
+
+  React.useEffect(() => {
+    setMps(null)
+    if (!c.askMps || !wkBu) return
+    let live = true
+    fetch(`/api/mps?wkBu=${encodeURIComponent(wkBu)}`)
+      .then((r) => (r.ok ? r.json() : { mps: [] }))
+      .then((d: { mps: { name: string; party: string | null }[] }) => live && setMps(d.mps))
+      .catch(() => live && setMps([]))
+    return () => {
+      live = false
+    }
+  }, [c.askMps, wkBu])
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(c.reference)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border p-3">
+      <h3 className="flex items-center gap-2 font-semibold">
+        <MessagesSquare aria-hidden className="size-4" />
+        {m.askTitle}
+      </h3>
+      {c.decides ? (
+        <div>
+          <p className="text-xs text-muted-foreground">{m.askDecides}</p>
+          <p className="font-medium">{t(c.decides.who)}</p>
+          {c.decides.note ? <p className="text-xs text-muted-foreground">{t(c.decides.note)}</p> : null}
+        </div>
+      ) : null}
+      {c.council ? (
+        <div className="flex flex-col gap-1 border-t pt-3">
+          <p className="text-xs text-muted-foreground">{m.askCouncil}</p>
+          <p className="font-medium">{c.council.committee ?? c.council.name}</p>
+          <p className="text-xs text-muted-foreground">
+            {c.council.last ? `${m.askLast} ${t(formatDate(c.council.last))} · ` : ""}
+            {m.askQuestionTime}
+          </p>
+          <Button asChild variant="outline" className="mt-1 min-h-11 justify-between">
+            <a href={c.council.calendar} target="_blank" rel="noreferrer">
+              {m.askCalendar}
+              <ExternalLink aria-hidden />
+            </a>
+          </Button>
+        </div>
+      ) : null}
+      {c.askMps ? (
+        <div className="flex flex-col gap-1 border-t pt-3">
+          <p className="text-xs text-muted-foreground">{m.askMpsLabel}</p>
+          {!wkBu ? (
+            <p className="text-sm">{m.askMpsNoArea}</p>
+          ) : mps === null ? (
+            <p className="flex items-center gap-2 text-muted-foreground">
+              <Loader2 aria-hidden className="size-4 animate-spin" />
+              {m.loading}
+            </p>
+          ) : mps.length ? (
+            <p className="font-medium">{mps.map((p) => `${p.name}${p.party ? ` (${p.party})` : ""}`).join(" · ")}</p>
+          ) : (
+            <p className="text-sm">{m.askMpsNone}</p>
+          )}
+          <p className="text-xs text-muted-foreground">{m.askMpsNote}</p>
+          <Button asChild variant="outline" className="mt-1 min-h-11 justify-between">
+            <a href="https://www.abgeordnetenwatch.de/hamburg" target="_blank" rel="noreferrer">
+              {m.askPublic}
+              <ExternalLink aria-hidden />
+            </a>
+          </Button>
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-1 border-t pt-3">
+        <p className="text-xs text-muted-foreground">{m.askReference}</p>
+        <pre className="whitespace-pre-wrap rounded-lg bg-muted p-2 font-mono text-xs leading-relaxed">{c.reference}</pre>
+        <Button variant="secondary" className="min-h-11" onClick={copy}>
+          {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+          {copied ? m.askCopied : m.askCopy}
+        </Button>
+      </div>
+    </section>
+  )
+}
+
 /** The one bottom sheet (PRD): renders any DetailView; the official source opens inside it, the link out comes last. */
 export function DetailSheet({ view, onClose }: { view: DetailView | null; onClose: () => void }) {
   const { m, t } = useApp()
@@ -356,6 +453,8 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
                   <p className="text-base leading-relaxed">{t(view.next)}</p>
                 </section>
               ) : null}
+
+              {view.contacts ? <Contacts c={view.contacts} /> : null}
 
               {view.timeline?.length ? <Timeline steps={view.timeline} /> : null}
 

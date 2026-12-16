@@ -82,6 +82,19 @@ export type VoteBlock = {
   members?: Localized
 }
 
+/**
+ * "Wen kann ich dazu fragen?" (These 12): who decides, which council dealt with it, whether your own
+ * Bürgerschaft MPs are the right people to ask, and a reference to send along. Built from data, no AI.
+ */
+export type ContactBlock = {
+  decides?: { who: Localized; note?: Localized }
+  council?: { name: string; committee?: string; /** ISO date of the last meeting that dealt with it. */ last?: string; calendar: string }
+  /** Show the MPs of the user's Wahlkreis (the sheet loads them): when a state authority or the Bürgerschaft decides. */
+  askMps?: boolean
+  /** Plain text to copy into an email or letter. */
+  reference: string
+}
+
 /** The bottom sheet contract: every domain maps its items to this, the UI renders only this. */
 export type DetailView = {
   ref: Ref
@@ -109,6 +122,8 @@ export type DetailView = {
   votes?: VoteBlock
   /** "Wie geht es weiter?": what happens after a decision. */
   next?: Localized
+  /** "Wen kann ich dazu fragen?" */
+  contacts?: ContactBlock
   /** Labels phrased as plain questions. */
   facts: { label: Localized; value: Localized }[]
   /** True when about/forYou/short are an unreviewed AI draft: the sheet labels it "automatisch zusammengefasst". */
