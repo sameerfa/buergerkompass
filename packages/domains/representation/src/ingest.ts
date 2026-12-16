@@ -1,8 +1,11 @@
 import { sql } from "drizzle-orm"
 import { parse, type HTMLElement } from "node-html-parser"
 import { db } from "@workspace/db"
-import { fetchJson } from "@workspace/db/http"
-import { isStale, track } from "@workspace/db/ops"
+import { fetchJson, fetchWithRetry } from "@workspace/db/http"
+import { extractText, getDocumentProxy } from "unpdf"
+
+import { HANDBOOK_URL, isComplete, readHandbook, type HandbookMember } from "./handbook"
+import { isStale, track, triedWithin } from "@workspace/db/ops"
 
 import { mandates } from "./schema"
 
@@ -109,11 +112,58 @@ export function parseMemberTable(html: string): MemberRow[] {
   return []
 }
 
-/** Mandates change rarely: weekly is enough. */
+/** The handbook PDF as text. */
+export async function handbookText(): Promise<string> {
+  const res = await fetchWithRetry(HANDBOOK_URL, {}, 2, 30_000)
+  if (!res.ok) throw new Error(`handbook: HTTP ${res.status}`)
+  const doc = await getDocumentProxy(new Uint8Array(await res.arrayBuffer()))
+  const { text } = await extractText(doc, { mergePages: true })
+  return text
+}
+
+/** Sitting members from the handbook, or null with the reason when the read is not complete. */
+export async function handbookMembers(): Promise<{ members: HandbookMember[] | null; why: string[] }> {
+  const { members } = readHandbook(await handbookText())
+  const check = isComplete(members)
+  return { members: check.ok ? members.filter((m) => m.active) : null, why: check.why }
+}
+
+async function saveHandbook(members: HandbookMember[]) {
+  const now = new Date()
+  for (const m of members) {
+    const row = {
+      id: `hb:${m.name}`,
+      name: m.name,
+      party: m.party,
+      constituencyNo: m.constituencyNo,
+      constituencyLabel: m.constituencyLabel,
+      listPosition: m.listPosition,
+      mandateWon: m.constituencyNo ? "constituency" : "list",
+      profileUrl: HANDBOOK_URL,
+      source: "handbook",
+      note: m.note,
+      updatedAt: now,
+    }
+    await db().insert(mandates).values(row).onConflictDoUpdate({ target: mandates.id, set: { ...row, id: undefined } })
+  }
+  await db().execute(sql`delete from representation.mandates where updated_at < ${now.toISOString()}::timestamptz`)
+  return members.length
+}
+
+/** Mandates change rarely: weekly is enough. The handbook first; Wikipedia only while the handbook can't be read completely. */
 export async function ingestMandates(force = false) {
-  if (!force && !(await isStale("representation:mandates", 7 * 24 * 3600 * 1000))) {
+  // Still on Wikipedia: try the handbook once a day instead of once a week.
+  const onWiki = (await db().select({ id: mandates.id }).from(mandates).where(sql`${mandates.source} = 'handbook'`).limit(1)).length === 0
+  const due = onWiki ? !(await triedWithin("representation:handbook", 24 * 3600 * 1000)) : await isStale("representation:mandates", 7 * 24 * 3600 * 1000)
+  if (!force && !due) {
     return { id: "representation:mandates", ok: true, skipped: true }
   }
+  const hb = await track("representation:handbook", async () => {
+    const { members, why } = await handbookMembers()
+    if (!members) throw new Error(`handbook not complete: ${why.slice(0, 5).join("; ")}`)
+    return saveHandbook(members)
+  })
+  if (hb.ok) return { ...hb, id: "representation:mandates" }
   return track("representation:mandates", async () => {
     const res = await fetchJson<{ parse?: { text?: string } }>(API)
     const rows = parseMemberTable(res.parse?.text ?? "")
@@ -129,6 +179,8 @@ export async function ingestMandates(force = false) {
         listPosition: r.listPosition,
         mandateWon: r.constituencyNo ? "constituency" : "list",
         profileUrl: r.articleUrl,
+        source: "wikipedia",
+        note: null,
         updatedAt: now,
       }
       await db()
