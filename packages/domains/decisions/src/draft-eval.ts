@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm"
 import { db } from "@workspace/db"
-import { checkMatter, MATTER_DRAFT_VERSION, type MatterDraft } from "@workspace/drafts"
+import { checkMatter, hasDrafts, lastDraftError, MATTER_DRAFT_VERSION, type MatterDraft } from "@workspace/drafts"
 
 import { draftGroup, groupOf, stepOfGroup } from "./matters"
 import { draftEvals } from "./schema"
@@ -109,12 +109,16 @@ async function runOne(c: TestCase): Promise<EvalResult> {
 export async function evalDrafts(): Promise<{ version: number; status: string; results?: unknown }> {
   const v = MATTER_DRAFT_VERSION
   const [row] = await db().select().from(draftEvals).where(eq(draftEvals.version, v))
-  if (row?.status === "done") return { version: v, status: "done", results: row.results }
+  // A run in which no draft came back at all (missing key, quota, model error) says nothing about the prompt: run again.
+  const allFailed = (row?.results as { results?: EvalResult[] } | null)?.results?.every((r) => !r.draft)
+  if (row?.status === "done" && !allFailed) return { version: v, status: "done", results: row.results }
   if (row && Date.now() - row.startedAt.getTime() < 10 * 60_000) return { version: v, status: "running" }
   await db().insert(draftEvals).values({ version: v, status: "running", startedAt: new Date() }).onConflictDoUpdate({ target: draftEvals.version, set: { status: "running", startedAt: new Date() } })
   const results: EvalResult[] = []
   for (let i = 0; i < TESTSET.length; i += 5) results.push(...(await Promise.all(TESTSET.slice(i, i + 5).map(runOne))))
   const summary = {
+    hasKey: hasDrafts(),
+    lastError: lastDraftError,
     cases: results.length,
     passed: results.filter((r) => !r.misses.length && !Object.keys(r.checks).length).length,
     dropped: results.reduce((n, r) => n + Object.keys(r.draft?.dropped ?? {}).length, 0),

@@ -9,6 +9,15 @@ import type { Localized } from "@workspace/shared-kernel"
 
 import { checkMatter, type MatterField, type MatterTexts } from "./checks"
 
+/** The last model error, without secrets (shown by /api/eval/drafts so a broken key or quota is visible). */
+export let lastDraftError: { at: string; where: string; message: string } | null = null
+
+function noteError(where: string, e: unknown) {
+  const message = (e instanceof Error ? e.message : String(e)).replace(/sk-[A-Za-z0-9_-]+/g, "sk-…").slice(0, 300)
+  lastDraftError = { at: new Date().toISOString(), where, message }
+  console.error(`[drafts] ${where} failed:`, message)
+}
+
 export function hasDrafts(): boolean {
   return Boolean(process.env.OPENAI_API_KEY)
 }
@@ -47,7 +56,7 @@ export async function draftProject(input: { kind: string; title: string; text: s
     })
     return output
   } catch (e) {
-    console.error("[drafts] project draft failed:", e instanceof Error ? e.message : e)
+    noteError("project", e)
     return null
   }
 }
@@ -100,7 +109,7 @@ Excerpt: ${input.excerpt.slice(0, 1500)}`,
     })
     return rule ? output : { ...output, forYou: null }
   } catch (e) {
-    console.error("[drafts] paper draft failed:", e instanceof Error ? e.message : e)
+    noteError("paper", e)
     return null
   }
 }
@@ -124,7 +133,7 @@ Give a plain name a resident understands and one sentence explaining what such a
     })
     return output
   } catch (e) {
-    console.error("[drafts] kind draft failed:", e instanceof Error ? e.message : e)
+    noteError("kind", e)
     return null
   }
 }
@@ -146,7 +155,7 @@ export async function draftSourceSummary(input: { title: string; text: string })
     })
     return output.summary
   } catch (e) {
-    console.error("[drafts] source summary failed:", e instanceof Error ? e.message : e)
+    noteError("source summary", e)
     return null
   }
 }
@@ -198,7 +207,7 @@ Petitum (what was voted on): ${input.petitum.slice(0, 3000)}`,
     const out = output as z.infer<typeof schema>
     return input.result === "abgelehnt" ? { ...out, forYou: null, next: null } : input.result === "ueberwiesen" ? { ...out, next: null } : out
   } catch (e) {
-    console.error("[drafts] decision draft failed:", e instanceof Error ? e.message : e)
+    noteError("decision", e)
     return null
   }
 }
@@ -324,7 +333,7 @@ export async function draftMatter(input: { bezirk: string | null; step?: string;
       dropped: issues,
     }
   } catch (e) {
-    console.error("[drafts] matter draft failed:", e instanceof Error ? e.message : e)
+    noteError("matter", e)
     return null
   }
 }
