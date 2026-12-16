@@ -85,6 +85,13 @@
       "when": 1797428972444,
       "tag": "0011_mandates_source",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797435497587,
+      "tag": "0012_hearings",
+      "breakpoints": true
     }
   ]
 }

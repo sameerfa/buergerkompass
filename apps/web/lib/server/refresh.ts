@@ -3,7 +3,7 @@ import "server-only"
 import { after } from "next/server"
 import { ingestBezirke, ingestStreets } from "@workspace/area/ingest"
 import { ingestGrants } from "@workspace/funding/ingest"
-import { ingestDipas } from "@workspace/participation/ingest"
+import { ingestDipas, ingestHearings } from "@workspace/participation/ingest"
 import { draftNewKinds, draftNewPapers } from "@workspace/decisions/ingest"
 import { draftNewProjects, ingestBaustellen, ingestBplaene } from "@workspace/projects/ingest"
 import { ingestMandates } from "@workspace/representation/ingest"
@@ -23,6 +23,7 @@ export const SOURCES = {
   baustellen: { id: "projects:baustellen", maxAge: 2 * DAY, run: async () => { await ingestBaustellen(); await draftNewProjects() } },
   bplaene: { id: "projects:bplaene", maxAge: 2 * DAY, run: () => ingestBplaene() },
   dipas: { id: "participation:dipas", maxAge: 2 * DAY, run: () => ingestDipas() },
+  hearings: { id: "participation:hearings", maxAge: DAY, run: () => ingestHearings() },
   mandates: { id: "representation:mandates", maxAge: 8 * DAY, run: () => ingestMandates(true) },
   grants: { id: "funding:grants", maxAge: 8 * DAY, run: () => ingestGrants(true) },
   // Plain-language drafts (only with OPENAI_API_KEY): new papers, unknown paper types, new construction sites.

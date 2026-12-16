@@ -30,3 +30,30 @@ export const surveys = participation.table(
   },
   (t) => [index("surveys_geom_idx").using("gist", t.geom)]
 )
+
+/**
+ * Formal participation with a deadline: land-use plans on DiPlanBeteiligung and projects on the UVP portal.
+ * Official texts only, shown as published (no AI rewrites); see hearings.ts.
+ */
+export const hearings = participation.table(
+  "hearings",
+  {
+    id: text("id").primaryKey(),
+    source: text("source").notNull(),
+    title: text("title").notNull(),
+    about: text("about"),
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    responsible: text("responsible"),
+    link: text("link").notNull(),
+    notice: text("notice"),
+    hearingAt: timestamp("hearing_at", { withTimezone: true }),
+    bezirk: text("bezirk"),
+    lat: doublePrecision("lat"),
+    lon: doublePrecision("lon"),
+    /** Point (DiPlan) or the project's bounding box (UVP). */
+    geom: geometry("geom"),
+    lastSeen: timestamp("last_seen", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("hearings_geom_idx").using("gist", t.geom), index("hearings_ends_idx").on(t.endsAt)]
+)
