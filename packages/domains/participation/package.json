@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
     "./ingest": "./src/ingest.ts",
-    "./hearings": "./src/hearings.ts"
+    "./hearings": "./src/hearings.ts",
+    "./anzeiger": "./src/anzeiger.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -15,7 +16,8 @@
   "dependencies": {
     "@workspace/db": "workspace:*",
     "@workspace/shared-kernel": "workspace:*",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "^0.45.4",
+    "unpdf": "^2.2.3"
   },
   "devDependencies": {
     "@types/node": "^25.1.0",
