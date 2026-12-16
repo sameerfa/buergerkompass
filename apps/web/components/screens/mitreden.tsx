@@ -11,7 +11,7 @@ import { ScreenError, ScreenHeader, ScreenSkeleton, StaleNote, Stand } from "@/c
 import { StatusBadge } from "@/components/status-badge"
 import { areaQuery, useScreen } from "@/lib/use-screen"
 
-type Data = { live: ListItem[]; ended: ListItem[]; plans: ListItem[]; channels: ListItem[]; stand: string | null }
+type Data = { live: ListItem[]; ended: ListItem[]; plans: ListItem[]; channels: ListItem[]; guide?: ListItem[]; stand: string | null }
 
 export function MitredenScreen() {
   const { area, m, t, openSheet } = useApp()
@@ -26,6 +26,12 @@ export function MitredenScreen() {
 
       {data ? (
         <>
+          {data.guide?.length ? (
+            <Section title={m.guideTitle} hint={m.guideHint}>
+              <ListRows items={data.guide} />
+            </Section>
+          ) : null}
+
           <Section title={m.joinNow}>
             {data.live.length ? (
               <div className="flex flex-col gap-3">
