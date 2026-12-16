@@ -13,6 +13,9 @@ const BANNED = /(?<!\p{L})(endlich|umstritten|gerettet|chaos|leider|zum glück|s
 /** Officialese and abbreviations a resident wouldn't know. */
 const ABBREVIATIONS = /(?<!\p{L})(Drs\.|Drucksache|KUM|B-Plan|LSBG|BVM|BUKEA|FGÜ|LSA|BezVG|gem\.|i\.\s?V\.|o\.\s?g\.|bzgl\.|ggf\.|TOP|Petitum|Regionalausschuss \p{L}+-\p{L}+)(?!\p{L})/u
 
+/** Officialese copied from the papers that residents don't use ("hochfrequentiert", "in Rede stehend"). */
+const JARGON = /(?<!\p{L})(hochfrequentiert\p{L}*|in rede stehend\p{L}*|erforderlichkeit|maßgabe|beschlussempfehlung|kenntnisnahme|sachstand)(?!\p{L})/iu
+
 const PARTIES = /(?<!\p{L})(SPD|CDU|GRÜNE|Grünen?|Linke|FDP|AfD|Volt|BSW)(?!\p{L})/u
 
 const DATE = /(\d{1,2}\.\s?\d{1,2}\.(\d{2,4})?|(?<!\d)(19|20)\d{2}(?!\d)|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)/
@@ -50,6 +53,7 @@ export function checkMatter(t: MatterTexts, step?: string): Partial<Record<Matte
     if (v && /hauptausschuss/i.test(v)) add(f, "„Hauptausschuss“ kennt niemand: „Bezirksversammlung“ oder „der Bezirk“")
   }
   for (const [f, v] of all) if (v && /(?<!\p{L})verboten(?!\p{L})/iu.test(v)) add(f, "„verboten“ nur, wenn es so im Papier steht")
+  for (const [f, v] of all) if (v && JARGON.test(v)) add(f, `Amtsdeutsch: „${v.match(JARGON)![0]}“ in einfache Worte übersetzen`)
   if (/[.?]$/.test(t.badge)) add("badge", "Abzeichen ist kein Satz")
   for (const [f, v, max] of [["about", t.about, 240], ["forYou", t.forYou, 220], ["next", t.next, 220]] as const) {
     if (v == null) continue

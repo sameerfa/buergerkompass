@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
 import { fetchText, fetchWithRetry } from "@workspace/db/http"
-import { track } from "@workspace/db/ops"
+import { markTried, track, triedWithin } from "@workspace/db/ops"
 import { DECISION_DRAFT_VERSION, draftDecision, hasDrafts } from "@workspace/drafts"
 
 import { findProtocolLinks, PROTOCOLS_PAGE, TERM } from "./discover"
@@ -70,8 +70,8 @@ export async function parseProtocols() {
   })
 }
 
-// The daily cron shares 300 s with every other source: keep each run small, the rest follows next night.
-const FETCH_PER_RUN = 15
+// The daily cron shares 300 s with every other source: at most 40 papers and 60 s, the rest follows next night.
+const FETCH_PER_RUN = 40
 const DAY = 24 * 3600 * 1000
 
 /** "%PDF" body, or an HTML page that links the PDF. */
@@ -91,18 +91,24 @@ async function loadPaperPdf(url: string): Promise<Uint8Array | "missing"> {
 }
 
 /** Fetches the papers behind shown results from ParlDok. Failures are retried on later days, three times. */
-export async function fetchPapers() {
+export async function fetchPapers(opts: { limit?: number; budgetMs?: number; pauseMs?: number } = {}) {
+  const limit = opts.limit ?? FETCH_PER_RUN
+  const budget = opts.budgetMs ?? 60_000
+  const started = Date.now()
   return track("parliament:papers", async () => {
     const wanted = await db()
       .selectDistinct({ id: results.drucksache })
       .from(results)
       .leftJoin(papers, eq(papers.id, results.drucksache))
       .where(and(shownResult, or(isNull(papers.id), and(eq(papers.status, "error"), lt(papers.attempts, 3), lt(papers.triedAt, new Date(Date.now() - DAY))))))
-      .limit(FETCH_PER_RUN)
+      .limit(limit)
     let ok = 0
     const errors: string[] = []
     for (const { id } of wanted) {
       if (!id) continue
+      if (Date.now() - started > budget) break
+      // A short pause between papers: polite to ParlDok, and no burst that looks like an attack.
+      if (opts.pauseMs) await new Promise((r) => setTimeout(r, opts.pauseMs))
       try {
         const pdf = await loadPaperPdf(parldokUrl(id))
         if (pdf === "missing") {
@@ -168,7 +174,7 @@ export async function draftFor(p: PaperRow): Promise<Awaited<ReturnType<typeof d
 }
 
 /** Plain-language drafts for fetched papers, newest decisions first. */
-export async function draftPapers() {
+export async function draftPapers(budgetMs = 80_000, limit = DRAFTS_PER_RUN) {
   return track("parliament:drafts", async () => {
     if (!hasDrafts()) return 0
     const todo = await db()
@@ -176,7 +182,7 @@ export async function draftPapers() {
       .from(papers)
       .where(and(eq(papers.status, "ok"), lt(papers.draftVersion, DECISION_DRAFT_VERSION), eq(papers.reviewed, false)))
       .orderBy(desc(papers.date))
-      .limit(DRAFTS_PER_RUN)
+      .limit(limit)
     let n = 0
     const one = async (p: (typeof todo)[number]) => {
       const d = await draftFor(p)
@@ -189,9 +195,30 @@ export async function draftPapers() {
         .where(eq(papers.id, p.id))
       n++
     }
-    // At most 80 s, so the matter texts that run after this in the same cron get their turn.
+    // At most 80 s by default, so the matter texts that run after this in the same cron get their turn.
     const started = Date.now()
-    for (let i = 0; i < todo.length && Date.now() - started < 80_000; i += DRAFT_PARALLEL) await Promise.all(todo.slice(i, i + DRAFT_PARALLEL).map(one))
+    for (let i = 0; i < todo.length && Date.now() - started < budgetMs; i += DRAFT_PARALLEL) await Promise.all(todo.slice(i, i + DRAFT_PARALLEL).map(one))
     return n
   })
+}
+
+/**
+ * One-off catch-up of the backlog (all papers not loaded yet, then their texts), started from
+ * /api/catchup/buergerschaft. At most once per 10 minutes and only while something is missing,
+ * so nobody can use it to hammer ParlDok or run up AI costs.
+ */
+export async function catchUp(): Promise<{ status: "busy" | "done"; loaded?: number; drafted?: number; missing?: number }> {
+  if (await triedWithin("parliament:catchup", 10 * 60_000)) return { status: "busy" }
+  await markTried("parliament:catchup")
+  const missing = async () =>
+    (
+      await db()
+        .selectDistinct({ id: results.drucksache })
+        .from(results)
+        .leftJoin(papers, eq(papers.id, results.drucksache))
+        .where(and(shownResult, isNull(papers.id)))
+    ).length
+  const loaded = await fetchPapers({ limit: 300, budgetMs: 150_000, pauseMs: 300 })
+  const drafted = await draftPapers(100_000, 200)
+  return { status: "done", loaded: loaded.items ?? 0, drafted: drafted.items ?? 0, missing: await missing() }
 }
