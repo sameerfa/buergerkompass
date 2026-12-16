@@ -53,10 +53,16 @@ export function readPaperText(raw: string): PaperText {
   // The Petitum starts at the last "… beschließen:" (Anträge) or a "Petitum" heading (Senatsanträge,
   // often numbered: "5. Petitum"). Senatsanträge without either end with "Der Senat beantragt, die
   // Bürgerschaft wolle … beschließen." — then that sentence and what follows is the Petitum.
-  const marks = [...text.matchAll(/(möge|wolle)\s+(die Bürgerschaft\s+)?(Folgendes\s+)?beschließen\s*:|^\s*(?:[IVX\d]+\.\s*)?Petitum\b.*$/gim)]
+  // "möge beschließen:", also with words between ("möge daher beschließen:", "möge Folgendes beschließen:").
+  const marks = [...text.matchAll(/(möge|wolle)\s+(?:die Bürgerschaft\s+)?(?:[\p{L}]+\s+){0,3}?beschließen\s*:|^\s*(?:[IVX\d]+\.\s*)?Petitum\b.*$/gimu)]
   let last: { index: number; length: number } | undefined = marks.length ? { index: marks[marks.length - 1]!.index!, length: marks[marks.length - 1]![0].length } : undefined
   if (!last) {
-    const req = [...text.matchAll(/Der Senat beantragt,?\s+die Bürgerschaft (?:wolle|möge)/g)].pop()
+    // Without a marker: the sentence that asks the Bürgerschaft to decide, or the request to the Senate itself.
+    const req = [
+      ...text.matchAll(/Der Senat beantragt,?\s+(?:die Bürgerschaft|der Bürgerschaft)/g),
+      ...text.matchAll(/Die Bürgerschaft wird gebeten/g),
+      ...text.matchAll(/Der Senat wird ersucht/g),
+    ].sort((a, b) => a.index! - b.index!).pop()
     if (req) last = { index: req.index!, length: 0 }
   }
   const petitum = last ? text.slice(last.index + last.length).trim() || null : null
