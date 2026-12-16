@@ -3,6 +3,8 @@
 import * as React from "react"
 import {
   ArrowLeft,
+  Bell,
+  BellRing,
   Building,
   Check,
   Bus,
@@ -39,6 +41,7 @@ import { TOPIC_ICON } from "@/components/item-icon"
 import { StatusBadge } from "@/components/status-badge"
 import { VoteChip } from "@/components/vote-chips"
 import { useApp } from "@/components/providers"
+import { useWatchList } from "@/lib/watch"
 
 type SourceView = {
   url: string
@@ -302,6 +305,20 @@ function Contacts({ c }: { c: ContactBlock }) {
   )
 }
 
+/** "Beobachten": follow a matter on this device; new replies or decisions then show under Profil. */
+function FollowButton({ view }: { view: DetailView }) {
+  const { m } = useApp()
+  const { isWatched, toggle } = useWatchList()
+  if (!view.follow) return null
+  const on = isWatched(view.ref.id)
+  return (
+    <Button variant={on ? "secondary" : "outline"} className="min-h-11 w-full" onClick={() => toggle(view.ref.id, view.title, view.follow!.count)} aria-pressed={on}>
+      {on ? <BellRing aria-hidden /> : <Bell aria-hidden />}
+      {on ? m.followOn : m.followOff}
+    </Button>
+  )
+}
+
 /** The one bottom sheet (PRD): renders any DetailView; the official source opens inside it, the link out comes last. */
 export function DetailSheet({ view, onClose }: { view: DetailView | null; onClose: () => void }) {
   const { m, t } = useApp()
@@ -464,6 +481,8 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
               ) : null}
 
               {view.contacts ? <Contacts c={view.contacts} /> : null}
+
+              <FollowButton view={view} />
 
               {view.timeline?.length ? <Timeline steps={view.timeline} /> : null}
 
