@@ -154,7 +154,8 @@ async function saveHandbook(members: HandbookMember[]) {
 export async function ingestMandates(force = false) {
   // Still on Wikipedia: try the handbook once a day instead of once a week.
   const onWiki = (await db().select({ id: mandates.id }).from(mandates).where(sql`${mandates.source} = 'handbook'`).limit(1)).length === 0
-  const due = onWiki ? !(await triedWithin("representation:handbook", 24 * 3600 * 1000)) : await isStale("representation:mandates", 7 * 24 * 3600 * 1000)
+  // 20 h, not 24 h: the nightly run starts at the same minute each day, so "within 24 h" could skip it.
+  const due = onWiki ? !(await triedWithin("representation:handbook", 20 * 3600 * 1000)) : await isStale("representation:mandates", 7 * 24 * 3600 * 1000)
   if (!force && !due) {
     return { id: "representation:mandates", ok: true, skipped: true }
   }

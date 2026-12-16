@@ -4,7 +4,7 @@
 
 import { bezirkSlug, formatDate, type ContactBlock, type Localized } from "@workspace/shared-kernel"
 
-import { replierOf, type VorgangRow } from "./vorgang"
+import { replierOf, rootOf, type VorgangRow } from "./vorgang"
 
 type Row = VorgangRow & { sessions?: string[] | null }
 
@@ -55,7 +55,8 @@ export function contactsOf(group: Row[], opts: { title: string; status?: Localiz
     },
     askMps: Boolean(reply && !isBezirkOffice(reply.who!)),
     reference: [
-      `Betrifft: ${lead.number ? `Drucksache ${lead.number}, ` : ""}${bv}`,
+      // The matter's number, not a reply's ("22-2783", not "22-2783.1").
+      `Betrifft: ${lead.number ? `Drucksache ${rootOf(lead.number)}, ` : ""}${bv}`,
       opts.title,
       stand ? `Stand: ${stand}${lastDate ? ` (${formatDate(lastDate).de})` : ""}` : null,
     ]
