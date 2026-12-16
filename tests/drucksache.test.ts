@@ -44,3 +44,13 @@ test("Petitum of Senatsanträge: numbered heading, or 'Der Senat beantragt, die 
   const b = readPaperText(head + "Der Senat beantragt, die Bürgerschaft wolle das aus der Anlage ersichtliche Gesetz beschließen.\nAnlage")
   assert.match(b.petitum!, /^Der Senat beantragt/)
 })
+
+test("Petitum after 'möge daher beschließen:' and, without a marker, from 'Der Senat wird ersucht'", async () => {
+  const { readPaperText } = await import("../packages/domains/parliament/src/drucksache")
+  const head = "BÜRGERSCHAFT DER FREIEN UND HANSESTADT HAMBURG Drucksache 23/5380\n23. Wahlperiode 16.09.26\nAntrag\nBetr.: Plan B für die Köhlbrandquerung\nDie Köhlbrandbrücke ist wichtig.\n"
+  const a = readPaperText(head + "Die Bürgerschaft möge daher beschließen:\nDer Senat wird ersucht,\n1. eine Entlastungsbrücke zu prüfen;")
+  assert.match(a.petitum!, /^Der Senat wird ersucht,\n1\. eine Entlastungsbrücke/)
+  const b = readPaperText(head + "Der Senat wird ersucht,\n1. eine Entlastungsbrücke zu prüfen;\n2. bis zum 31. März 2027 zu berichten.")
+  assert.match(b.petitum!, /^Der Senat wird ersucht,/)
+  assert.match(b.reasons, /Die Köhlbrandbrücke ist wichtig\./)
+})
