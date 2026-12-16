@@ -8,6 +8,7 @@
     "./schema": "./src/schema.ts",
     "./ingest": "./src/ingest.ts",
     "./matters": "./src/matters.ts",
+    "./meetings": "./src/meetings.ts",
     "./draft-eval": "./src/draft-eval.ts"
   },
   "scripts": {

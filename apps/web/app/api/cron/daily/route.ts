@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { ingestBezirke, ingestStreets } from "@workspace/area/ingest"
 import { draftNewKinds, draftNewPapers, refreshVisitedFeeds } from "@workspace/decisions/ingest"
+import { ingestMeetings } from "@workspace/decisions/meetings"
 import { draftMatters } from "@workspace/decisions/matters"
 import { ingestGrants } from "@workspace/funding/ingest"
 import { ingestDipas, ingestHearings, ingestVolk } from "@workspace/participation/ingest"
@@ -27,6 +28,7 @@ const STEPS: [string, () => Promise<unknown>][] = [
   ["parliament:results", () => parseProtocols()],
   ["parliament:papers", () => fetchPapers()],
   ["decisions:feeds", () => refreshVisitedFeeds()],
+  ["decisions:meetings", () => ingestMeetings({ budgetMs: 45_000 })],
   ["funding:grants", () => ingestGrants()],
   ["projects:drafts", () => draftNewProjects()],
   ["decisions:kinds", () => draftNewKinds()],

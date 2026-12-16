@@ -5,6 +5,8 @@ import { ingestBezirke, ingestStreets } from "@workspace/area/ingest"
 import { ingestGrants } from "@workspace/funding/ingest"
 import { ingestDipas, ingestHearings, ingestVolk } from "@workspace/participation/ingest"
 import { draftNewKinds, draftNewPapers } from "@workspace/decisions/ingest"
+import { ingestMeetings } from "@workspace/decisions/meetings"
+import { bezirkSlug } from "@workspace/shared-kernel"
 import { draftNewProjects, ingestBaustellen, ingestBplaene } from "@workspace/projects/ingest"
 import { ingestMandates } from "@workspace/representation/ingest"
 import { isStale, markTried, triedWithin } from "@workspace/db/ops"
@@ -37,6 +39,11 @@ export const SOURCES = {
  * The visitor never waits; a failing source is retried at most every 15 minutes.
  * This is also how a fresh deployment fills its database: the first visit loads the data.
  */
+/** Upcoming meetings of one Bezirk (calendar + agendas), refreshed when someone from there looks. */
+export function meetingsSource(bezirk: string): Source {
+  return { id: `decisions:meetings:${bezirkSlug(bezirk)}`, maxAge: DAY, run: () => ingestMeetings({ bezirke: [bezirk], budgetMs: 40_000 }) }
+}
+
 export function refreshInBackground(...sources: Source[]) {
   after(async () => {
     for (const s of sources) {

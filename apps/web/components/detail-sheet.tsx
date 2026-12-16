@@ -245,13 +245,22 @@ function Contacts({ c }: { c: ContactBlock }) {
         <div className="flex flex-col gap-1 border-t pt-3">
           <p className="text-xs text-muted-foreground">{m.askCouncil}</p>
           <p className="font-medium">{c.council.committee ?? c.council.name}</p>
-          <p className="text-xs text-muted-foreground">
-            {c.council.last ? `${m.askLast} ${t(formatDate(c.council.last))} · ` : ""}
-            {m.askQuestionTime}
-          </p>
+          {c.council.last ? <p className="text-xs text-muted-foreground">{`${m.askLast} ${t(formatDate(c.council.last))}`}</p> : null}
+          {c.council.next ? (
+            <div className="mt-1 rounded-lg bg-stage-underway-bg p-2">
+              <p className="text-xs font-semibold text-stage-underway">{c.council.next.onAgenda ? m.askOnAgenda : m.askNext}</p>
+              <p className="font-medium">{c.council.next.body}</p>
+              <p className="text-sm">
+                {t(formatDate(c.council.next.date))}
+                {c.council.next.time ? `, ${c.council.next.time} Uhr` : ""}
+              </p>
+              {c.council.next.place ? <p className="text-xs text-muted-foreground">{c.council.next.place}</p> : null}
+            </div>
+          ) : null}
+          <p className="text-xs text-muted-foreground">{m.askQuestionTime}</p>
           <Button asChild variant="outline" className="mt-1 min-h-11 justify-between">
-            <a href={c.council.calendar} target="_blank" rel="noreferrer">
-              {m.askCalendar}
+            <a href={c.council.next?.url ?? c.council.calendar} target="_blank" rel="noreferrer">
+              {c.council.next ? m.askAgenda : m.askCalendar}
               <ExternalLink aria-hidden />
             </a>
           </Button>

@@ -85,3 +85,24 @@ export const draftEvals = decisions.table("draft_evals", {
   startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
   finishedAt: timestamp("finished_at", { withTimezone: true }),
 })
+
+/**
+ * Upcoming meetings of the Bezirksversammlungen and their committees, from bv-hh.de's calendar and meeting
+ * pages: date, time, place and the Drucksachen on the agenda. Used for "Wen kann ich dazu fragen?".
+ */
+export const meetings = decisions.table(
+  "meetings",
+  {
+    id: text("id").primaryKey(), // bv-hh meeting URL
+    bezirk: text("bezirk").notNull(),
+    date: text("date").notNull(), // ISO day
+    time: text("time"), // "18:00"
+    title: text("title").notNull(), // "Sitzung des Regionalausschusses …"
+    place: text("place"),
+    /** Drucksachen on the public agenda ("22-2661"). */
+    agenda: text("agenda").array().default([]).notNull(),
+    /** Last read of the meeting page; null while only seen in the calendar. */
+    readAt: timestamp("read_at", { withTimezone: true }),
+  },
+  (t) => [index("meetings_bezirk_date_idx").on(t.bezirk, t.date), index("meetings_agenda_idx").using("gin", t.agenda)]
+)
