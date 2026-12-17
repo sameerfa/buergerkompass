@@ -52,6 +52,9 @@ test("card: open until the legal deadline, lists from the initiators, no figures
   assert.match(i.view.status!.label.de, /längstens bis 3\. Jan/)
   assert.equal(i.view.action?.url, "https://www.vetorecht.de/vetorecht-in-hamburg/")
   assert.doesNotMatch(JSON.stringify(i), /\d\.\d{3} Unterschriften gesammelt/)
+  // "Worum geht's?" is the cause, marked as the initiators' view; how a Volksinitiative works moves to the details.
+  assert.match(i.view.about!.de, /Einspruch.*So beschreiben es die Initiatoren\./s)
+  assert.ok(i.view.facts.some((f) => f.label.de === "Was ist das?" && /erste Stufe/.test(f.value.de)))
   const later = volkItem(row, new Date("2027-01-10T12:00:00Z"))
   assert.equal(later.ongoing, false)
   assert.equal(later.view.action, undefined)

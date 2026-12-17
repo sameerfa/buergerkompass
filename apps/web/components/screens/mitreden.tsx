@@ -32,15 +32,16 @@ export function MitredenScreen() {
                     {s.view.status ? <p className="text-[13px] font-semibold text-primary">{t(s.view.status.label)}</p> : null}
                     <h3 className="text-lg leading-snug">{t(s.short) || s.view.title}</h3>
                     {s.sub ? <p className="text-sm text-muted-foreground">{t(s.sub)}</p> : null}
-                    <div className="flex gap-2 pt-1">
+                    {/* Stacked: the action labels are long ("Unterschriftenliste bei den Initiatoren") and must never push "Details" off screen. */}
+                    <div className="flex flex-col gap-2 pt-1">
                       {s.view.action ? (
-                        <Button asChild className="min-h-11 flex-1 rounded-full">
+                        <Button asChild className="h-auto min-h-11 w-full rounded-full py-2.5 whitespace-normal">
                           <a href={s.view.action.url} target="_blank" rel="noreferrer">
                             {t(s.view.action.label)}
                           </a>
                         </Button>
                       ) : null}
-                      <Button variant="outline" className="min-h-11 rounded-full" onClick={() => openSheet(s.view)}>
+                      <Button variant="outline" className="min-h-11 w-full rounded-full" onClick={() => openSheet(s.view)}>
                         {m.details}
                       </Button>
                     </div>

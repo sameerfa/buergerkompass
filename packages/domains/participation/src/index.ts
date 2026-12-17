@@ -296,6 +296,27 @@ const INITIATORS: Record<number, string> = {
   70: "https://www.vetorecht.de/vetorecht-in-hamburg/",
 }
 
+/**
+ * What each initiative wants, in the initiators' own terms (marked as such), so "Worum geht's?" is about
+ * the cause, not about how a Volksinitiative works. Editorial, checked against the initiators' page.
+ */
+const AIMS: Record<number, { about: Localized; source: string }> = {
+  69: {
+    about: {
+      de: "Die Initiatoren wollen, dass Wahlberechtigte gegen jedes Gesetz der Bürgerschaft Einspruch erheben können: Kommen in drei Monaten genug Unterschriften zusammen, soll ein Volksentscheid über das Gesetz folgen. Bisher geht das nur bei Änderungen der Verfassung und des Wahlrechts. Dafür soll die Landesverfassung geändert werden. So beschreiben es die Initiatoren.",
+      en: "The initiators want eligible voters to be able to object to any law passed by the Bürgerschaft: if enough signatures come together within three months, a referendum on the law should follow. So far this is only possible for changes to the constitution and the electoral law. The state constitution would be changed for this. This is how the initiators describe it.",
+    },
+    source: "https://www.vetorecht.de/vetorecht-in-hamburg/",
+  },
+  70: {
+    about: {
+      de: "Die Initiatoren wollen eine von SPD, GRÜNEN und CDU geplante Änderung des Volksabstimmungsgesetzes verhindern, die es nach ihrer Darstellung schwerer machen würde, Volksentscheide zu gewinnen. Außerdem soll der Senat bei Volksabstimmungen neutral bleiben müssen wie bei Wahlen und nicht mit Steuergeld gegen eine Initiative werben dürfen. Dafür soll die Landesverfassung geändert werden. So beschreiben es die Initiatoren.",
+      en: "The initiators want to stop a change to the referendum law planned by SPD, GREENS and CDU, which in their view would make referendums harder to win. They also want the Senate to stay neutral in referendums, as in elections, and not campaign against an initiative with tax money. The state constitution would be changed for this. This is how the initiators describe it.",
+    },
+    source: "https://www.vetorecht.de/vetorecht-in-hamburg/",
+  },
+}
+
 const STAGE: Record<string, Localized> = {
   initiative: { de: "Volksinitiative", en: "Citizens' initiative" },
   begehren: { de: "Volksbegehren", en: "Petition for a referendum" },
@@ -366,6 +387,12 @@ export function volkItem(r: VolkRow, now = new Date()): ListItem {
   }
   if (r.remark) facts.push({ label: { de: "Vermerk des Landeswahlamts", en: "Note of the electoral office" }, value: same(r.remark) })
   facts.push({ label: { de: "Stand der amtlichen Übersicht", en: "Official overview as of" }, value: formatDate(r.stand) })
+  // The cause first; how this stage works goes to "Alle Details".
+  const aims = AIMS[r.no]
+  if (aims) {
+    facts.push({ label: { de: "Was ist das?", en: "What is this?" }, value: about })
+    about = aims.about
+  }
   const lists = INITIATORS[r.no]
   const view: DetailView = {
     ref: { domain: "participation", id: `volk:${r.no}` },

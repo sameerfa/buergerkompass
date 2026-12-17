@@ -79,6 +79,7 @@ export const messages = {
     runningBezirk: "Läuft in deinem Bezirk",
     runningCity: "Läuft in Hamburg",
     allItems: (n: number) => `Alle ${n} Vorgänge mit Filtern`,
+    allWithFilters: (n: number) => `Alle ${n} · Filter`,
     backOverview: "Zur Übersicht",
     stageWord: { planned: "Geplant", underway: "Läuft gerade", done: "Fertig" },
     joinCount: (a: number, b: number) =>
@@ -352,6 +353,7 @@ export const messages = {
     runningBezirk: "Under way in your district",
     runningCity: "Under way in Hamburg",
     allItems: (n: number) => `All ${n} items, with filters`,
+    allWithFilters: (n: number) => `All ${n} · filters`,
     backOverview: "Back to overview",
     stageWord: { planned: "Planned", underway: "Under way", done: "Done" },
     joinCount: (a: number, b: number) =>
