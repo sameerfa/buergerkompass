@@ -1,5 +1,6 @@
 "use client"
 
+import { Info } from "lucide-react"
 import type { ListItem, Stage, Step } from "@workspace/shared-kernel"
 
 import { cn } from "@workspace/ui/lib/utils"
@@ -41,28 +42,56 @@ function stepWord(item: ListItem, m: ReturnType<typeof useApp>["m"]): string | n
   return null
 }
 
+/** First sentence of a text, for the info card when there is no "Was heißt das für dich?". */
+function firstSentence(text: string): string {
+  const m = text.match(/^.*?[.!?](?=\s|$)/s)
+  return (m ? m[0] : text).trim()
+}
+
 /**
- * "Neu seit …" card (design E): what happened in red, one sentence on what it is about, where it stands.
- * Fixed width so the next card peeks in from the right and invites a swipe.
+ * "Neu seit …" card (design E, card types agreed 17.12.2026). Fixed size so the next card peeks in; the
+ * bottom line always says something:
+ * 1. a matter on its way to a decision: the four-step bar and the step in words;
+ * 2. decided: the bar up to "Entschieden", in bold;
+ * 3. info from the office (no step, no stage): its own quieter tone, the sentence for you, "Nur zur Info";
+ * 4. question and answer: who asked and that it is answered (the sub line).
  */
 export function NewsCard({ item }: { item: ListItem }) {
   const { t, m, openSheet } = useApp()
   const v = item.view
   const event = v.status?.label ? t(v.status.label) : t(v.kind)
+  const open = () => openSheet({ ...v, stage: v.stage ?? item.stage, topics: v.topics ?? item.topics, step: v.step ?? item.step })
+  const title = t(item.short) || v.title
+  const base =
+    "flex h-40 w-72 shrink-0 snap-start flex-col gap-2 rounded-2xl border p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+
+  if (!item.step && !item.stage) {
+    const line = v.forYou ? t(v.forYou) : v.about ? firstSentence(t(v.about)) : null
+    return (
+      <button type="button" onClick={open} className={cn(base, "bg-secondary")}>
+        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground">
+          <Info aria-hidden className="size-3.5 shrink-0" />
+          <span className="line-clamp-1">{event}</span>
+        </span>
+        <span className="line-clamp-2 font-heading text-[17px] leading-snug font-semibold">{title}</span>
+        {line ? <span className="line-clamp-2 flex-1 text-sm leading-snug text-foreground/80">{line}</span> : <span className="flex-1" />}
+        <span className="text-xs text-muted-foreground">{m.infoOnly}</span>
+      </button>
+    )
+  }
+
   const bar = barOf(item.step, item.stage)
-  const word = stepWord(item, m)
+  const word = item.step === "fragen" ? null : stepWord(item, m)
   return (
-    <button
-      type="button"
-      onClick={() => openSheet({ ...v, stage: v.stage ?? item.stage, topics: v.topics ?? item.topics, step: v.step ?? item.step })}
-      className="flex h-40 w-72 shrink-0 snap-start flex-col gap-2 rounded-2xl border bg-card p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-    >
+    <button type="button" onClick={open} className={cn(base, "bg-card")}>
       <span className="line-clamp-1 text-[13px] font-semibold text-primary">{event}</span>
-      <span className="line-clamp-3 flex-1 font-heading text-lg leading-snug font-semibold">{t(item.short) || v.title}</span>
-      {word ? (
+      <span className="line-clamp-3 flex-1 font-heading text-lg leading-snug font-semibold">{title}</span>
+      {item.step === "fragen" ? (
+        item.sub ? <span className="line-clamp-1 text-[13px] text-muted-foreground">{t(item.sub)}</span> : null
+      ) : word ? (
         <span className="flex items-center gap-2.5 text-[13px] text-muted-foreground">
           {bar ? <StepBar filled={bar} /> : null}
-          {word}
+          <span className={item.step === "entschieden" ? "font-semibold text-foreground" : undefined}>{word}</span>
         </span>
       ) : null}
     </button>
