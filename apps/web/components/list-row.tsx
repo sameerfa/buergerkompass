@@ -30,7 +30,7 @@ export function ListRow({ item, mapTag = false }: { item: ListItem; mapTag?: boo
       <button
         type="button"
         className="min-h-14 w-full text-left"
-        onClick={() => openSheet({ ...v, stage: v.stage ?? item.stage, topics: v.topics ?? item.topics })}
+        onClick={() => openSheet({ ...v, stage: v.stage ?? item.stage, topics: v.topics ?? item.topics, step: v.step ?? item.step })}
       >
         <ItemMedia>
           {v.ref.domain === "representation" ? (

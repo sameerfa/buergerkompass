@@ -23,6 +23,7 @@ import {
   Navigation,
   Sparkles,
   Users,
+  X,
   type LucideIcon,
 } from "lucide-react"
 import { formatDate, TOPIC_LABEL, type ContactBlock, type DetailView, type Localized, type Stage, type TimelineStep } from "@workspace/shared-kernel"
@@ -37,6 +38,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@workspace/ui/components/drawer"
+import { barOf } from "@/components/home-cards"
 import { TOPIC_ICON } from "@/components/item-icon"
 import { StatusBadge } from "@/components/status-badge"
 import { VoteChip } from "@/components/vote-chips"
@@ -87,18 +89,6 @@ const DETAIL_ONLY = new Set([
 const MAX_TILES = 4
 const TILE_MAX_CHARS = 40
 
-const STEPS: Stage[] = ["planned", "underway", "done"]
-const STEP_FILL: Record<Stage, string> = {
-  planned: "bg-stage-planned-dot",
-  underway: "bg-stage-underway-dot",
-  done: "bg-stage-done-dot",
-}
-const STEP_TEXT: Record<Stage, string> = {
-  planned: "text-stage-planned",
-  underway: "text-stage-underway",
-  done: "text-stage-done",
-}
-
 function TopicTag({ topic }: { topic: keyof typeof TOPIC_ICON }) {
   const { t } = useApp()
   const Icon = TOPIC_ICON[topic]
@@ -110,25 +100,46 @@ function TopicTag({ topic }: { topic: keyof typeof TOPIC_ICON }) {
   )
 }
 
-/** Where a project stands, as three steps instead of a sentence. */
-function StageSteps({ stage }: { stage: Stage }) {
+/** Where the matter stands, on the same four steps as the cards on the home screen. */
+function StandBar({ filled }: { filled: number }) {
   const { m } = useApp()
-  const at = STEPS.indexOf(stage)
+  const labels = [m.step.gefordert, m.step.beratung, m.step.entschieden, m.stepDone]
   return (
-    <div role="img" aria-label={m.stepsAria(m.legend[stage])} className="flex flex-col gap-1.5">
-      <div className="flex gap-1.5">
-        {STEPS.map((s, i) => (
-          <span key={s} className={`h-1.5 flex-1 rounded-full ${i <= at ? STEP_FILL[stage] : "bg-secondary"}`} />
+    <section role="img" aria-label={m.standAria(labels[filled - 1]!, filled)} className="flex flex-col gap-2">
+      <div className="grid grid-cols-4 gap-1">
+        {labels.map((l, i) => (
+          <span key={l} className={i < filled ? "h-1.5 rounded-full bg-foreground" : "h-1.5 rounded-full bg-border"} />
         ))}
       </div>
-      <div className="flex justify-between text-xs text-muted-foreground">
-        {STEPS.map((s) => (
-          <span key={s} className={s === stage ? `font-semibold ${STEP_TEXT[stage]}` : undefined}>
-            {m.legend[s]}
+      <div className="grid grid-cols-4 gap-1 text-xs text-muted-foreground">
+        {labels.map((l, i) => (
+          <span key={l} className={i === filled - 1 ? "font-semibold text-foreground" : undefined}>
+            {l}
           </span>
         ))}
       </div>
-    </div>
+    </section>
+  )
+}
+
+/** The next public meeting that deals with the matter: date, body, place. */
+function NextMeeting({ next }: { next: NonNullable<NonNullable<ContactBlock["council"]>["next"]> }) {
+  const { m, t } = useApp()
+  return (
+    <a href={next.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl border bg-card p-3.5">
+      <CalendarDays aria-hidden className="size-6 shrink-0" strokeWidth={1.75} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="font-semibold">
+          {next.onAgenda ? m.askOnAgenda : m.askNext}: {next.body}
+        </span>
+        <span className="text-sm text-muted-foreground">
+          {t(formatDate(next.date))}
+          {next.time ? `, ${next.time} Uhr` : ""}
+          {next.place ? ` · ${next.place}` : ""}
+        </span>
+      </span>
+      <ExternalLink aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    </a>
   )
 }
 
@@ -249,17 +260,6 @@ function Contacts({ c }: { c: ContactBlock }) {
           <p className="text-xs text-muted-foreground">{m.askCouncil}</p>
           <p className="font-medium">{c.council.committee ?? c.council.name}</p>
           {c.council.last ? <p className="text-xs text-muted-foreground">{`${m.askLast} ${t(formatDate(c.council.last))}`}</p> : null}
-          {c.council.next ? (
-            <div className="mt-1 rounded-lg bg-stage-underway-bg p-2">
-              <p className="text-xs font-semibold text-stage-underway">{c.council.next.onAgenda ? m.askOnAgenda : m.askNext}</p>
-              <p className="font-medium">{c.council.next.body}</p>
-              <p className="text-sm">
-                {t(formatDate(c.council.next.date))}
-                {c.council.next.time ? `, ${c.council.next.time} Uhr` : ""}
-              </p>
-              {c.council.next.place ? <p className="text-xs text-muted-foreground">{c.council.next.place}</p> : null}
-            </div>
-          ) : null}
           <p className="text-xs text-muted-foreground">{m.askQuestionTime}</p>
           <Button asChild variant="outline" className="mt-1 min-h-11 justify-between">
             <a href={c.council.next?.url ?? c.council.calendar} target="_blank" rel="noreferrer">
@@ -312,7 +312,7 @@ function FollowButton({ view }: { view: DetailView }) {
   if (!view.follow) return null
   const on = isWatched(view.ref.id)
   return (
-    <Button variant={on ? "secondary" : "outline"} className="min-h-11 w-full" onClick={() => toggle(view.ref.id, view.title, view.follow!.count)} aria-pressed={on}>
+    <Button variant={on ? "secondary" : "default"} className="min-h-12 flex-1 rounded-full" onClick={() => toggle(view.ref.id, view.title, view.follow!.count)} aria-pressed={on}>
       {on ? <BellRing aria-hidden /> : <Bell aria-hidden />}
       {on ? m.followOn : m.followOff}
     </Button>
@@ -338,6 +338,7 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
 
   const link = view?.officialLink
   const facts = view?.facts ?? []
+  const bar = view ? barOf(view.step, view.stage) : null
   const tiles = facts.filter((f) => !DETAIL_ONLY.has(f.label.de) && t(f.value).length <= TILE_MAX_CHARS).slice(0, MAX_TILES)
   const rest = facts.filter((f) => !tiles.includes(f))
   const browserButton = link ? (
@@ -425,17 +426,17 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
           </>
         ) : view ? (
           <>
-            <DrawerHeader className="gap-2 text-left!">
-              {view.topics?.[0] ? <TopicTag topic={view.topics[0]} /> : null}
-              {view.stage && !view.timeline ? <StageSteps stage={view.stage} /> : null}
-              <DrawerDescription className="pt-1">{t(view.kind)}</DrawerDescription>
-              <DrawerTitle className="text-2xl leading-tight">{view.title}</DrawerTitle>
-              {view.status || view.badges?.length ? (
-                <div className="flex flex-wrap gap-2">
-                  {view.status ? <StatusBadge tone={view.status.tone}>{t(view.status.label)}</StatusBadge> : null}
-                  {view.badges?.includes("grant") ? <StatusBadge tone="grant">{m.grantBadge}</StatusBadge> : null}
-                </div>
-              ) : null}
+            <DrawerHeader className="relative gap-2 pr-14 text-left!">
+              <Button variant="ghost" size="icon" aria-label={m.sheetClose} onClick={onClose} className="absolute top-2 right-2 size-11 rounded-full">
+                <X aria-hidden />
+              </Button>
+              {view.status ? <p className="text-[13px] font-semibold text-primary">{t(view.status.label)}</p> : null}
+              <DrawerTitle className="text-[1.6rem] leading-tight">{view.title}</DrawerTitle>
+              <DrawerDescription>
+                {t(view.kind)}
+                {view.topics?.[0] ? ` · ${t(TOPIC_LABEL[view.topics[0]].long)}` : ""}
+              </DrawerDescription>
+              {view.badges?.includes("grant") ? <StatusBadge tone="grant">{m.grantBadge}</StatusBadge> : null}
             </DrawerHeader>
 
             <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto px-4 pb-2 text-sm">
@@ -447,7 +448,12 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
                 </Button>
               ) : null}
 
-              {view.about ? <p className="text-base leading-relaxed">{t(view.about)}</p> : null}
+              {view.about ? (
+                <section className="flex flex-col gap-1">
+                  <h3 className="text-lg">{m.sheetAbout}</h3>
+                  <p className="text-base leading-relaxed">{t(view.about)}</p>
+                </section>
+              ) : null}
 
               {tiles.length ? (
                 <dl className="grid grid-cols-2 gap-2">
@@ -465,11 +471,15 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
               ) : null}
 
               {view.forYou ? (
-                <section className="rounded-xl bg-stage-underway-bg p-3">
-                  <h3 className="mb-0.5 text-sm font-semibold text-stage-underway">{view.forYouLabel ? t(view.forYouLabel) : m.sheetForYou}</h3>
+                <section className="rounded-2xl border bg-card p-4">
+                  <h3 className="mb-1 text-lg text-primary">{view.forYouLabel ? t(view.forYouLabel) : m.sheetForYou}</h3>
                   <p className="text-base leading-relaxed">{t(view.forYou)}</p>
                 </section>
               ) : null}
+
+              {bar ? <StandBar filled={bar} /> : null}
+
+              {view.contacts?.council?.next ? <NextMeeting next={view.contacts.council.next} /> : null}
 
               {view.votes ? <Votes votes={view.votes} /> : null}
 
@@ -481,8 +491,6 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
               ) : null}
 
               {view.contacts ? <Contacts c={view.contacts} /> : null}
-
-              <FollowButton view={view} />
 
               {view.timeline?.length ? <Timeline steps={view.timeline} /> : null}
 
@@ -533,20 +541,25 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
               ) : null}
             </div>
 
-            <DrawerFooter>
-              {link ? (
-                <Button asChild className="min-h-12 w-full">
-                  <a href={link.url} target="_blank" rel="noreferrer">
-                    {m.link[link.owner]}
-                    {link.pdf ? ` · ${m.pdf}` : ""}
-                    <ExternalLink aria-hidden />
-                  </a>
-                </Button>
-              ) : null}
-              <Button variant="ghost" className="min-h-11" onClick={onClose}>
-                {m.sheetClose}
-              </Button>
-            </DrawerFooter>
+            {view.follow || link ? (
+              <DrawerFooter className="flex-row gap-2 border-t">
+                <FollowButton view={view} />
+                {link ? (
+                  link.pdf ? (
+                    <Button asChild variant={view.follow ? "outline" : "default"} className={view.follow ? "min-h-12 rounded-full" : "min-h-12 flex-1 rounded-full"}>
+                      <a href={link.url} target="_blank" rel="noreferrer">
+                        {m.sheetSource}
+                        <ExternalLink aria-hidden />
+                      </a>
+                    </Button>
+                  ) : (
+                    <Button variant={view.follow ? "outline" : "default"} className={view.follow ? "min-h-12 rounded-full" : "min-h-12 flex-1 rounded-full"} onClick={() => openSource(view)}>
+                      {m.sheetSource}
+                    </Button>
+                  )
+                ) : null}
+              </DrawerFooter>
+            ) : null}
           </>
         ) : null}
       </DrawerContent>

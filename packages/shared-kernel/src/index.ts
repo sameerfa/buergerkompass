@@ -132,6 +132,8 @@ export type DetailView = {
   next?: Localized
   /** "Wen kann ich dazu fragen?" */
   contacts?: ContactBlock
+  /** Where the matter stands on the four-step bar; set by the list that opens the sheet. */
+  step?: Step
   /** Matters that can be followed on the device ("Beobachten"): papers in the matter now. */
   follow?: { count: number }
   /** Labels phrased as plain questions. */

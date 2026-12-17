@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { contactsOf, isBezirkOffice, lastSession } from "../packages/domains/decisions/src/contacts"
+import { contactsOf, isBezirkOffice, isTrafficOrder, lastSession } from "../packages/domains/decisions/src/contacts"
 
 const row = (o: Partial<Parameters<typeof contactsOf>[0][number]>) => ({
   id: o.id ?? "x",
@@ -40,6 +40,16 @@ test("a matter of the Bezirk itself: the council, no Bürgerschaft MPs", () => {
   assert.equal(c.council?.last, undefined)
   const amt = contactsOf([...g, row({ number: "22-2000.1", title: "Neue Bänke – Stellungnahme des Bezirksamtes", publishedAt: new Date("2026-12-01") })], { title: "Neue Bänke im Stadtpark" })
   assert.equal(amt.askMps, false)
+})
+
+test("a traffic sign asked for, no reply yet: the police orders it, the council can only ask", () => {
+  const g = [row({ number: "22-2066", title: "Kurze Beine, kurzer Bremsweg: Tempo 30 im Herzen Winterhudes – Antrag", kind: "Antrag", publishedAt: new Date("2026-09-01") })]
+  const c = contactsOf(g, { title: "Tempo 30 im Herzen Winterhudes" })
+  assert.equal(c.decides?.who.de, "Polizei Hamburg (Straßenverkehrsbehörde)")
+  assert.match(c.decides!.note!.de, /Bezirksversammlung Hamburg-Nord kann sie beantragen/)
+  assert.equal(c.askMps, true)
+  assert.equal(isTrafficOrder("Neuer Zebrastreifen in der Von-Essen-Straße"), true)
+  assert.equal(isTrafficOrder("Kopfsteinpflaster glätten"), false)
 })
 
 test("helpers", () => {
