@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { CalendarClock, ChevronRight, Clock, MapPin, MessageCircle } from "lucide-react"
+import { ArrowLeft, CalendarClock, ChevronRight, Clock } from "lucide-react"
 import { addDaysIso, formatDate, todayIso, TOPIC_LABEL, TOPICS, type ListItem, type NextUp, type Scope, type Step, type TopicKey } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
@@ -16,7 +16,7 @@ import {
 } from "@workspace/ui/components/dropdown-menu"
 import { Empty, EmptyDescription, EmptyHeader } from "@workspace/ui/components/empty"
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
-import { AreaMap } from "@/components/area-map"
+import { JoinCard, NewsCard, Shelf } from "@/components/home-cards"
 import { TOPIC_ICON } from "@/components/item-icon"
 import { InfiniteRows, ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
@@ -43,7 +43,10 @@ const PERIODS: Period[] = ["30", "180", "365", "all"]
 /** In the "Alles" view each section shows this many, with a link to see the whole bucket. */
 const PREVIEW = 5
 /** "Neu seit deinem letzten Besuch" shows this many before "Alle anzeigen". */
-const NEW_PREVIEW = 3
+/** Cards in a swipeable row before "Alle anzeigen". */
+const SHELF_MAX = 10
+/** Without a last visit (first open), "neu" means the last two weeks. */
+const RECENT_DAYS = 14
 
 const CHIP =
   "h-10 min-h-11 flex-none gap-1.5 rounded-full border bg-card px-3.5 text-sm data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
@@ -61,7 +64,8 @@ export function ProjekteScreen() {
   })
   const [step, setStep] = React.useState<Bucket | "all">("all")
   const [period, setPeriod] = React.useState<Period>("365")
-  const [showAllNew, setShowAllNew] = React.useState(false)
+  // Overview first (design E); the full list with filters is one tap away.
+  const [showAll, setShowAll] = React.useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("thema"))
   const lastVisit = useLastVisit()
   const a = area!
   const { data, error, loading, stale, reload } = useScreen<Data>(`/api/screens/projekte?${areaQuery(a, { scope })}`)
@@ -78,7 +82,9 @@ export function ProjekteScreen() {
     ? [...items, ...(data?.papers ?? [])]
         .filter((i) => i.date && i.date > lastVisit && i.date <= today)
         .sort((x, y) => (y.date ?? "").localeCompare(x.date ?? ""))
-    : []
+    : [...items, ...(data?.papers ?? [])]
+        .filter((i) => i.date && i.date > addDaysIso(today, -RECENT_DAYS) && i.date <= today)
+        .sort((x, y) => (y.date ?? "").localeCompare(x.date ?? ""))
 
   // Each filter's counts follow the other filter, so a chip never promises items that aren't there.
   const ofTopic = (k: TopicKey | "all") => (k === "all" ? all : all.filter((i) => i.topics?.includes(k)))
@@ -92,76 +98,116 @@ export function ProjekteScreen() {
   const ladder = LADDER.filter((b) => b === step || stepCount(b) > 0)
 
   const join = joinData.data
-  const joinTotal = join ? join.live.length + join.plans.length : 0
   const open = (it: ListItem) => openSheet({ ...it.view, stage: it.view.stage ?? it.stage, topics: it.view.topics ?? it.topics })
 
-  return (
-    <div className="flex flex-col gap-4">
-      <h1 className="sr-only">{m.projTitle}</h1>
+  const running = all.filter((i) => ["umsetzung", "beratung"].includes(bucketOf(i)))
+  const live = join?.live ?? []
 
-      {/* Where + how far: one row instead of a title, a sentence and a dropdown. */}
-      <div className="flex items-center gap-2">
-        <p className="flex min-w-0 flex-1 items-center gap-1.5 font-semibold">
-          <MapPin aria-hidden className="size-4 shrink-0 text-primary" />
-          <span className="truncate">{a.street}</span>
-        </p>
-        <ToggleGroup
-          type="single"
-          value={scope}
-          aria-label={m.scopeAria}
-          onValueChange={(v) => v && setScope(v as Scope)}
-          className="rounded-xl bg-secondary p-1"
-          spacing={1}
-        >
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        <h1 className="text-[2rem] leading-tight">{m.tabs.projekte}</h1>
+        <div role="group" aria-label={m.scopeAria} className="flex gap-2">
           {SCOPES.map((s) => (
-            <ToggleGroupItem
+            <button
               key={s}
-              value={s}
-              aria-label={m.scope[s]}
-              className="min-h-11 rounded-lg px-2.5 text-sm text-muted-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm"
+              type="button"
+              aria-pressed={scope === s}
+              onClick={() => setScope(s)}
+              className={
+                scope === s
+                  ? "h-10 rounded-full bg-foreground px-4 text-sm font-semibold text-background"
+                  : "h-10 rounded-full border px-4 text-sm"
+              }
             >
-              {m.scopeShort[s]}
-            </ToggleGroupItem>
+              {s === "bezirk" ? a.bezirk : m.scope.city}
+            </button>
           ))}
-        </ToggleGroup>
+        </div>
       </div>
 
       {stale ? <StaleNote /> : null}
       {loading && !data ? <ScreenSkeleton /> : null}
       {error ? <ScreenError onRetry={reload} /> : null}
 
-      {data ? (
+      {data && !showAll ? (
         <>
-          {/* The one thing to act on comes first. Neutral: only counts, no project singled out. */}
-          {join && joinTotal > 0 ? (
-            <Link
-              href="/mitreden"
-              className="flex min-h-16 items-center gap-3 rounded-2xl bg-primary px-4 py-3 text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-            >
-              <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15">
-                <MessageCircle className="size-5" />
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-semibold">{m.joinCount(join.live.length, join.plans.length)}</span>
-                <span className="text-sm opacity-90">{m.joinCta}</span>
-              </span>
-              <ChevronRight aria-hidden className="size-5" />
-            </Link>
+          {fresh.length ? (
+            <section className="flex flex-col gap-2.5">
+              <div className="flex items-center gap-2">
+                <h2 className="text-xl">{lastVisit ? m.newSinceDay(t(formatDate(lastVisit, "dayShort"))) : m.newRecent}</h2>
+                <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-primary px-1.5 text-[13px] font-semibold text-primary-foreground tabular-nums">
+                  {fresh.length}
+                </span>
+              </div>
+              <Shelf label={m.newSince}>
+                {fresh.slice(0, SHELF_MAX).map((it) => (
+                  <NewsCard key={it.id} item={it} />
+                ))}
+              </Shelf>
+            </section>
           ) : null}
 
-          {/* Only when there is something new: no empty block for people who come back rarely. */}
-          {lastVisit && fresh.length ? (
-            <Section title={m.newSince} sub={m.newSinceSub(t(formatDate(lastVisit, "dayShort")))} hint={m.newHint} count={fresh.length}>
-              <ListRows items={showAllNew ? fresh : fresh.slice(0, NEW_PREVIEW)} mapTag />
-              {fresh.length > NEW_PREVIEW && !showAllNew ? (
-                <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => setShowAllNew(true)}>
-                  {m.showAll(fresh.length)}
-                  <ChevronRight aria-hidden />
-                </Button>
-              ) : null}
+          {live.length ? (
+            <section className="flex flex-col gap-2.5">
+              <div className="flex items-baseline justify-between">
+                <h2 className="text-xl">{m.joinCta}</h2>
+                <Link href="/mitreden" className="min-h-11 content-center text-sm text-muted-foreground">
+                  {m.showAll(live.length)}
+                </Link>
+              </div>
+              <Shelf label={m.joinCta}>
+                {live.slice(0, SHELF_MAX).map((it) => (
+                  <JoinCard key={it.id} item={it} />
+                ))}
+              </Shelf>
+            </section>
+          ) : null}
+
+          <Section title={scope === "city" ? m.runningCity : m.runningBezirk} count={running.length}>
+            {running.length ? (
+              <ListRows items={running.slice(0, PREVIEW)} />
+            ) : (
+              <p className="text-sm text-muted-foreground">{m.empty}</p>
+            )}
+            <Button variant="outline" className="min-h-11 self-start" onClick={() => setShowAll(true)}>
+              {m.allItems(all.length)}
+              <ChevronRight aria-hidden />
+            </Button>
+          </Section>
+
+          {data.nextUp.length ? (
+            <Section title={m.nextTitle}>
+              <ul className="flex flex-col">
+                {data.nextUp.slice(0, 3).map((n) => {
+                  const it = items.find((i) => i.id === n.ref)
+                  return (
+                    <li key={n.ref + n.date}>
+                      <button
+                        type="button"
+                        className="flex min-h-11 w-full items-start gap-2 py-1.5 text-left text-sm underline-offset-4 hover:underline"
+                        onClick={() => it && open(it)}
+                      >
+                        <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                        {t(n.text)}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
             </Section>
           ) : null}
 
+          <Stand iso={data.stand} />
+        </>
+      ) : null}
+
+      {data && showAll ? (
+        <>
+          <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => setShowAll(false)}>
+            <ArrowLeft aria-hidden />
+            {m.backOverview}
+          </Button>
           {/* Two filters, both visible: what it's about, then where it stands. */}
           <div className="flex flex-col gap-1.5">
             <p className="text-xs font-semibold text-muted-foreground">{m.topicTitle}</p>
@@ -233,30 +279,6 @@ export function ProjekteScreen() {
             </div>
           </div>
 
-          <AreaMap items={visible} home={{ lat: a.lat, lon: a.lon }} zoom={scope === "bezirk" ? 12 : 10.5} />
-
-          {data.nextUp.length ? (
-            <Section title={m.nextTitle}>
-              <ul className="flex flex-col">
-                {data.nextUp.slice(0, 3).map((n) => {
-                  const it = items.find((i) => i.id === n.ref)
-                  return (
-                    <li key={n.ref + n.date}>
-                      <button
-                        type="button"
-                        className="flex min-h-11 w-full items-start gap-2 py-1.5 text-left text-sm underline-offset-4 hover:underline"
-                        onClick={() => it && open(it)}
-                      >
-                        <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                        {t(n.text)}
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </Section>
-          ) : null}
-
           {total === 0 ? (
             <Empty className="border">
               <EmptyHeader>
@@ -270,7 +292,7 @@ export function ProjekteScreen() {
                 const list = inBucket(b)
                 return list.length ? (
                   <Section key={b} title={m.step[b]} hint={m.stepHint[b]} count={list.length}>
-                    <ListRows items={list.slice(0, PREVIEW)} mapTag />
+                    <ListRows items={list.slice(0, PREVIEW)} />
                     {list.length > PREVIEW ? (
                       <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => setStep(b)}>
                         {m.showAll(list.length)}
@@ -283,7 +305,7 @@ export function ProjekteScreen() {
             : (
               <Section title={m.step[step]} hint={m.stepHint[step]} count={visible.length}>
                 {visible.length ? (
-                  <InfiniteRows items={visible} mapTag />
+                  <InfiniteRows items={visible} />
                 ) : (
                   <Empty className="border">
                     <EmptyHeader>
