@@ -29,6 +29,8 @@ export function ProfilScreen() {
     <div className="flex flex-col gap-4">
       <ScreenHeader title={m.profileTitle} sub={m.profileSub} />
 
+      <Followed />
+
       <Card>
         <CardHeader>
           <CardDescription>{m.addressLabel}</CardDescription>
@@ -48,8 +50,6 @@ export function ProfilScreen() {
           </CardAction>
         </CardHeader>
       </Card>
-
-      <Followed />
 
       <Card>
         <CardHeader>
