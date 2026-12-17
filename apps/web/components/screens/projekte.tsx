@@ -99,9 +99,9 @@ export function ProjekteScreen() {
   const live = join?.live ?? []
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3">
-        <h1 className="text-[2rem] leading-tight">{m.tabs.projekte}</h1>
+        <h1 className="pr-14 text-[2rem] leading-tight">{m.tabs.projekte}</h1>
         <div role="group" aria-label={m.scopeAria} className="flex gap-2">
           {SCOPES.map((s) => (
             <button

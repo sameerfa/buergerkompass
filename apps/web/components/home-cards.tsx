@@ -55,7 +55,7 @@ export function NewsCard({ item }: { item: ListItem }) {
     <button
       type="button"
       onClick={() => openSheet({ ...v, stage: v.stage ?? item.stage, topics: v.topics ?? item.topics, step: v.step ?? item.step })}
-      className="flex h-44 w-72 shrink-0 snap-start flex-col gap-2 rounded-2xl border bg-card p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="flex h-40 w-72 shrink-0 snap-start flex-col gap-2 rounded-2xl border bg-card p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <span className="line-clamp-1 text-[13px] font-semibold text-primary">{event}</span>
       <span className="line-clamp-3 flex-1 font-heading text-lg leading-snug font-semibold">{t(item.short) || v.title}</span>
@@ -77,7 +77,7 @@ export function JoinCard({ item }: { item: ListItem }) {
     <button
       type="button"
       onClick={() => openSheet({ ...v, stage: v.stage ?? item.stage, topics: v.topics ?? item.topics, step: v.step ?? item.step })}
-      className="flex min-h-24 w-64 shrink-0 snap-start flex-col gap-1.5 rounded-2xl border border-foreground/80 p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="flex min-h-20 w-64 shrink-0 snap-start flex-col gap-1 rounded-2xl border border-foreground/80 p-3.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {v.status?.label ? <span className="line-clamp-1 text-[13px] font-semibold text-primary">{t(v.status.label)}</span> : null}
       <span className="line-clamp-3 text-[15px] leading-snug font-semibold">{t(item.short) || v.title}</span>
