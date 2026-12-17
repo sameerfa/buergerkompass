@@ -3,6 +3,7 @@ import { papersFor } from "@workspace/decisions"
 import { decisionsFor } from "@workspace/parliament"
 import { projectsFor } from "@workspace/projects"
 import { standOf } from "@workspace/db/ops"
+import type { ListItem } from "@workspace/shared-kernel"
 
 import { meetingsSource, refreshInBackground, SOURCES } from "@/lib/server/refresh"
 import { cached, handle, readArea } from "@/lib/server/http"
@@ -28,6 +29,12 @@ export async function GET(req: Request) {
       }),
       standOf("projects:"),
     ])
-    return cached({ items: projects.items, nextUp: projects.nextUp, papers: [...papers, ...parliament], stand: stand?.toISOString() ?? null }, stand ? undefined : 0)
+    return cached({ items: projects.items.map(markNear), nextUp: projects.nextUp, papers: [...papers, ...parliament].map(markNear), stand: stand?.toISOString() ?? null }, stand ? undefined : 0)
   })
+}
+
+/** There's no "In der Nähe" filter any more; what is near you is marked in the list instead. */
+function markNear(i: ListItem): ListItem {
+  if (i.scope !== "near" || i.view.badges?.includes("near")) return i
+  return { ...i, view: { ...i.view, badges: ["near", ...(i.view.badges ?? [])] } }
 }
