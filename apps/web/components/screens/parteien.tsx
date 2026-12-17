@@ -24,7 +24,7 @@ type BezirkData = { name: string; since: string | null; parties: string[]; topic
 type FactionVote = Vote | "mixed" | null
 type VoteRow = { item: ListItem; votes: Record<string, FactionVote>; own: string[] }
 type Data = { mps: ListItem[]; mpsList?: ListItem[]; topics: Group[]; bezirk: BezirkData | null; votes: Partial<Record<TopicKey, VoteRow[]>> | null }
-type Nearby = { items: ListItem[]; papers: ListItem[] }
+type Nearby = { topicCounts: Partial<Record<string, number>> }
 
 const ASK_URL = "https://www.abgeordnetenwatch.de"
 const CHIP =
@@ -35,12 +35,12 @@ export function ParteienScreen() {
   const a = area!
   const wk = a.wkBu
   const { data, error, loading, stale, reload } = useScreen<Data>(`/api/screens/parteien?${areaQuery(a)}`)
-  // Same request as Projekte "Mein Bezirk", so it's usually already cached.
-  const nearby = useScreen<Nearby>(`/api/screens/projekte?${areaQuery(a, { scope: "bezirk" })}`)
+  // The home overview carries the topic counts, so this is a small request.
+  const nearby = useScreen<Nearby>(`/api/screens/projekte/overview?${areaQuery(a, { scope: "bezirk" })}`)
   const [topic, setTopic] = React.useState<TopicKey>("wohnen")
   const current = data?.topics.find((g) => g.key === topic) ?? data?.topics[0]
   const nearbyCount = current
-    ? [...(nearby.data?.items ?? []), ...(nearby.data?.papers ?? [])].filter((i) => i.topics?.includes(current.key)).length
+    ? (nearby.data?.topicCounts?.[current.key] ?? 0)
     : 0
 
   return (

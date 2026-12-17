@@ -21,6 +21,7 @@ import { TOPIC_ICON } from "@/components/item-icon"
 import { InfiniteRows, ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
 import { ScreenError, ScreenSkeleton, StaleNote, Stand } from "@/components/screen-state"
+import type { Overview } from "@/lib/overview"
 import { useLastVisit } from "@/lib/use-since"
 import { areaQuery, useScreen } from "@/lib/use-screen"
 
@@ -45,8 +46,6 @@ const PREVIEW = 5
 /** "Neu seit deinem letzten Besuch" shows this many before "Alle anzeigen". */
 /** Cards in a swipeable row before "Alle anzeigen". */
 const SHELF_MAX = 10
-/** Without a last visit (first open), "neu" means the last two weeks. */
-const RECENT_DAYS = 14
 
 const CHIP =
   "h-10 min-h-11 flex-none gap-1.5 rounded-full border bg-card px-3.5 text-sm data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
@@ -68,7 +67,12 @@ export function ProjekteScreen() {
   const [showAll, setShowAll] = React.useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("thema"))
   const lastVisit = useLastVisit()
   const a = area!
-  const { data, error, loading, stale, reload } = useScreen<Data>(`/api/screens/projekte?${areaQuery(a, { scope })}`)
+  // Home: a slim overview (a few dozen items). The full list loads only when "Alle" is opened.
+  const ov = useScreen<Overview>(`/api/screens/projekte/overview?${areaQuery(a, { scope, ...(lastVisit ? { since: lastVisit } : {}) })}`)
+  const full = useScreen<Data>(showAll ? `/api/screens/projekte?${areaQuery(a, { scope })}` : null)
+  const cur = showAll ? full : ov
+  const { error, loading, stale, reload } = cur
+  const data = full.data
   const joinData = useScreen<JoinData>(`/api/screens/mitreden?${areaQuery(a)}`)
 
   // Running projects and plans in progress always show; the period filters papers and finished work.
@@ -76,15 +80,6 @@ export function ProjekteScreen() {
   const inPeriod = (i: ListItem) => !cutoff || i.ongoing || !i.date || i.date >= cutoff
   const items = data?.items ?? []
   const all = [...items, ...(data?.papers ?? [])].filter(inPeriod)
-  // Everything dated after your last visit (none on the very first visit), independent of the filters.
-  const today = todayIso()
-  const fresh = lastVisit
-    ? [...items, ...(data?.papers ?? [])]
-        .filter((i) => i.date && i.date > lastVisit && i.date <= today)
-        .sort((x, y) => (y.date ?? "").localeCompare(x.date ?? ""))
-    : [...items, ...(data?.papers ?? [])]
-        .filter((i) => i.date && i.date > addDaysIso(today, -RECENT_DAYS) && i.date <= today)
-        .sort((x, y) => (y.date ?? "").localeCompare(x.date ?? ""))
 
   // Each filter's counts follow the other filter, so a chip never promises items that aren't there.
   const ofTopic = (k: TopicKey | "all") => (k === "all" ? all : all.filter((i) => i.topics?.includes(k)))
@@ -97,10 +92,10 @@ export function ProjekteScreen() {
   const topics = TOPICS.filter((k) => k === topic || topicCount(k) > 0)
   const ladder = LADDER.filter((b) => b === step || stepCount(b) > 0)
 
+  const o = ov.data
   const join = joinData.data
   const open = (it: ListItem) => openSheet({ ...it.view, stage: it.view.stage ?? it.stage, topics: it.view.topics ?? it.topics, step: it.view.step ?? it.step })
 
-  const running = all.filter((i) => ["umsetzung", "beratung"].includes(bucketOf(i)))
   const live = join?.live ?? []
 
   return (
@@ -130,18 +125,18 @@ export function ProjekteScreen() {
       {loading && !data ? <ScreenSkeleton /> : null}
       {error ? <ScreenError onRetry={reload} /> : null}
 
-      {data && !showAll ? (
+      {o && !showAll ? (
         <>
-          {fresh.length ? (
+          {o.fresh.length ? (
             <section className="flex flex-col gap-2.5">
               <div className="flex items-center gap-2">
                 <h2 className="text-xl">{lastVisit ? m.newSinceDay(t(formatDate(lastVisit, "dayShort"))) : m.newRecent}</h2>
                 <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-primary px-1.5 text-[13px] font-semibold text-primary-foreground tabular-nums">
-                  {fresh.length}
+                  {o.freshCount}
                 </span>
               </div>
               <Shelf label={m.newSince}>
-                {fresh.slice(0, SHELF_MAX).map((it) => (
+                {o.fresh.slice(0, SHELF_MAX).map((it) => (
                   <NewsCard key={it.id} item={it} />
                 ))}
               </Shelf>
@@ -164,23 +159,23 @@ export function ProjekteScreen() {
             </section>
           ) : null}
 
-          <Section title={scope === "city" ? m.runningCity : m.runningBezirk} count={running.length}>
-            {running.length ? (
-              <ListRows items={running.slice(0, PREVIEW)} />
+          <Section title={scope === "city" ? m.runningCity : m.runningBezirk} count={o.runningCount}>
+            {o.running.length ? (
+              <ListRows items={o.running} />
             ) : (
               <p className="text-sm text-muted-foreground">{m.empty}</p>
             )}
             <Button variant="outline" className="min-h-11 self-start" onClick={() => setShowAll(true)}>
-              {m.allItems(all.length)}
+              {m.allItems(o.allCount)}
               <ChevronRight aria-hidden />
             </Button>
           </Section>
 
-          {data.nextUp.length ? (
+          {o.nextUp.length ? (
             <Section title={m.nextTitle}>
               <ul className="flex flex-col">
-                {data.nextUp.slice(0, 3).map((n) => {
-                  const it = items.find((i) => i.id === n.ref)
+                {o.nextUp.map((n) => {
+                  const it = o.nextUpItems.find((i) => i.id === n.ref)
                   return (
                     <li key={n.ref + n.date}>
                       <button
@@ -198,16 +193,18 @@ export function ProjekteScreen() {
             </Section>
           ) : null}
 
-          <Stand iso={data.stand} />
+          <Stand iso={o.stand} />
         </>
       ) : null}
 
-      {data && showAll ? (
+      {showAll ? (
         <>
           <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => setShowAll(false)}>
             <ArrowLeft aria-hidden />
             {m.backOverview}
           </Button>
+          {data ? (
+            <>
           {/* Two filters, both visible: what it's about, then where it stands. */}
           <div className="flex flex-col gap-1.5">
             <p className="text-xs font-semibold text-muted-foreground">{m.topicTitle}</p>
@@ -317,6 +314,8 @@ export function ProjekteScreen() {
             )}
 
           <Stand iso={data.stand} />
+            </>
+          ) : null}
         </>
       ) : null}
     </div>
