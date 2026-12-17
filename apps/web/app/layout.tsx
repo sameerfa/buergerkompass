@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next"
-import { Geist, Geist_Mono } from "next/font/google"
+import { Fraunces, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google"
 
 import "@workspace/ui/globals.css"
 import { Toaster } from "@workspace/ui/components/sonner"
@@ -8,9 +8,10 @@ import { AppProviders } from "@/components/providers"
 import { ThemeProvider } from "@/components/theme-provider"
 import { getLang } from "@/lib/i18n"
 
-// Theme fonts: Geist for headings and text, Geist Mono for numbers and file references.
-const sans = Geist({ subsets: ["latin"], variable: "--font-geist-sans", display: "swap" })
-const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" })
+// Theme fonts (design E): Fraunces for headings, IBM Plex Sans for text, Plex Mono for file numbers and amounts.
+const display = Fraunces({ subsets: ["latin"], weight: ["500", "600"], variable: "--font-display", display: "swap" })
+const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-body", display: "swap" })
+const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["500"], variable: "--font-code", display: "swap" })
 
 export const metadata: Metadata = {
   title: "Bürgerkompass",
@@ -36,7 +37,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html
       lang={lang}
       suppressHydrationWarning
-      className={`${sans.variable} ${mono.variable} font-sans antialiased`}
+      className={`${display.variable} ${sans.variable} ${mono.variable} font-sans antialiased`}
     >
       <body>
         <ThemeProvider>
