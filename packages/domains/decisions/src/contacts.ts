@@ -9,6 +9,17 @@ import { replierOf, rootOf, type VorgangRow } from "./vorgang"
 
 type Row = VorgangRow & { sessions?: string[] | null }
 
+/**
+ * Traffic signs and signals (Tempo 30, crossings, lights, parking and turning rules) are ordered by the
+ * Straßenverkehrsbehörde, in Hamburg the police (§ 45 StVO); a Bezirksversammlung can only ask for them.
+ */
+const TRAFFIC_ORDER =
+  /tempo[\s-]?(30|20|10)|geschwindigkeit|zebrastreifen|fußgängerüberweg|querungshilfe|ampel|lichtsignal|halteverbot|parkverbot|einbahn|verkehrszeichen|abbiege|schulweg.*sicher/i
+
+export function isTrafficOrder(title: string): boolean {
+  return TRAFFIC_ORDER.test(title)
+}
+
 /** "12.11.2026 · Regionalausschuss Barmbek-Uhlenhorst: …" → date and body. The newest across the papers. */
 export function lastSession(rows: Row[]): { date: string; body: string } | null {
   let best: { date: string; body: string } | null = null
@@ -57,7 +68,15 @@ export function contactsOf(group: Row[], opts: { title: string; status?: Localiz
         who: { de: reply.who!, en: reply.who! },
         note: replyDate ? { de: `Laut Stellungnahme vom ${formatDate(replyDate).de}`, en: `According to the reply of ${formatDate(replyDate).en}` } : undefined,
       }
-    : { who: { de: bv, en: bezirk ? `District council ${bezirk}` : "District council" } }
+    : sorted.some((r) => isTrafficOrder(r.title))
+      ? {
+          who: { de: "Polizei Hamburg (Straßenverkehrsbehörde)", en: "Hamburg Police (road traffic authority)" },
+          note: {
+            de: `Ordnet Verkehrszeichen an. Die ${bv} kann sie beantragen.`,
+            en: `Orders traffic signs. The district council can ask for them.`,
+          },
+        }
+      : { who: { de: bv, en: bezirk ? `District council ${bezirk}` : "District council" } }
   const session = lastSession(sorted)
   const lead = sorted.find((r) => r.number) ?? sorted[0]!
   const stand = opts.status ? opts.status.de : null
@@ -72,7 +91,7 @@ export function contactsOf(group: Row[], opts: { title: string; status?: Localiz
       calendar: bezirk ? `https://bv-hh.de/${bezirkSlug(bezirk)}/calendar` : "https://bv-hh.de",
       next: nextMeeting(sorted, (opts.meetings ?? []).filter((m) => m.bezirk === bezirk), session?.body ?? null) ?? undefined,
     },
-    askMps: Boolean(reply && !isBezirkOffice(reply.who!)),
+    askMps: reply ? !isBezirkOffice(reply.who!) : sorted.some((r) => isTrafficOrder(r.title)),
     reference: [
       // The matter's number, not a reply's ("22-2783", not "22-2783.1").
       `Betrifft: ${lead.number ? `Drucksache ${rootOf(lead.number)}, ` : ""}${bv}`,

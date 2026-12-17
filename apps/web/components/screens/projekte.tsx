@@ -98,7 +98,7 @@ export function ProjekteScreen() {
   const ladder = LADDER.filter((b) => b === step || stepCount(b) > 0)
 
   const join = joinData.data
-  const open = (it: ListItem) => openSheet({ ...it.view, stage: it.view.stage ?? it.stage, topics: it.view.topics ?? it.topics })
+  const open = (it: ListItem) => openSheet({ ...it.view, stage: it.view.stage ?? it.stage, topics: it.view.topics ?? it.topics, step: it.view.step ?? it.step })
 
   const running = all.filter((i) => ["umsetzung", "beratung"].includes(bucketOf(i)))
   const live = join?.live ?? []
