@@ -26,3 +26,10 @@ test("five different questions a day, and the next day starts where the last one
   assert.notDeepEqual(a.map((q) => q.id), b.map((q) => q.id))
   assert.deepEqual(questionsFor("2026-12-18"), a)
 })
+
+test("the share shows only from 20 answers on, rounded", async () => {
+  const { shareOf } = await import("../packages/domains/participation/src/quiz")
+  assert.equal(shareOf(19, 19), null)
+  assert.equal(shareOf(20, 13), 65)
+  assert.equal(shareOf(30, 10), 33)
+})

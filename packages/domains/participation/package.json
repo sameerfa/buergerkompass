@@ -9,7 +9,8 @@
     "./ingest": "./src/ingest.ts",
     "./hearings": "./src/hearings.ts",
     "./volk": "./src/volk.ts",
-    "./anzeiger": "./src/anzeiger.ts"
+    "./anzeiger": "./src/anzeiger.ts",
+    "./quiz": "./src/quiz.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

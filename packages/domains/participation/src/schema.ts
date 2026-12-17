@@ -79,3 +79,13 @@ export const volk = participation.table("volk", {
   source: text("source").notNull(),
   lastSeen: timestamp("last_seen", { withTimezone: true }).defaultNow().notNull(),
 })
+
+/**
+ * Tagesquiz: how many answered each question, and how many got it right. Counts only, no person,
+ * no device id, no time: enough for "62 % wussten das", nothing else.
+ */
+export const quizStats = participation.table("quiz_stats", {
+  question: text("question").primaryKey(),
+  total: integer("total").notNull().default(0),
+  right: integer("right").notNull().default(0),
+})
