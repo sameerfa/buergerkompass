@@ -99,9 +99,9 @@ export function ProjekteScreen() {
   const live = join?.live ?? []
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3">
-        <h1 className="text-[2rem] leading-tight">{m.tabs.projekte}</h1>
+        <h1 className="pr-14 text-[2rem] leading-tight">{m.tabs.projekte}</h1>
         <div role="group" aria-label={m.scopeAria} className="flex gap-2">
           {SCOPES.map((s) => (
             <button
@@ -159,17 +159,15 @@ export function ProjekteScreen() {
             </section>
           ) : null}
 
-          <Section title={scope === "city" ? m.runningCity : m.runningBezirk} count={o.runningCount}>
-            {o.running.length ? (
-              <ListRows items={o.running} />
-            ) : (
-              <p className="text-sm text-muted-foreground">{m.empty}</p>
-            )}
-            <Button variant="outline" className="min-h-11 self-start" onClick={() => setShowAll(true)}>
-              {m.allItems(o.allCount)}
-              <ChevronRight aria-hidden />
-            </Button>
-          </Section>
+          <section className="flex flex-col gap-2.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-xl">{scope === "city" ? m.runningCity : m.runningBezirk}</h2>
+              <button type="button" onClick={() => setShowAll(true)} className="min-h-11 shrink-0 text-sm text-muted-foreground underline-offset-4 hover:underline">
+                {m.allWithFilters(o.allCount)}
+              </button>
+            </div>
+            {o.running.length ? <ListRows items={o.running} /> : <p className="text-sm text-muted-foreground">{m.empty}</p>}
+          </section>
 
           {o.nextUp.length ? (
             <Section title={m.nextTitle}>

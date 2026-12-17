@@ -7,7 +7,6 @@ export const messages = {
     tagline: "Was in deiner Gegend passiert, einfach erklärt.",
     tabs: { projekte: "Vor deiner Tür", mitreden: "Mitreden", verstehen: "Verstehen" },
     profile: "Profil",
-    placeAria: (p: string) => `Dein Ort: ${p}. Adresse ändern`,
     understandTitle: "Verstehen",
     understandSub: "Wer entscheidet, wofür die Parteien stehen und wohin das Geld geht.",
     understandParties: "Parteien und Abgeordnete",
@@ -80,6 +79,7 @@ export const messages = {
     runningBezirk: "Läuft in deinem Bezirk",
     runningCity: "Läuft in Hamburg",
     allItems: (n: number) => `Alle ${n} Vorgänge mit Filtern`,
+    allWithFilters: (n: number) => `Alle ${n} · Filter`,
     backOverview: "Zur Übersicht",
     stageWord: { planned: "Geplant", underway: "Läuft gerade", done: "Fertig" },
     joinCount: (a: number, b: number) =>
@@ -281,7 +281,6 @@ export const messages = {
     tagline: "What's happening around you, explained simply.",
     tabs: { projekte: "On your doorstep", mitreden: "Have a say", verstehen: "Understand" },
     profile: "Profile",
-    placeAria: (p: string) => `Your area: ${p}. Change address`,
     understandTitle: "Understand",
     understandSub: "Who decides, what the parties want and where the money goes.",
     understandParties: "Parties and representatives",
@@ -354,6 +353,7 @@ export const messages = {
     runningBezirk: "Under way in your district",
     runningCity: "Under way in Hamburg",
     allItems: (n: number) => `All ${n} items, with filters`,
+    allWithFilters: (n: number) => `All ${n} · filters`,
     backOverview: "Back to overview",
     stageWord: { planned: "Planned", underway: "Under way", done: "Done" },
     joinCount: (a: number, b: number) =>
