@@ -141,6 +141,18 @@ export function ProjekteScreen() {
                 ))}
               </Shelf>
             </section>
+          ) : o.recent?.length ? (
+            <section className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-0.5">
+                <h2 className="text-xl">{m.recentTitle}</h2>
+                {lastVisit ? <p className="text-sm text-muted-foreground">{m.nothingNew}</p> : null}
+              </div>
+              <Shelf label={m.recentTitle}>
+                {o.recent.slice(0, SHELF_MAX).map((it) => (
+                  <NewsCard key={it.id} item={it} />
+                ))}
+              </Shelf>
+            </section>
           ) : null}
 
           {live.length ? (
