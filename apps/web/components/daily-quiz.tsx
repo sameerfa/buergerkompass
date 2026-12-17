@@ -31,8 +31,31 @@ export function DailyQuiz() {
   const day = todayIso()
   const questions = React.useMemo(() => questionsFor(day), [day])
   const [p, setP] = React.useState<Progress>({ at: 0, picks: {} })
+  const [pct, setPct] = React.useState<Record<string, number | null>>({})
 
   React.useEffect(() => setP(load(day)), [day])
+
+  // Shares for questions already answered today (after a reload).
+  React.useEffect(() => {
+    const ids = questions.map((x) => x.id).join(",")
+    let live = true
+    fetch(`/api/quiz?ids=${encodeURIComponent(ids)}`)
+      .then((r) => (r.ok ? r.json() : { shares: [] }))
+      .then((d: { shares: { question: string; pct: number | null }[] }) => live && setPct(Object.fromEntries(d.shares.map((x) => [x.question, x.pct]))))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [questions])
+
+  const answer = (id: string, pick: number) => {
+    save({ ...p, picks: { ...p.picks, [id]: pick } })
+    // Counted once per question per day and device: the pick is stored before, the button is disabled after.
+    fetch("/api/quiz", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: id, pick }) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { pct: number | null } | null) => d && setPct((cur) => ({ ...cur, [id]: d.pct })))
+      .catch(() => {})
+  }
 
   const save = (next: Progress) => {
     setP(next)
@@ -85,7 +108,7 @@ export function DailyQuiz() {
                   type="button"
                   disabled={answered}
                   aria-pressed={isPicked}
-                  onClick={() => save({ ...p, picks: { ...p.picks, [q.id]: i } })}
+                  onClick={() => answer(q.id, i)}
                   className={cn(
                     "min-h-12 rounded-xl border px-3.5 py-2.5 text-left text-[15px] transition-colors disabled:cursor-default",
                     !answered && "hover:bg-secondary",
@@ -101,6 +124,14 @@ export function DailyQuiz() {
 
           {answered ? (
             <div aria-live="polite" className="flex flex-col gap-2">
+              {typeof pct[q.id] === "number" ? (
+                <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground">
+                  <span aria-hidden className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-border">
+                    <span className="rounded-full bg-foreground" style={{ width: `${pct[q.id]}%` }} />
+                  </span>
+                  {m.quizShare(pct[q.id] as number)}
+                </div>
+              ) : null}
               <p className="text-sm leading-relaxed">
                 <strong>{picked === q.correct ? m.quizRight : m.quizWrong}</strong> {q.explain}
               </p>
