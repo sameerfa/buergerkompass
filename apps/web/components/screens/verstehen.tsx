@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { ChevronRight, Euro, Landmark } from "lucide-react"
 
+import { DailyQuiz } from "@/components/daily-quiz"
 import { useApp } from "@/components/providers"
 import { ScreenHeader } from "@/components/screen-state"
 
@@ -16,6 +17,7 @@ export function VerstehenScreen() {
   return (
     <div className="flex flex-col gap-5">
       <ScreenHeader title={m.understandTitle} sub={m.understandSub} />
+      <DailyQuiz />
       <ul className="flex flex-col gap-3">
         {links.map(({ href, icon: Icon, title, sub }) => (
           <li key={href}>

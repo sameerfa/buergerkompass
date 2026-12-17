@@ -3,12 +3,10 @@
 import type { ListItem } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { Empty, EmptyDescription, EmptyHeader } from "@workspace/ui/components/empty"
 import { ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
 import { ScreenError, ScreenHeader, ScreenSkeleton, StaleNote, Stand } from "@/components/screen-state"
-import { StatusBadge } from "@/components/status-badge"
 import { areaQuery, useScreen } from "@/lib/use-screen"
 
 type Data = { live: ListItem[]; ended: ListItem[]; plans: ListItem[]; channels: ListItem[]; guide?: ListItem[]; stand: string | null }
@@ -26,38 +24,27 @@ export function MitredenScreen() {
 
       {data ? (
         <>
-          {data.guide?.length ? (
-            <Section title={m.guideTitle} hint={m.guideHint}>
-              <ListRows items={data.guide} />
-            </Section>
-          ) : null}
-
           <Section title={m.joinNow}>
             {data.live.length ? (
               <div className="flex flex-col gap-3">
                 {data.live.map((s) => (
-                  <Card key={s.id} className="gap-3 border-act/30 bg-act-bg py-4">
-                    <CardHeader className="px-4">
-                      <CardDescription>{t(s.view.kind)}</CardDescription>
-                      <CardTitle className="leading-snug">{s.view.title}</CardTitle>
-                      <div className="pt-1">
-                        {s.view.status ? <StatusBadge tone={s.view.status.tone}>{t(s.view.status.label)}</StatusBadge> : null}
-                      </div>
-                    </CardHeader>
-                    {s.sub ? <CardContent className="px-4 text-sm text-muted-foreground">{t(s.sub)}</CardContent> : null}
-                    <CardFooter className="gap-2 px-4">
+                  <article key={s.id} className="flex flex-col gap-2 rounded-2xl border bg-card p-4">
+                    {s.view.status ? <p className="text-[13px] font-semibold text-primary">{t(s.view.status.label)}</p> : null}
+                    <h3 className="text-lg leading-snug">{t(s.short) || s.view.title}</h3>
+                    {s.sub ? <p className="text-sm text-muted-foreground">{t(s.sub)}</p> : null}
+                    <div className="flex gap-2 pt-1">
                       {s.view.action ? (
-                        <Button asChild className="min-h-11 flex-1">
+                        <Button asChild className="min-h-11 flex-1 rounded-full">
                           <a href={s.view.action.url} target="_blank" rel="noreferrer">
                             {t(s.view.action.label)}
                           </a>
                         </Button>
                       ) : null}
-                      <Button variant="outline" className="min-h-11" onClick={() => openSheet(s.view)}>
+                      <Button variant="outline" className="min-h-11 rounded-full" onClick={() => openSheet(s.view)}>
                         {m.details}
                       </Button>
-                    </CardFooter>
-                  </Card>
+                    </div>
+                  </article>
                 ))}
               </div>
             ) : (
@@ -68,6 +55,25 @@ export function MitredenScreen() {
               </Empty>
             )}
           </Section>
+
+          {data.guide?.length ? (
+            <Section title={m.guideTitle} hint={m.guideHint}>
+              <ul className="grid grid-cols-2 gap-2.5">
+                {data.guide.map((g) => (
+                  <li key={g.id}>
+                    <button
+                      type="button"
+                      onClick={() => openSheet(g.view)}
+                      className="flex h-full min-h-24 w-full flex-col gap-1 rounded-2xl border bg-card p-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    >
+                      <span className="text-sm leading-snug font-semibold">{t(g.short) || g.view.title}</span>
+                      {g.sub ? <span className="line-clamp-2 text-xs text-muted-foreground">{t(g.sub)}</span> : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
 
           {data.plans.length ? (
             <Section title={m.joinPlans} hint={m.joinPlansHint}>
