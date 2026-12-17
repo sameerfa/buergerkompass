@@ -35,8 +35,8 @@ export function ParteienScreen() {
   const a = area!
   const wk = a.wkBu
   const { data, error, loading, stale, reload } = useScreen<Data>(`/api/screens/parteien?${areaQuery(a)}`)
-  // Same request as Projekte "In der Nähe", so it's usually already cached.
-  const nearby = useScreen<Nearby>(`/api/screens/projekte?${areaQuery(a, { scope: "near" })}`)
+  // Same request as Projekte "Mein Bezirk", so it's usually already cached.
+  const nearby = useScreen<Nearby>(`/api/screens/projekte?${areaQuery(a, { scope: "bezirk" })}`)
   const [topic, setTopic] = React.useState<TopicKey>("wohnen")
   const current = data?.topics.find((g) => g.key === topic) ?? data?.topics[0]
   const nearbyCount = current

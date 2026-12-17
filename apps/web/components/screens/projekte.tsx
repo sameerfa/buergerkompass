@@ -27,7 +27,8 @@ import { areaQuery, useScreen } from "@/lib/use-screen"
 type Data = { items: ListItem[]; nextUp: NextUp[]; papers: ListItem[]; stand: string | null }
 type JoinData = { live: ListItem[]; plans: ListItem[] }
 
-const SCOPES: Scope[] = ["near", "bezirk", "city"]
+/** "Mein Bezirk" already contains everything near you (marked in the list), so there is no separate "Nähe". */
+const SCOPES: Scope[] = ["bezirk", "city"]
 /**
  * Filter buckets: the steps of a decision, plus "anfragen" for everything that is no step towards one:
  * questions to the office, its answers and its updates to the council. Chip and section use the same word.
@@ -51,7 +52,7 @@ const bucketOf = (i: ListItem): Bucket => (!i.step || i.step === "fragen" ? "anf
 
 export function ProjekteScreen() {
   const { area, m, t, openSheet } = useApp()
-  const [scope, setScope] = React.useState<Scope>("near")
+  const [scope, setScope] = React.useState<Scope>("bezirk")
   // Deep link from Parteien ("6 Vorgänge zu Wohnen in deiner Nähe"): /projekte?thema=wohnen.
   // The screen only mounts on the client (behind AreaGate), so reading the URL here is safe.
   const [topic, setTopic] = React.useState<TopicKey | "all">(() => {
@@ -232,7 +233,7 @@ export function ProjekteScreen() {
             </div>
           </div>
 
-          <AreaMap items={visible} home={{ lat: a.lat, lon: a.lon }} zoom={scope === "near" ? 13.4 : scope === "bezirk" ? 12 : 10.5} />
+          <AreaMap items={visible} home={{ lat: a.lat, lon: a.lon }} zoom={scope === "bezirk" ? 12 : 10.5} />
 
           {data.nextUp.length ? (
             <Section title={m.nextTitle}>

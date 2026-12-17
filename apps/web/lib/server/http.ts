@@ -15,7 +15,8 @@ export function readArea(url: URL) {
   const bezirk = url.searchParams.get("bezirk") ?? ""
   if (!(BEZIRKE as readonly string[]).includes(bezirk)) throw new BadRequest("unknown bezirk")
   const scopeRaw = url.searchParams.get("scope")
-  const scope: Scope = scopeRaw === "bezirk" || scopeRaw === "city" ? scopeRaw : "near"
+  // Screens choose between "Mein Bezirk" (which includes what is near you) and all of Hamburg. An old "near" link lands in the Bezirk.
+  const scope: Scope = scopeRaw === "city" ? "city" : "bezirk"
   return {
     ...roundPoint(lat, lon),
     bezirk,

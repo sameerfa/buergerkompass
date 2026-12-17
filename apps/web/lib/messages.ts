@@ -179,7 +179,7 @@ export const messages = {
     askMps: "Frag deine Abgeordneten öffentlich",
     morePoints: (n: number) => `+ ${n} ${n === 1 ? "weiterer Punkt" : "weitere Punkte"}`,
     fewerPoints: "Weniger",
-    nearbyTopic: (n: number, topic: string) => `${n} ${n === 1 ? "Vorgang" : "Vorgänge"} zu ${topic} in deiner Nähe`,
+    nearbyTopic: (n: number, topic: string) => `${n} ${n === 1 ? "Vorgang" : "Vorgänge"} zu ${topic} in deinem Bezirk`,
     mapOff: (n: number, total: number) =>
       `${n} von ${total} nicht auf der Karte: Diese Vorgänge nennen keine Straße, die wir sicher zuordnen können. Du findest sie in der Liste.`,
     mapPapers: "Vorgang der Bezirksversammlung, in der Mitte der Straße, die er nennt.",
@@ -424,7 +424,7 @@ export const messages = {
     askMps: "Ask your MPs in public",
     morePoints: (n: number) => `+ ${n} more ${n === 1 ? "point" : "points"}`,
     fewerPoints: "Less",
-    nearbyTopic: (n: number, topic: string) => `${n} ${n === 1 ? "item" : "items"} on ${topic} near you`,
+    nearbyTopic: (n: number, topic: string) => `${n} ${n === 1 ? "item" : "items"} on ${topic} in your district`,
     mapOff: (n: number, total: number) =>
       `${n} of ${total} not on the map: these papers name no street we can place for sure. You'll find them in the list.`,
     mapPapers: "District council paper, placed in the middle of the street it names.",
