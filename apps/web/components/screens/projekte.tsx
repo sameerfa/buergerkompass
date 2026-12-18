@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { ArrowLeft, CalendarClock, ChevronRight, Clock } from "lucide-react"
+import { ArrowLeft, CalendarClock, ChevronRight, Clock, HardHat, X } from "lucide-react"
 import { addDaysIso, formatDate, todayIso, TOPIC_LABEL, TOPICS, type ListItem, type NextUp, type Scope, type Step, type TopicKey } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
@@ -16,12 +16,12 @@ import {
 } from "@workspace/ui/components/dropdown-menu"
 import { Empty, EmptyDescription, EmptyHeader } from "@workspace/ui/components/empty"
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
-import { JoinCard, NewsCard, Shelf } from "@/components/home-cards"
+import { JoinCard, NewsCard, OrdersCard, Shelf } from "@/components/home-cards"
 import { TOPIC_ICON } from "@/components/item-icon"
 import { InfiniteRows, ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
 import { ScreenError, ScreenSkeleton, StaleNote, Stand } from "@/components/screen-state"
-import type { Overview } from "@/lib/overview"
+import { isBau, isBeraten, type Overview } from "@/lib/overview"
 import { useLastVisit } from "@/lib/use-since"
 import { areaQuery, useScreen } from "@/lib/use-screen"
 
@@ -63,6 +63,9 @@ export function ProjekteScreen() {
   })
   const [step, setStep] = React.useState<Bucket | "all">("all")
   const [period, setPeriod] = React.useState<Period>("365")
+  // Set from the home: "Wird gerade beraten → Alle" or the Baustellen line.
+  const [kind, setKind] = React.useState<"all" | "politik" | "bau">("all")
+  const [ordersOpen, setOrdersOpen] = React.useState(false)
   // Overview first (design E); the full list with filters is one tap away.
   const [showAll, setShowAll] = React.useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("thema"))
   const lastVisit = useLastVisit()
@@ -79,7 +82,12 @@ export function ProjekteScreen() {
   const cutoff = period === "all" ? "" : addDaysIso(todayIso(), -Number(period))
   const inPeriod = (i: ListItem) => !cutoff || i.ongoing || !i.date || i.date >= cutoff
   const items = data?.items ?? []
-  const all = [...items, ...(data?.papers ?? [])].filter(inPeriod)
+  const ofKind = (i: ListItem) => (kind === "all" ? true : kind === "bau" ? isBau(i) : isBeraten(i))
+  const all = [...items, ...(data?.papers ?? [])].filter((i) => inPeriod(i) && ofKind(i))
+  const openAll = (k: "all" | "politik" | "bau") => {
+    setKind(k)
+    setShowAll(true)
+  }
 
   // Each filter's counts follow the other filter, so a chip never promises items that aren't there.
   const ofTopic = (k: TopicKey | "all") => (k === "all" ? all : all.filter((i) => i.topics?.includes(k)))
@@ -127,7 +135,7 @@ export function ProjekteScreen() {
 
       {o && !showAll ? (
         <>
-          {o.fresh.length ? (
+          {o.fresh.length || o.orders.length ? (
             <section className="flex flex-col gap-2.5">
               <div className="flex items-center gap-2">
                 <h2 className="text-xl">{lastVisit ? m.newSinceDay(t(formatDate(lastVisit, "dayShort"))) : m.newRecent}</h2>
@@ -136,7 +144,17 @@ export function ProjekteScreen() {
                 </span>
               </div>
               <Shelf label={m.newSince}>
-                {o.fresh.slice(0, SHELF_MAX).map((it) => (
+                {o.fresh.slice(0, 1).map((it) => (
+                  <NewsCard key={it.id} item={it} />
+                ))}
+                {o.orders.length ? (
+                  ordersOpen ? (
+                    o.orders.map((it) => <NewsCard key={it.id} item={it} />)
+                  ) : (
+                    <OrdersCard items={o.orders} count={o.ordersCount} onOpen={() => setOrdersOpen(true)} />
+                  )
+                ) : null}
+                {o.fresh.slice(1, SHELF_MAX).map((it) => (
                   <NewsCard key={it.id} item={it} />
                 ))}
               </Shelf>
@@ -173,12 +191,27 @@ export function ProjekteScreen() {
 
           <section className="flex flex-col gap-2.5">
             <div className="flex items-baseline justify-between gap-3">
-              <h2 className="text-xl">{scope === "city" ? m.runningCity : m.runningBezirk}</h2>
-              <button type="button" onClick={() => setShowAll(true)} className="min-h-11 shrink-0 text-sm text-muted-foreground underline-offset-4 hover:underline">
-                {m.allWithFilters(o.allCount)}
-              </button>
+              <h2 className="text-xl">{m.beratenTitle}</h2>
+              {o.beratenCount > o.beraten.length ? (
+                <button type="button" onClick={() => openAll("politik")} className="min-h-11 shrink-0 text-sm text-muted-foreground underline-offset-4 hover:underline">
+                  {m.showAll(o.beratenCount)}
+                </button>
+              ) : null}
             </div>
-            {o.running.length ? <ListRows items={o.running} /> : <p className="text-sm text-muted-foreground">{m.empty}</p>}
+            {o.beraten.length ? <ListRows items={o.beraten} /> : <p className="text-sm text-muted-foreground">{m.empty}</p>}
+            {o.bauCount ? (
+              <button type="button" onClick={() => openAll("bau")} className="flex min-h-14 items-center gap-3 rounded-2xl bg-secondary px-4 py-3 text-left">
+                <HardHat aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="text-[15px] font-semibold">{m.bauLine(o.bauCount)}</span>
+                  <span className="truncate text-[13px] text-muted-foreground">{o.bauExamples.map((i) => t(i.short) || i.view.title).join(", ")} …</span>
+                </span>
+                <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            ) : null}
+            <button type="button" onClick={() => openAll("all")} className="min-h-11 self-start text-sm text-muted-foreground underline-offset-4 hover:underline">
+              {m.allWithFilters(o.allCount)}
+            </button>
           </section>
 
           {o.nextUp.length ? (
@@ -209,12 +242,18 @@ export function ProjekteScreen() {
 
       {showAll ? (
         <>
-          <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => setShowAll(false)}>
+          <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => { setShowAll(false); setKind("all") }}>
             <ArrowLeft aria-hidden />
             {m.backOverview}
           </Button>
           {data ? (
             <>
+          {kind !== "all" ? (
+            <Button variant="secondary" className="min-h-11 self-start rounded-full" onClick={() => setKind("all")} aria-label={m.kindClear}>
+              {kind === "bau" ? m.kindBau : m.kindPolitik}
+              <X aria-hidden />
+            </Button>
+          ) : null}
           {/* Two filters, both visible: what it's about, then where it stands. */}
           <div className="flex flex-col gap-1.5">
             <p className="text-xs font-semibold text-muted-foreground">{m.topicTitle}</p>

@@ -1,6 +1,6 @@
 "use client"
 
-import { Info } from "lucide-react"
+import { Info, SquareParking } from "lucide-react"
 import type { ListItem, Stage, Step } from "@workspace/shared-kernel"
 
 import { cn } from "@workspace/ui/lib/utils"
@@ -115,6 +115,27 @@ export function JoinCard({ item }: { item: ListItem }) {
 }
 
 /** A horizontal, swipeable row that runs to the screen edge. */
+/** The traffic orders of the police, bundled: one quiet card instead of many; a tap shows them all in the row. */
+export function OrdersCard({ items, count, onOpen }: { items: ListItem[]; count: number; onOpen: () => void }) {
+  const { t, m } = useApp()
+  const names = items.slice(0, 3).map((i) => t(i.short) || i.view.title).join(", ")
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex h-40 w-72 shrink-0 snap-start flex-col gap-1.5 rounded-2xl border bg-secondary p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      <span className="flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground">
+        <SquareParking aria-hidden className="size-3.5 shrink-0" />
+        {m.ordersKind}
+      </span>
+      <span className="font-heading text-lg leading-snug font-semibold">{m.ordersTitle(count)}</span>
+      <span className="line-clamp-2 flex-1 text-[13px] text-muted-foreground">{names}{count > 3 ? " …" : ""}</span>
+      <span className="text-[13px] font-semibold">{m.ordersOpen(count)}</span>
+    </button>
+  )
+}
+
 export function Shelf({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div aria-label={label} className="-mx-4 flex snap-x gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none]">
