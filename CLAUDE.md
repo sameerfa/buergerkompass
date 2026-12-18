@@ -29,7 +29,7 @@ to everyone who works on this repo, by hand or through Claude. Follow them witho
 - Schema changes: edit the Drizzle schema, then `pnpm db:generate` to create the migration. Never
   hand-edit or delete files in `packages/db/drizzle/`.
 - Migrations must be additive (new tables, new nullable columns). Renaming or dropping something
-  the running app reads needs two releases; ask Sameer first.
+  the running app reads needs two releases; ask the repo owner first.
 - Preview code still writes to the production DB through the background refresh. Changes to
   ingest/parsing code get extra care: run the matching tests and say in the PR which source it touches.
 
