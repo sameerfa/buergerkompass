@@ -1,7 +1,7 @@
 # Working on Bürgerkompass
 
-Several people ship here, including Tom, who isn't an engineer and works through Claude. Every change
-reaches real users on merge, so these rules are what keeps main deployable. Follow them without being asked.
+Every change reaches real users on merge, so these rules are what keeps main deployable. They apply
+to everyone who works on this repo, by hand or through Claude. Follow them without being asked.
 
 ## Before you push
 
