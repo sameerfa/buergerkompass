@@ -13,6 +13,8 @@ export const PERIOD_DAYS = 365
 export type Overview = {
   fresh: ListItem[]
   freshCount: number
+  /** Only when nothing is new: the latest items anyway, so the row is never missing. */
+  recent: ListItem[]
   running: ListItem[]
   runningCount: number
   allCount: number
@@ -30,7 +32,9 @@ export type Overview = {
 export function overviewOf(d: Projekte, since: string | null, today: string): Overview {
   const all = [...d.items, ...d.papers]
   const from = since ?? addDaysIso(today, -RECENT_DAYS)
-  const fresh = all.filter((i) => i.date && i.date > from && i.date <= today).sort((x, y) => (y.date ?? "").localeCompare(x.date ?? ""))
+  const byDate = (x: ListItem, y: ListItem) => (y.date ?? "").localeCompare(x.date ?? "")
+  const fresh = all.filter((i) => i.date && i.date > from && i.date <= today).sort(byDate)
+  const recent = fresh.length ? [] : all.filter((i) => i.date && i.date <= today).sort(byDate).slice(0, FRESH_MAX)
   const cutoff = addDaysIso(today, -PERIOD_DAYS)
   const inPeriod = all.filter((i) => i.ongoing || !i.date || i.date >= cutoff)
   const running = inPeriod.filter((i) => i.step === "umsetzung" || i.step === "beratung")
@@ -41,6 +45,7 @@ export function overviewOf(d: Projekte, since: string | null, today: string): Ov
   return {
     fresh: fresh.slice(0, FRESH_MAX),
     freshCount: fresh.length,
+    recent,
     running: running.slice(0, RUNNING_MAX),
     runningCount: running.length,
     allCount: inPeriod.length,
