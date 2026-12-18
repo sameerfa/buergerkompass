@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next"
-import { Fraunces, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google"
+import localFont from "next/font/local"
 
 import "@workspace/ui/globals.css"
 import { Toaster } from "@workspace/ui/components/sonner"
@@ -9,9 +9,33 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { getLang } from "@/lib/i18n"
 
 // Theme fonts (design E): Fraunces for headings, IBM Plex Sans for text, Plex Mono for file numbers and amounts.
-const display = Fraunces({ subsets: ["latin"], weight: ["500", "600"], variable: "--font-display", display: "swap" })
-const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-body", display: "swap" })
-const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["500"], variable: "--font-code", display: "swap" })
+// The files live in ./fonts (latin subset from Fontsource, OFL). Not next/font/google: that downloads
+// from Google at build time, and when the download fails the whole deploy fails (it did, twice).
+const display = localFont({
+  src: [
+    { path: "./fonts/fraunces-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/fraunces-latin-600-normal.woff2", weight: "600", style: "normal" },
+  ],
+  variable: "--font-display",
+  display: "swap",
+  fallback: ["Georgia", "serif"],
+})
+const sans = localFont({
+  src: [
+    { path: "./fonts/ibm-plex-sans-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/ibm-plex-sans-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/ibm-plex-sans-latin-600-normal.woff2", weight: "600", style: "normal" },
+  ],
+  variable: "--font-body",
+  display: "swap",
+  fallback: ["system-ui", "sans-serif"],
+})
+const mono = localFont({
+  src: [{ path: "./fonts/ibm-plex-mono-latin-500-normal.woff2", weight: "500", style: "normal" }],
+  variable: "--font-code",
+  display: "swap",
+  fallback: ["ui-monospace", "monospace"],
+})
 
 export const metadata: Metadata = {
   title: "Bürgerkompass",

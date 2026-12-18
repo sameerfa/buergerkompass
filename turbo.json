@@ -19,7 +19,9 @@
         "DATABASE_URL_UNPOOLED",
         "OPENAI_API_KEY",
         "OPENAI_MODEL",
-        "CRON_SECRET"
+        "CRON_SECRET",
+        "VERCEL_ENV",
+        "MIGRATE_PREVIEW"
       ]
     },
     "lint": {
