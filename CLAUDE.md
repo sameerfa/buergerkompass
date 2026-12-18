@@ -2,6 +2,7 @@
 
 Every change reaches real users on merge, so these rules are what keeps main deployable. They apply
 to everyone who works on this repo, by hand or through Claude. Follow them without being asked.
+When you add a rule here, keep it generic: name roles (the repo owner), never people.
 
 ## Before you push
 
