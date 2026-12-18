@@ -12,7 +12,8 @@
     "db:generate": "pnpm --filter @workspace/db generate",
     "seed:dev": "tsx fixtures/Musterweg-24/seed.ts",
     "import:addresses": "tsx packages/domains/area/scripts/import-addresses.ts",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
   },
   "devDependencies": {
     "@workspace/eslint-config": "workspace:*",

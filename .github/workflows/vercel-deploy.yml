@@ -1,3 +1,6 @@
+# Checks + deploys. Every push and PR first runs `checks` (typecheck, lint, tests, build);
+# only if that passes does the deploy job run. main also requires `checks` to merge.
+#
 # All Vercel deployments go through this workflow. Vercel's own Git
 # auto-deploy is off (apps/web/vercel.json: git.deploymentEnabled = false),
 # because Vercel Hobby blocks pushes and merges by anyone but the account
@@ -9,7 +12,7 @@
 #
 # Needs one repo secret: VERCEL_TOKEN (created at vercel.com/account/tokens).
 
-name: Vercel deploy
+name: CI and deploy
 
 on:
   push:
@@ -30,7 +33,32 @@ env:
   VERCEL_PROJECT_ID: prj_7u8TqNBWrmZRXDuVfArBp4T1EggO
 
 jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      TURBO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Tests
+        run: pnpm test
+      # No DATABASE_URL here, so migrate.mjs skips; this only proves the app compiles.
+      - name: Build
+        run: pnpm build
+
   deploy:
+    needs: checks
     # Skip PRs from forks (forks get no secrets).
     if: >-
       github.event_name == 'push' ||
