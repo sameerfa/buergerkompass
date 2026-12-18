@@ -11,13 +11,14 @@ import { nextVisit, VISIT_GAP_MS } from "../apps/web/lib/visit"
 const item = (id: string, o: Partial<ListItem> = {}): ListItem =>
   ({ id, view: { ref: { domain: "decisions", id }, kind: { de: "", en: "" }, title: id, facts: [], sources: [] }, scope: "bezirk", ...o }) as ListItem
 
-test("new since the last visit, newest first; running items; counts", () => {
+test("new since the last visit, newest first; what is being discussed; counts", () => {
   const items = [item("p1", { date: "2026-12-10", step: "umsetzung", topics: ["verkehr"] }), item("p2", { ongoing: true, step: "beratung" })]
   const papers = [item("a", { date: "2026-12-16", step: "gefordert", topics: ["verkehr", "verkehr"] }), item("b", { date: "2026-12-12", step: "beratung" }), item("old", { date: "2024-01-01", step: "beratung" })]
   const o = overviewOf({ items, papers, nextUp: [], stand: null }, "2026-12-11", "2026-12-17")
   assert.deepEqual(o.fresh.map((i) => i.id), ["a", "b"])
   assert.equal(o.freshCount, 2)
-  assert.deepEqual(o.running.map((i) => i.id), ["p1", "p2", "b"])
+  // Asked for or in consultation, newest first; p1 is being built, so not here.
+  assert.deepEqual(o.beraten.map((i) => i.id), ["a", "b", "p2"])
   assert.equal(o.allCount, 4)
   assert.equal(o.topicCounts.verkehr, 2)
 })
@@ -44,4 +45,25 @@ test("last visit: same day or within a few hours keeps it, a real gap moves it o
   assert.equal(nextVisit(v, "2026-12-18", t0 + VISIT_GAP_MS - 1).since, "2026-12-15")
   assert.equal(nextVisit(v, "2026-12-18", t0 + VISIT_GAP_MS + 1).since, "2026-12-17")
   assert.equal(nextVisit({ seen: "2026-12-16", since: "2026-12-10" }, "2026-12-17", t0).since, "2026-12-16")
+})
+
+test("politics first: construction as one line, traffic orders bundled", () => {
+  const items = [
+    item("bs:1", { date: "2026-12-16", step: "umsetzung", short: { de: "Fernwärme Loogestraße", en: "" } }),
+    item("bp:Eppendorf 21", { date: "2026-11-21", step: "beratung" }),
+    item("bs:2", { date: "2026-10-01", step: "fertig" }),
+  ]
+  const papers = [
+    item("bv/antrag-haushalt", { date: "2026-12-17", step: "gefordert" }),
+    item("bv/strassenverkehrsbehoerdliche-anordnung-wiesendamm", { date: "2026-12-15" }),
+    item("bv/x", { date: "2026-12-14", step: "beratung", view: { ref: { domain: "decisions", id: "x" }, kind: { de: "", en: "" }, title: "Straßenverkehrsbehördliche Anordnung Tondernstraße", facts: [], sources: [] } }),
+    item("bv/sport", { date: "2026-12-10", step: "beratung" }),
+  ]
+  const o = overviewOf({ items, papers, nextUp: [], stand: null }, "2026-12-11", "2026-12-17")
+  assert.deepEqual(o.fresh.map((i) => i.id), ["bv/antrag-haushalt", "bs:1"])
+  assert.deepEqual(o.orders.map((i) => i.id), ["bv/strassenverkehrsbehoerdliche-anordnung-wiesendamm", "bv/x"])
+  assert.equal(o.freshCount, 4)
+  assert.deepEqual(o.beraten.map((i) => i.id), ["bv/antrag-haushalt", "bv/sport"])
+  assert.equal(o.bauCount, 2)
+  assert.deepEqual(o.bauExamples.map((i) => i.id), ["bs:1", "bp:Eppendorf 21"])
 })
