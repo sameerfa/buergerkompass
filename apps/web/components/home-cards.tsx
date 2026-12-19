@@ -42,6 +42,19 @@ function stepWord(item: ListItem, m: ReturnType<typeof useApp>["m"]): string | n
   return null
 }
 
+/**
+ * Who is behind it, in one short word for the card (the sheet has the full name): the Bürgerschaft for
+ * the city parliament, the Bezirk when the district council decides, the Bezirksamt for its answers and updates.
+ */
+export function whoShort(item: ListItem, m: ReturnType<typeof useApp>["m"]): string | null {
+  const v = item.view
+  if (v.ref.domain === "parliament") return m.who.city
+  if (v.ref.domain !== "decisions") return null
+  const fact = (de: string) => v.facts.some((f) => f.label.de === de)
+  if (fact("Wer entscheidet?")) return m.who.bezirk
+  return m.who.office
+}
+
 /** First sentence of a text, for the info card when there is no "Was heißt das für dich?". */
 function firstSentence(text: string): string {
   const m = text.match(/^.*?[.!?](?=\s|$)/s)
@@ -62,8 +75,9 @@ export function NewsCard({ item }: { item: ListItem }) {
   const event = v.status?.label ? t(v.status.label) : t(v.kind)
   const open = () => openSheet({ ...v, stage: v.stage ?? item.stage, topics: v.topics ?? item.topics, step: v.step ?? item.step })
   const title = t(item.short) || v.title
+  const who = whoShort(item, m)
   const base =
-    "flex h-40 w-72 shrink-0 snap-start flex-col gap-2 rounded-2xl border p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    "flex h-40 w-72 shrink-0 snap-start flex-col gap-2 overflow-hidden rounded-2xl border p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 
   if (!item.step && !item.stage) {
     const line = v.forYou ? t(v.forYou) : v.about ? firstSentence(t(v.about)) : null
@@ -71,11 +85,14 @@ export function NewsCard({ item }: { item: ListItem }) {
       <button type="button" onClick={open} className={cn(base, "bg-secondary")}>
         <span className="flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground">
           <Info aria-hidden className="size-3.5 shrink-0" />
-          <span className="line-clamp-1">{event}</span>
+          <span className="line-clamp-2 leading-snug">{event}</span>
         </span>
         <span className="line-clamp-2 font-heading text-[17px] leading-snug font-semibold">{title}</span>
-        {line ? <span className="line-clamp-2 flex-1 text-sm leading-snug text-foreground/80">{line}</span> : <span className="flex-1" />}
-        <span className="text-xs text-muted-foreground">{m.infoOnly}</span>
+        {line ? <span className="line-clamp-2 min-h-0 flex-1 text-sm leading-snug text-foreground/80">{line}</span> : <span className="flex-1" />}
+        <span className="text-xs text-muted-foreground">
+          {m.infoOnly}
+          {who ? ` · ${who}` : ""}
+        </span>
       </button>
     )
   }
@@ -84,14 +101,17 @@ export function NewsCard({ item }: { item: ListItem }) {
   const word = item.step === "fragen" ? null : stepWord(item, m)
   return (
     <button type="button" onClick={open} className={cn(base, "bg-card")}>
-      <span className="line-clamp-1 text-[13px] font-semibold text-primary">{event}</span>
-      <span className="line-clamp-3 flex-1 font-heading text-lg leading-snug font-semibold">{title}</span>
+      <span className="line-clamp-2 text-[13px] leading-snug font-semibold text-primary">{event}</span>
+      <span className={cn("flex-1 font-heading text-lg leading-snug font-semibold", event.length > 34 ? "line-clamp-2" : "line-clamp-3")}>{title}</span>
       {item.step === "fragen" ? (
-        item.sub ? <span className="line-clamp-1 text-[13px] text-muted-foreground">{t(item.sub)}</span> : null
+        item.sub || who ? (
+          <span className="line-clamp-1 text-[13px] text-muted-foreground">{[item.sub ? t(item.sub) : null, who].filter(Boolean).join(" · ")}</span>
+        ) : null
       ) : word ? (
         <span className="flex items-center gap-2.5 text-[13px] text-muted-foreground">
           {bar ? <StepBar filled={bar} /> : null}
           <span className={item.step === "entschieden" ? "font-semibold text-foreground" : undefined}>{word}</span>
+          {who ? <span className="truncate">· {who}</span> : null}
         </span>
       ) : null}
     </button>

@@ -199,20 +199,26 @@ export function ProjekteScreen() {
               ) : null}
             </div>
             {o.beraten.length ? <ListRows items={o.beraten} /> : <p className="text-sm text-muted-foreground">{m.empty}</p>}
-            {o.bauCount ? (
-              <button type="button" onClick={() => openAll("bau")} className="flex min-h-14 items-center gap-3 rounded-2xl bg-secondary px-4 py-3 text-left">
-                <HardHat aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-[15px] font-semibold">{m.bauLine(o.bauCount)}</span>
-                  <span className="truncate text-[13px] text-muted-foreground">{o.bauExamples.map((i) => t(i.short) || i.view.title).join(", ")} …</span>
-                </span>
-                <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-              </button>
-            ) : null}
+
             <button type="button" onClick={() => openAll("all")} className="min-h-11 self-start text-sm text-muted-foreground underline-offset-4 hover:underline">
               {m.allWithFilters(o.allCount)}
             </button>
           </section>
+
+          {o.bauCount ? (
+            <section className="flex flex-col gap-2.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="flex items-center gap-2 text-xl">
+                  <HardHat aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                  {m.bauTitle}
+                </h2>
+                <button type="button" onClick={() => openAll("bau")} className="min-h-11 shrink-0 text-sm text-muted-foreground underline-offset-4 hover:underline">
+                  {m.showAll(o.bauCount)}
+                </button>
+              </div>
+              <ListRows items={o.bauExamples} />
+            </section>
+          ) : null}
 
           {o.nextUp.length ? (
             <Section title={m.nextTitle}>
