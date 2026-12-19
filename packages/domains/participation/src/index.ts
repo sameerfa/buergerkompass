@@ -1,4 +1,4 @@
-import { desc, sql } from "drizzle-orm"
+import { desc, inArray, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
 import {
   bezirkSlug,
@@ -515,6 +515,34 @@ export function channelsFor(bezirk: string, stadtteil: string | null): ListItem[
       sources: [],
     }
     out.push({ id: "ch:quartiersbeirat-osterbrook", view: beirat, sub: { de: "Hamm-Süd", en: "Hamm-Süd" }, scope: "near" })
+  }
+  return out
+}
+
+export type PlanHearing = {
+  planKey: string
+  kind: string
+  /** Last day to comment (Auslegung) or the date of the meeting (Plandiskussion). */
+  until: Date | null
+  hearingAt: Date | null
+  place: string | null
+  link: string
+}
+
+/** Participation on Bebauungspläne (DiPlanBeteiligung, Amtlicher Anzeiger), by plan key, newest first, so a plan can say "Kann ich mitreden?". */
+export async function planHearings(keys: string[]): Promise<Map<string, PlanHearing[]>> {
+  const out = new Map<string, PlanHearing[]>()
+  if (!keys.length) return out
+  const rows = await db()
+    .select()
+    .from(hearings)
+    .where(inArray(hearings.planKey, keys))
+    .orderBy(sql`coalesce(${hearings.hearingAt}, ${hearings.objectionUntil}, ${hearings.endsAt}) desc nulls last`)
+  for (const h of rows) {
+    if (!h.planKey) continue
+    const list = out.get(h.planKey) ?? []
+    list.push({ planKey: h.planKey, kind: h.kind, until: h.objectionUntil ?? h.endsAt, hearingAt: h.hearingAt, place: h.place, link: h.link })
+    out.set(h.planKey, list)
   }
   return out
 }

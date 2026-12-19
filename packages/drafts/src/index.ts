@@ -116,6 +116,60 @@ Excerpt: ${input.excerpt.slice(0, 1500)}`,
   }
 }
 
+/** Bump when the plan prompt changes: older plan drafts are redone. */
+export const PLAN_DRAFT_VERSION = 1
+
+const planSchema = z.object({
+  short: localized.describe("What is meant to be built or kept, plus the place, max 50 characters, no colon"),
+  about: localized.describe("What the plan is meant to allow, 1-2 sentences"),
+  forYou: localized.nullable(),
+  more: localized.nullable(),
+})
+
+export type PlanDraft = z.infer<typeof planSchema>
+
+const PLAN_RULES = `This is the city's page about a Bebauungsplan (development plan) in Hamburg that is still being drawn up: nothing is decided and nothing is built yet.
+Rules:
+1. Only facts from the page. No invented numbers, heights, dates or reasons. Leave a field null rather than guess.
+2. Nothing is decided: use "soll" for the plan's goals ("Hier sollen Wohnungen entstehen") and the conditional in "forYou" ("würde", "könnte").
+3. Plain German with "du". Translate planning terms: "Kerngebiet (MK)" → "Gebiet für Büros und Geschäfte", "Gemeinbedarf" → "Flächen für Schulen, Kitas und soziale Einrichtungen", "allgemeines Wohngebiet" → "Wohngebiet", "§ 13a BauGB" → "beschleunigtes Verfahren". No abbreviations (BauGB, MK, WA, LIG, B-Plan).
+4. Neutral: no judgement words, no exclamation marks, no emojis, no parties.
+Fields:
+- "short": max 50 characters, what and where, e.g. "Schulen und Büros am Rübenkamp", "Wohnungen statt Parkplatz an der Hufnerstraße". No colon, not the plan's number.
+- "about": max two sentences, about 220 characters: what is meant to be built, kept or changed, and where.
+- "forYou": what would concretely change for people nearby (new homes, buildings of a stated height, green space kept or lost, a playground, traffic), max two sentences, conditional. Null if the page says nothing concrete.
+- "more": three to five sentences, max 650 characters, with details the other fields leave out: the area's borders in plain words, the procedure (e.g. "beschleunigtes Verfahren"), participation that already took place with its date and place, and which office answers questions. Phone numbers only as the page gives them. Null if there is nothing more.
+English fields: the same content in natural British English.`
+
+const PLAN_LIMITS: Record<"about" | "forYou" | "more", number> = { about: 260, forYou: 240, more: 700 }
+
+/** Plain words for a Bebauungsplan in progress, from its page on hamburg.de. Fields that are still too long are cut to whole sentences or left out. */
+export async function draftPlan(input: { name: string; text: string }): Promise<PlanDraft | null> {
+  if (!hasDrafts()) return null
+  try {
+    const { output } = await generateText({
+      model: openai(MODEL()),
+      system: SYSTEM,
+      prompt: `${PLAN_RULES}\n\nPlan: Bebauungsplan ${input.name}\nPage text:\n${input.text.slice(0, 9000)}`,
+      output: Output.object({ schema: planSchema }),
+      maxRetries: 1,
+    })
+    const fit = (f: "about" | "forYou" | "more"): Localized | null => {
+      const v = output[f]
+      if (!v) return null
+      if (v.de.length <= PLAN_LIMITS[f]) return v
+      const de = firstSentence(v.de)
+      return de.length <= PLAN_LIMITS[f] ? { de, en: firstSentence(v.en) } : null
+    }
+    const about = fit("about")
+    if (!about || !output.short.de.trim() || output.short.de.length > 60) return null
+    return { short: output.short, about, forYou: fit("forYou"), more: fit("more") }
+  } catch (e) {
+    noteError("plan", e)
+    return null
+  }
+}
+
 const kindSchema = z.object({
   label: localized.describe("Plain name for this type of district council paper, max 35 characters"),
   explain: localized.describe("One sentence: what this type of paper is, for someone who has never heard of it"),

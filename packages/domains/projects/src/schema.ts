@@ -30,6 +30,10 @@ export const items = projects.table(
     short: jsonb("short").$type<Localized>(),
     about: jsonb("about").$type<Localized>(),
     forYou: jsonb("for_you").$type<Localized>(),
+    /** Bebauungspläne: "Mehr dazu" from the plan's page on hamburg.de (area, procedure, past participation, who to ask). */
+    more: jsonb("more").$type<Localized>(),
+    /** Bebauungspläne: when the plan's page was last read (also when it failed, so it isn't retried every night). */
+    pageAt: timestamp("page_at", { withTimezone: true }),
     reviewed: boolean("reviewed").default(false).notNull(),
     firstSeen: timestamp("first_seen", { withTimezone: true }).defaultNow().notNull(),
     lastSeen: timestamp("last_seen", { withTimezone: true }).defaultNow().notNull(),
