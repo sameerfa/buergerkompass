@@ -8,7 +8,7 @@ import { cn } from "@workspace/ui/lib/utils"
 
 /** Three areas (design E): what happens near you, where you can have a say, and background knowledge. */
 const TABS = [
-  { key: "projekte", icon: House, paths: ["projekte"] },
+  { key: "projekte", icon: House, paths: ["projekte", "baustellen"] },
   { key: "mitreden", icon: MessageCircle, paths: ["mitreden"] },
   { key: "verstehen", icon: BookOpen, paths: ["verstehen", "parteien", "steuergeld"] },
 ] as const
