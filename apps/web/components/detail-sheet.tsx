@@ -452,6 +452,16 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
                 <section className="flex flex-col gap-1">
                   <h3 className="text-lg">{m.sheetAbout}</h3>
                   <p className="text-base leading-relaxed">{t(view.about)}</p>
+                  {view.more ? (
+                    <details className="group mt-1">
+                      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                        <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
+                        <span className="group-open:hidden">{m.moreOpen}</span>
+                        <span className="hidden group-open:inline">{m.moreClose}</span>
+                      </summary>
+                      <p className="text-base leading-relaxed text-foreground/85">{t(view.more)}</p>
+                    </details>
+                  ) : null}
                 </section>
               ) : null}
 

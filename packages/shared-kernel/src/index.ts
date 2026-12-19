@@ -130,6 +130,8 @@ export type DetailView = {
   votes?: VoteBlock
   /** "Wie geht es weiter?": what happens after a decision. */
   next?: Localized
+  /** "Mehr dazu", folded under "Worum geht's?": details from the papers (who, what exactly, why, when decided). */
+  more?: Localized
   /** "Wen kann ich dazu fragen?" */
   contacts?: ContactBlock
   /** Where the matter stands on the four-step bar; set by the list that opens the sheet. */

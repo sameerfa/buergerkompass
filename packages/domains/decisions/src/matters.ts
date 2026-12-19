@@ -114,6 +114,7 @@ export async function draftMatters() {
             about: d.about,
             forYou: d.forYou,
             next: d.next,
+            more: d.more,
             dropped: d.dropped,
             draftVersion: MATTER_DRAFT_VERSION,
             draftedAt: new Date(),

@@ -278,7 +278,7 @@ Petitum (what was voted on): ${input.petitum.slice(0, 3000)}`
 export { checkMatter, type MatterField, type MatterTexts } from "./checks"
 
 /** Bump when the matter prompt or checks change: older drafts are redone, newest matters first. */
-export const MATTER_DRAFT_VERSION = 5
+export const MATTER_DRAFT_VERSION = 6
 
 export type MatterPaper = {
   number: string | null
@@ -299,6 +299,8 @@ export type MatterDraft = {
   about: Localized | null
   forYou: Localized | null
   next: Localized | null
+  /** "Mehr dazu": details from the papers for those who want to know more. */
+  more: Localized | null
   /** Fields left out because they failed the checks twice, with the reasons. */
   dropped: Partial<Record<MatterField, string[]>>
 }
@@ -315,7 +317,10 @@ const MATTER_RULES = `Rules (from the editorial guide, apply to every field):
 9. Report an authority's answer as it is worded. "hält für nicht nötig", "sieht keine Voraussetzung", "will prüfen", "stellt in Aussicht". Write "lehnt ab" or "abgelehnt" only if the paper says so. Nothing is ever "verboten" unless the paper says so.
 10. "Hauptausschuss" decides for the district council between its sessions: write "die Bezirksversammlung" or "der Bezirk". "Regionalausschuss"/"Ausschuss" may stay as "der Ausschuss". A committee decision on a motion addressed to that committee ("Der Ausschuss … möge beschließen") is final.
 11. When the NEWEST paper is an authority's answer (Stellungnahme, Antwort, Mitteilung), "badge", "forYou" and "next" describe what follows from THAT answer, not the original wish. If the authority sees no need or no basis, forYou is "Vorerst ändert sich nichts." (plus what already applies there, if the answer says so); never describe the wished-for change as if it could still come.
-12. Questions in a district council ("Anfrage gem. § 24/§ 27 BezVG") go to the Bezirksamt or a state authority, never to the Senat.
+13. Title and badge are shown on top of each other. The badge says where the matter stands; the title says WHAT it is about. Never repeat the badge's words in the title. The title names the concrete thing: which committee in full ("Stadtentwicklungsausschuss", "Verkehrsausschuss"), which person (for appointments, resignations, honours: the name as the paper gives it), which street or place.
+  Good: title "Jana Richter verlässt den Verkehrsausschuss", badge "Neubesetzung beantragt". Bad: title "Rückzug von Jana Richter aus dem Ausschuss", badge "Rückzug aus Ausschuss beantragt" (repeats, and which committee?).
+14. The title fits the step: never "beschlossen" or "soll" in the title while the matter is only asked for or being discussed.
+15. Questions in a district council ("Anfrage gem. § 24/§ 27 BezVG") go to the Bezirksamt or a state authority, never to the Senat.
 
 Fields:
 - "title": max 45 characters. What changes, plus the place if the papers name a concrete one. No party, no question, no colon, no "&". "soll" only once decided.
@@ -328,6 +333,7 @@ Fields:
 - "forYou": what would concretely change in daily life nearby (ways, closures, parking, buses, noise, new crossings), naming streets only if the newest paper still names them. Max two sentences, no dates. {FOR_YOU}. Null for questions, answers about numbers, staff, money or procedure, and whenever nothing concrete changes for residents.
 - "next": one or two sentences: who acts next and how binding it is (request, check, recommendation). If the body that decides is not the district, say who it is. If an authority sees no need or nothing is planned, say so plainly.
   Example (traffic authority sees no need for Tempo 30): forYou "Vorerst ändert sich nichts." next "Tempo 30 kann nur die Straßenverkehrsbehörde der Polizei anordnen. Sie hält den Abschnitt für sicher und will die Lage weiter beobachten." Null if the papers give no hint.
+- "more": "Mehr dazu" for readers who want details. Three to five plain sentences, max 650 characters, with facts from the papers that "about" leaves out: who brought it in (fractions by name are fine here, as the paper names them), what exactly is asked or proposed (points of the motion in plain words), the reasons the paper gives ("laut Antrag"), and when and where it is decided, if the papers say so. You may add ONE sentence on what the named committee or body generally does (e.g. "Der Stadtentwicklungsausschuss berät über Bebauungspläne und Bauvorhaben im Bezirk."), only if you are sure. Never repeat "about". Null if the papers give nothing more.
 English fields: the same content in natural British English.`
 
 const FOR_YOU_BY_STEP: Record<string, string> = {
@@ -344,6 +350,7 @@ const matterSchema = z.object({
   about: localized,
   forYou: localized.nullable(),
   next: localized.nullable(),
+  more: localized.nullable(),
 })
 
 /** The first whole sentence. A full stop after a number ("bis zum 31. März", "Nr. 5") or an abbreviation is no sentence end. */
@@ -389,7 +396,7 @@ export async function draftMatter(input: { bezirk: string | null; step?: string;
     })
     return output as z.infer<typeof matterSchema>
   }
-  const de = (o: z.infer<typeof matterSchema>): MatterTexts => ({ title: o.title.de, badge: o.badge.de, about: o.about.de, forYou: o.forYou?.de ?? null, next: o.next?.de ?? null })
+  const de = (o: z.infer<typeof matterSchema>): MatterTexts => ({ title: o.title.de, badge: o.badge.de, about: o.about.de, forYou: o.forYou?.de ?? null, next: o.next?.de ?? null, more: o.more?.de ?? null })
   try {
     let out = await ask()
     let issues = checkMatter(de(out), input.step)
@@ -408,13 +415,14 @@ export async function draftMatter(input: { bezirk: string | null; step?: string;
     }
     issues = checkMatter(de(out), input.step)
     const bad = (f: MatterField) => Boolean(issues[f]?.length)
-    if (bad("title") || bad("about")) return { title: null, badge: null, about: null, forYou: null, next: null, dropped: issues }
+    if (bad("title") || bad("about")) return { title: null, badge: null, about: null, forYou: null, next: null, more: null, dropped: issues }
     return {
       title: out.title,
       badge: bad("badge") ? null : out.badge,
       about: out.about,
       forYou: bad("forYou") ? null : out.forYou,
       next: bad("next") ? null : out.next,
+      more: bad("more") ? null : out.more,
       dropped: issues,
     }
   } catch (e) {

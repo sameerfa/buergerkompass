@@ -140,6 +140,7 @@ export type MatterTextsStored = {
   about: Localized | null
   forYou: Localized | null
   next: Localized | null
+  more?: Localized | null
   reviewed: boolean
 }
 
@@ -226,6 +227,7 @@ export function mergeVorgang<R extends VorgangRow>(group: R[], items: ListItem[]
             forYou: d.forYou && forYouLabel ? d.forYou : undefined,
             forYouLabel: d.forYou ? forYouLabel : undefined,
             next: d.next ?? undefined,
+            more: d.more ?? undefined,
           }
         : {}),
       status: group.length > 1 || d ? { label: latest, tone: "neutral" } : lead.view.status,
