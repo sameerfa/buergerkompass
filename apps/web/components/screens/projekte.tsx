@@ -212,9 +212,9 @@ export function ProjekteScreen() {
                   <HardHat aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
                   {m.bauTitle}
                 </h2>
-                <button type="button" onClick={() => openAll("bau")} className="min-h-11 shrink-0 text-sm text-muted-foreground underline-offset-4 hover:underline">
-                  {m.showAll(o.bauCount)}
-                </button>
+                <Link href="/baustellen" className="flex min-h-11 shrink-0 items-center text-sm text-muted-foreground underline-offset-4 hover:underline">
+                  {m.bauMap(o.bauCount)}
+                </Link>
               </div>
               <ListRows items={o.bauExamples} />
             </section>
