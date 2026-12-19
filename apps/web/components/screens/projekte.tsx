@@ -17,13 +17,14 @@ import {
 import { Empty, EmptyDescription, EmptyHeader } from "@workspace/ui/components/empty"
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
 import { JoinCard, NewsCard, OrdersCard, Shelf } from "@/components/home-cards"
+import { FeedbackCard } from "@/components/feedback"
 import { HomeMap } from "@/components/home-map"
 import { TOPIC_ICON } from "@/components/item-icon"
 import { InfiniteRows, ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
 import { ScreenError, ScreenSkeleton, StaleNote, Stand } from "@/components/screen-state"
 import { isBau, isBeraten, type Overview } from "@/lib/overview"
-import { useLastVisit } from "@/lib/use-since"
+import { useVisit } from "@/lib/use-since"
 import { areaQuery, useScreen } from "@/lib/use-screen"
 
 type Data = { items: ListItem[]; nextUp: NextUp[]; papers: ListItem[]; stand: string | null }
@@ -69,7 +70,7 @@ export function ProjekteScreen() {
   const [ordersOpen, setOrdersOpen] = React.useState(false)
   // Overview first (design E); the full list with filters is one tap away.
   const [showAll, setShowAll] = React.useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("thema"))
-  const lastVisit = useLastVisit()
+  const { since: lastVisit, count: visitCount } = useVisit()
   const a = area!
   // Home: a slim overview (a few dozen items). The full list loads only when "Alle" is opened.
   const ov = useScreen<Overview>(`/api/screens/projekte/overview?${areaQuery(a, { scope, ...(lastVisit ? { since: lastVisit } : {}) })}`)
@@ -189,6 +190,8 @@ export function ProjekteScreen() {
               </Shelf>
             </section>
           ) : null}
+
+          <FeedbackCard visit={visitCount} />
 
           <section className="flex flex-col gap-2.5">
             <div className="flex items-baseline justify-between gap-3">

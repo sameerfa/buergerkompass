@@ -21,6 +21,11 @@ export function readJson<T>(key: string): T | null {
  * the same day or within a few hours (see nextVisit). `null` on the very first visit.
  */
 export function useLastVisit(): string | null {
+  return useVisit().since
+}
+
+/** This visit: the day of the previous one (`since`) and how many visits there have been on this phone. */
+export function useVisit(): { since: string | null; count: number } {
   const [v] = React.useState(() => nextVisit(readJson<Visit>(VISIT_KEY), todayIso(), Date.now()))
   React.useEffect(() => {
     try {
@@ -29,5 +34,5 @@ export function useLastVisit(): string | null {
       // private mode: works for this visit only
     }
   }, [v])
-  return v.since
+  return { since: v.since, count: v.count ?? 1 }
 }

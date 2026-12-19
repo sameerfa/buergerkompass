@@ -8,6 +8,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { LanguageSwitch } from "@/components/language-switch"
 import { ThemeSwitch } from "@/components/theme-switch"
 import { useApp } from "@/components/providers"
+import { ContactCard } from "@/components/feedback"
 import { ScreenHeader } from "@/components/screen-state"
 import { Followed } from "@/components/followed"
 
@@ -84,6 +85,8 @@ export function ProfilScreen() {
           <ThemeSwitch labels={m.theme} />
         </CardContent>
       </Card>
+
+      <ContactCard />
 
       <Button asChild variant="link" className="min-h-11 self-start px-0 underline">
         <Link href="/impressum">{m.impressum}</Link>

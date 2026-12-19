@@ -41,7 +41,7 @@ test("nothing new: the latest items anyway, so the row never goes missing", () =
 
 test("last visit: same day or within a few hours keeps it, a real gap moves it on", () => {
   const t0 = Date.parse("2026-12-17T23:00:00Z")
-  assert.deepEqual(nextVisit(null, "2026-12-17", t0), { seen: "2026-12-17", since: null, at: t0 })
+  assert.deepEqual(nextVisit(null, "2026-12-17", t0), { seen: "2026-12-17", since: null, at: t0, count: 1 })
   const v = { seen: "2026-12-17", since: "2026-12-15", at: t0 }
   assert.equal(nextVisit(v, "2026-12-17", t0 + 60_000).since, "2026-12-15")
   assert.equal(nextVisit(v, "2026-12-18", t0 + VISIT_GAP_MS - 1).since, "2026-12-15")
@@ -87,4 +87,14 @@ test("home map: only the nearest placed items, plans marked", () => {
   const bau = [item("bs:far", { point: pt, distanceM: 900 }), item("bs:none", { distanceM: 10 }), item("bp:near", { point: pt, distanceM: 100 })]
   assert.deepEqual(bauPinsOf(bau), [{ ...pt, plan: true }, { ...pt, plan: false }])
   assert.equal(bauPinsOf(bau, 1).length, 1)
+})
+
+test("visits are counted for the one-time feedback card", () => {
+  const t0 = Date.parse("2026-12-17T08:00:00Z")
+  const first = nextVisit(null, "2026-12-17", t0)
+  assert.equal(first.count, 1)
+  assert.equal(nextVisit(first, "2026-12-17", t0 + 60_000).count, 1)
+  const second = nextVisit(first, "2026-12-18", t0 + VISIT_GAP_MS * 6)
+  assert.equal(second.count, 2)
+  assert.equal(nextVisit({ seen: "2026-12-10", since: null }, "2026-12-17", t0).count, 2)
 })
