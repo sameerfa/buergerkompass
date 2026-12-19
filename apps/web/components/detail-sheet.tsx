@@ -38,6 +38,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@workspace/ui/components/drawer"
+import { ReportLink } from "@/components/feedback"
 import { barOf } from "@/components/home-cards"
 import { TOPIC_ICON } from "@/components/item-icon"
 import { StatusBadge } from "@/components/status-badge"
@@ -549,6 +550,7 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
                   {m.aiDraft}
                 </p>
               ) : null}
+              <ReportLink title={view.title} kind={t(view.kind)} url={link?.url} />
             </div>
 
             {view.follow || link ? (
