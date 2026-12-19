@@ -69,7 +69,8 @@ function firstSentence(text: string): string {
  * 3. info from the office (no step, no stage): its own quieter tone, the sentence for you, "Nur zur Info";
  * 4. question and answer: who asked and that it is answered (the sub line).
  */
-export function NewsCard({ item }: { item: ListItem }) {
+/** `seen`: in "Zuletzt bei dir" nothing is new, so the event line is grey, not red (red is only for new things and Mitreden). */
+export function NewsCard({ item, seen = false }: { item: ListItem; seen?: boolean }) {
   const { t, m, openSheet } = useApp()
   const v = item.view
   const event = v.status?.label ? t(v.status.label) : t(v.kind)
@@ -101,7 +102,7 @@ export function NewsCard({ item }: { item: ListItem }) {
   const word = item.step === "fragen" ? null : stepWord(item, m)
   return (
     <button type="button" onClick={open} className={cn(base, "bg-card")}>
-      <span className="line-clamp-2 text-[13px] leading-snug font-semibold text-primary">{event}</span>
+      <span className={cn("line-clamp-2 text-[13px] leading-snug font-semibold", seen ? "text-muted-foreground" : "text-primary")}>{event}</span>
       <span className={cn("flex-1 font-heading text-lg leading-snug font-semibold", event.length > 34 ? "line-clamp-2" : "line-clamp-3")}>{title}</span>
       {item.step === "fragen" ? (
         item.sub || who ? (

@@ -17,6 +17,7 @@ import {
 import { Empty, EmptyDescription, EmptyHeader } from "@workspace/ui/components/empty"
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
 import { JoinCard, NewsCard, OrdersCard, Shelf } from "@/components/home-cards"
+import { HomeMap } from "@/components/home-map"
 import { TOPIC_ICON } from "@/components/item-icon"
 import { InfiniteRows, ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
@@ -167,7 +168,7 @@ export function ProjekteScreen() {
               </div>
               <Shelf label={m.recentTitle}>
                 {o.recent.slice(0, SHELF_MAX).map((it) => (
-                  <NewsCard key={it.id} item={it} />
+                  <NewsCard key={it.id} item={it} seen />
                 ))}
               </Shelf>
             </section>
@@ -216,7 +217,7 @@ export function ProjekteScreen() {
                   {m.bauMap(o.bauCount)}
                 </Link>
               </div>
-              <ListRows items={o.bauExamples} />
+              <HomeMap pins={o.bauPins} home={{ lat: a.lat, lon: a.lon }} label={m.bauMap(o.bauCount)} />
             </section>
           ) : null}
 

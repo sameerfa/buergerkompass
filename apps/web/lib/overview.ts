@@ -31,6 +31,8 @@ export type Overview = {
   bauCount: number
   /** Up to three, nearest first, each on a different street. */
   bauExamples: ListItem[]
+  /** The nearest places for the small map on the home screen (only coordinates: it is a picture, not a list). */
+  bauPins: { lat: number; lon: number; plan: boolean }[]
   allCount: number
   topicCounts: Partial<Record<TopicKey, number>>
   nextUp: NextUp[]
@@ -71,6 +73,7 @@ export function overviewOf(d: Projekte, since: string | null, today: string): Ov
     beratenCount: beraten.length,
     bauCount: bau.length,
     bauExamples: bauExamplesOf(bau),
+    bauPins: bauPinsOf(bau),
     allCount: inPeriod.length,
     topicCounts,
     nextUp,
@@ -96,4 +99,13 @@ export function bauExamplesOf(bau: ListItem[], n = 3): ListItem[] {
     if (out.length === n) break
   }
   return out
+}
+
+/** The small map on the home screen: the nearest places only, so it never gets crowded. */
+export function bauPinsOf(bau: ListItem[], n = 10): Overview["bauPins"] {
+  return bau
+    .filter((i) => i.point)
+    .sort((a, b) => (a.distanceM ?? Number.POSITIVE_INFINITY) - (b.distanceM ?? Number.POSITIVE_INFINITY))
+    .slice(0, n)
+    .map((i) => ({ lat: i.point!.lat, lon: i.point!.lon, plan: i.id.startsWith("bp:") }))
 }
