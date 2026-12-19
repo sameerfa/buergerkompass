@@ -5,7 +5,7 @@ import { test } from "node:test"
 
 import type { ListItem } from "@workspace/shared-kernel"
 
-import { bauExamplesOf, overviewOf } from "../apps/web/lib/overview"
+import { bauExamplesOf, bauPinsOf, overviewOf } from "../apps/web/lib/overview"
 import { nextVisit, VISIT_GAP_MS } from "../apps/web/lib/visit"
 
 const item = (id: string, o: Partial<ListItem> = {}): ListItem =>
@@ -80,4 +80,11 @@ test("Baustellen examples: nearest first, one per street", () => {
     item("bs:d", { step: "umsetzung", distanceM: 2000, short: short("Eppendorfer Marktplatz wird umgebaut") }),
   ]
   assert.deepEqual(bauExamplesOf(bau).map((i) => i.id), ["bs:c", "bs:a", "bs:d"])
+})
+
+test("home map: only the nearest placed items, plans marked", () => {
+  const pt = { lat: 53.6, lon: 10 }
+  const bau = [item("bs:far", { point: pt, distanceM: 900 }), item("bs:none", { distanceM: 10 }), item("bp:near", { point: pt, distanceM: 100 })]
+  assert.deepEqual(bauPinsOf(bau), [{ ...pt, plan: true }, { ...pt, plan: false }])
+  assert.equal(bauPinsOf(bau, 1).length, 1)
 })
