@@ -1,14 +1,16 @@
 import { streetIndex } from "@workspace/area"
 import { papersFor } from "@workspace/decisions"
 import { decisionsFor } from "@workspace/parliament"
+import { planHearings } from "@workspace/participation"
 import { projectsFor } from "@workspace/projects"
 import { standOf } from "@workspace/db/ops"
-import type { ListItem } from "@workspace/shared-kernel"
+import { todayIso, type ListItem } from "@workspace/shared-kernel"
 
 import { meetingsSource, refreshInBackground, SOURCES } from "@/lib/server/refresh"
 import type { readArea } from "@/lib/server/http"
 
 import type { Projekte } from "@/lib/overview"
+import { keyOfPlan, withCanJoin } from "@/lib/plan-participation"
 
 export { overviewOf, type Overview, type Projekte } from "@/lib/overview"
 
@@ -29,8 +31,15 @@ export async function loadProjekte(a: ReturnType<typeof readArea>): Promise<Proj
     }),
     standOf("projects:"),
   ])
+  // "Kann ich mitreden?" on plans in progress. Optional: without it the plan shows as before.
+  const keys = [...new Set(projects.items.filter((i) => i.stage === "planned").map(keyOfPlan).filter((k): k is string => Boolean(k)))]
+  const known = await planHearings(keys).catch((e) => {
+    console.error("[projekte] plan hearings:", e)
+    return new Map()
+  })
+  const today = todayIso()
   return {
-    items: projects.items.map(markNear),
+    items: projects.items.map((i) => markNear(withCanJoin(i, known, today))),
     nextUp: projects.nextUp,
     papers: [...papers, ...parliament].map(markNear),
     stand: stand?.toISOString() ?? null,

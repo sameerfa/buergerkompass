@@ -1,8 +1,8 @@
-import { and, eq, isNull, lt, sql } from "drizzle-orm"
+import { and, asc, eq, isNull, lt, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
-import { HH_API, ogcFeatures } from "@workspace/db/http"
+import { fetchWithRetry, HH_API, ogcFeatures } from "@workspace/db/http"
 import { track } from "@workspace/db/ops"
-import { draftProject, hasDrafts, textHash } from "@workspace/drafts"
+import { draftPlan, draftProject, hasDrafts, PLAN_DRAFT_VERSION, textHash } from "@workspace/drafts"
 
 import { items } from "./schema"
 
@@ -278,6 +278,91 @@ export async function draftNewProjects() {
           if (!d) return 0
           await db().update(items).set({ short: d.short, about: d.about, forYou: d.forYou, textHash: t.hash }).where(eq(items.id, t.id))
           return 1
+        })
+      )
+      done += results.reduce<number>((a, b) => a + b, 0)
+    }
+    return done
+  })
+}
+
+/** Some plans link only to the Bezirk's overview of all plans: nothing to read about this one plan there. */
+export function isPlanPage(url: string | null | undefined): url is string {
+  return Boolean(url && /^https:\/\/www\.hamburg\.de\//.test(url) && !/\/bebauungsplaene\/?$/.test(url))
+}
+
+/** Main text of a hamburg.de page: the <main> part without scripts, menus and markup. */
+export function planPageText(html: string): string {
+  const main = html.match(/<main[\s\S]*?<\/main>/i)?.[0] ?? html
+  return main
+    .replace(/<(script|style|nav|noscript|svg|form|button)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<\/(p|li|h\d|dd|dt|tr|div)>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .split("\n")
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter((l) => l.length > 2)
+    .join("\n")
+    .slice(0, 15000)
+}
+
+/** A plan's page is read again after this long (plans change slowly). */
+const PLAN_PAGE_DAYS = 30
+const PLANS_PER_RUN = 25
+
+/**
+ * Plain words for Bebauungspläne in progress, from each plan's page on hamburg.de (what is meant to be
+ * built, what it would mean nearby, "Mehr dazu"). Pages not read yet first; a page is re-read after 30 days
+ * and only re-drafted when its text changed. Without a page the plan keeps the general explanation.
+ */
+export async function draftBplaene(budgetMs = 60_000) {
+  if (!hasDrafts()) return { id: "projects:bplan-drafts", ok: true, skipped: true }
+  return track("projects:bplan-drafts", async () => {
+    const started = Date.now()
+    const rows = await db()
+      .select({ id: items.id, title: items.title, link: items.link, textHash: items.textHash, about: items.about })
+      .from(items)
+      .where(
+        and(
+          eq(items.source, "bplan"),
+          eq(items.stage, "planned"),
+          isNull(items.goneAt),
+          eq(items.reviewed, false),
+          sql`(${items.pageAt} is null or ${items.pageAt} < now() - make_interval(days => ${PLAN_PAGE_DAYS}))`
+        )
+      )
+      .orderBy(sql`${items.pageAt} is not null`, asc(items.pageAt))
+      .limit(PLANS_PER_RUN * 2)
+    const todo = rows.filter((r) => isPlanPage(r.link)).slice(0, PLANS_PER_RUN)
+    let done = 0
+    for (let i = 0; i < todo.length; i += 5) {
+      if (Date.now() - started > budgetMs) break
+      const results = await Promise.all(
+        todo.slice(i, i + 5).map(async (r) => {
+          try {
+            const res = await fetchWithRetry(r.link!, { headers: { accept: "text/html" } }, 2, 15_000)
+            if (!res.ok) throw new Error(`HTTP ${res.status}`)
+            const text = planPageText(await res.text())
+            const hash = textHash(`plan-v${PLAN_DRAFT_VERSION}`, text)
+            if (hash === r.textHash && r.about) {
+              await db().update(items).set({ pageAt: new Date() }).where(eq(items.id, r.id))
+              return 0
+            }
+            const d = text.length > 200 ? await draftPlan({ name: r.title, text }) : null
+            await db()
+              .update(items)
+              .set(d ? { short: d.short, about: d.about, forYou: d.forYou, more: d.more, textHash: hash, pageAt: new Date() } : { pageAt: new Date() })
+              .where(eq(items.id, r.id))
+            return d ? 1 : 0
+          } catch (e) {
+            console.error("[projects] plan page failed:", r.link, e instanceof Error ? e.message : e)
+            await db().update(items).set({ pageAt: new Date() }).where(eq(items.id, r.id))
+            return 0
+          }
         })
       )
       done += results.reduce<number>((a, b) => a + b, 0)

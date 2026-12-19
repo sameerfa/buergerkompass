@@ -5,7 +5,7 @@ import { ingestMeetings } from "@workspace/decisions/meetings"
 import { draftMatters } from "@workspace/decisions/matters"
 import { ingestGrants } from "@workspace/funding/ingest"
 import { ingestDipas, ingestHearings, ingestVolk } from "@workspace/participation/ingest"
-import { draftNewProjects, ingestBaustellen, ingestBplaene, ingestBplaeneFestgestellt } from "@workspace/projects/ingest"
+import { draftBplaene, draftNewProjects, ingestBaustellen, ingestBplaene, ingestBplaeneFestgestellt } from "@workspace/projects/ingest"
 import { archiveProtocols, draftPapers, fetchPapers, parseProtocols } from "@workspace/parliament/ingest"
 import { ingestMandates } from "@workspace/representation/ingest"
 
@@ -31,6 +31,7 @@ const STEPS: [string, () => Promise<unknown>][] = [
   ["decisions:meetings", () => ingestMeetings({ budgetMs: 45_000 })],
   ["funding:grants", () => ingestGrants()],
   ["projects:drafts", () => draftNewProjects()],
+  ["projects:bplan-drafts", () => draftBplaene()],
   ["decisions:kinds", () => draftNewKinds()],
   ["decisions:drafts", () => draftNewPapers()],
   // Own cron 30 minutes later (vercel.json): AI texts, which need most of the 300 s.

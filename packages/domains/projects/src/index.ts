@@ -102,23 +102,21 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
     const view: DetailView = {
       ref: { domain: "projects", id: r.id },
       kind: { de: `Bebauungsplan · ${r.title}`, en: `Development plan · ${r.title}` },
-      title: r.title,
+      title: !done && r.short ? r.short.de : r.title,
       status: statusOf(r, today),
       about: done
         ? {
             de: "Ein Bebauungsplan legt fest, was auf einer Fläche gebaut werden darf. Dieser ist fertig und gilt jetzt: Bauanträge hier richten sich nach ihm.",
             en: "A development plan sets out what may be built on an area. This one is finished and now in force: building applications here must follow it.",
           }
-        : {
-            de: "Ein Bebauungsplan legt fest, was auf einer Fläche gebaut werden darf. Dieser ist noch in Arbeit, gebaut wird hier noch nichts.",
-            en: "A development plan sets out what may be built on an area. This one is still being drawn up, nothing is being built yet.",
-          },
-      forYou: done
-        ? undefined
-        : {
-            de: "Solange ein Plan in Arbeit ist, kannst du oft mitreden. Ob gerade ein Entwurf ausliegt, steht auf der Seite der Stadt.",
-            en: "While a plan is in progress you can often have a say. Whether a draft is open for comments right now is on the city's page.",
-          },
+        : (r.about ?? {
+            de: "Ein Bebauungsplan legt fest, was hier künftig gebaut werden darf. Dieser Plan ist noch nicht beschlossen. Was genau er vorsieht, steht auf der Seite der Stadt.",
+            en: "A development plan sets out what may be built here in future. This one is not decided yet. What exactly it proposes is on the city's page.",
+          }),
+      forYou: done ? undefined : (r.forYou ?? undefined),
+      forYouLabel: done || !r.forYou ? undefined : forYouLabelOf(stepOf(r)),
+      more: done ? undefined : (r.more ?? undefined),
+      aiDraft: (!done && draft) || undefined,
       facts: [
         { label: { de: "Name des Plans", en: "Plan name" }, value: same(r.title) },
         ...(done && r.endsOn ? [{ label: { de: "Gilt seit", en: "In force since" }, value: formatDate(r.endsOn) }] : []),
@@ -136,8 +134,12 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
       stage: r.stage,
       step: stepOf(r),
       topics: view.topics,
-      short: { de: `Bebauungsplan ${r.title}`, en: `Development plan ${r.title}` },
-      sub: { de: `${dist.de}${r.bezirk ? ` · ${r.bezirk}` : ""}`, en: `${dist.en}${r.bezirk ? ` · ${r.bezirk}` : ""}` },
+      short: !done && r.short ? r.short : { de: `Bebauungsplan ${r.title}`, en: `Development plan ${r.title}` },
+      // With a plain title ("Schulen und Büros am Rübenkamp") the plan's name moves to the line below.
+      sub:
+        !done && r.short
+          ? { de: `Bebauungsplan ${r.title} · ${dist.de}`, en: `Development plan ${r.title} · ${dist.en}` }
+          : { de: `${dist.de}${r.bezirk ? ` · ${r.bezirk}` : ""}`, en: `${dist.en}${r.bezirk ? ` · ${r.bezirk}` : ""}` },
       point: { lat: r.lat, lon: r.lon },
       distanceM: r.dist,
       scope: scopeOf(r),
