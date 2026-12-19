@@ -5,7 +5,7 @@ import { test } from "node:test"
 
 import type { ListItem } from "@workspace/shared-kernel"
 
-import { overviewOf } from "../apps/web/lib/overview"
+import { bauExamplesOf, overviewOf } from "../apps/web/lib/overview"
 import { nextVisit, VISIT_GAP_MS } from "../apps/web/lib/visit"
 
 const item = (id: string, o: Partial<ListItem> = {}): ListItem =>
@@ -17,8 +17,10 @@ test("new since the last visit, newest first; what is being discussed; counts", 
   const o = overviewOf({ items, papers, nextUp: [], stand: null }, "2026-12-11", "2026-12-17")
   assert.deepEqual(o.fresh.map((i) => i.id), ["a", "b"])
   assert.equal(o.freshCount, 2)
-  // Asked for or in consultation, newest first; p1 is being built, so not here.
-  assert.deepEqual(o.beraten.map((i) => i.id), ["a", "b", "p2"])
+  // Asked for or in consultation; p1 is being built, so not here. a and b are already in the row on top:
+  // not listed twice, but still counted.
+  assert.deepEqual(o.beraten.map((i) => i.id), ["p2"])
+  assert.equal(o.beratenCount, 3)
   assert.equal(o.allCount, 4)
   assert.equal(o.topicCounts.verkehr, 2)
 })
@@ -63,7 +65,19 @@ test("politics first: construction as one line, traffic orders bundled", () => {
   assert.deepEqual(o.fresh.map((i) => i.id), ["bv/antrag-haushalt", "bs:1"])
   assert.deepEqual(o.orders.map((i) => i.id), ["bv/strassenverkehrsbehoerdliche-anordnung-wiesendamm", "bv/x"])
   assert.equal(o.freshCount, 4)
-  assert.deepEqual(o.beraten.map((i) => i.id), ["bv/antrag-haushalt", "bv/sport"])
+  assert.deepEqual(o.beraten.map((i) => i.id), ["bv/sport"])
   assert.equal(o.bauCount, 2)
   assert.deepEqual(o.bauExamples.map((i) => i.id), ["bs:1", "bp:Eppendorf 21"])
+})
+
+test("Baustellen examples: nearest first, one per street", () => {
+  const short = (de: string) => ({ de, en: "" })
+  const bau = [
+    item("bs:a", { step: "umsetzung", distanceM: 900, short: short("Kellinghusenstraße: Fernwärmeleitung") }),
+    item("bs:b", { step: "umsetzung", distanceM: 950, short: short("Kellinghusenstraße: Bau Fernwärmeleitung") }),
+    item("bs:c", { step: "umsetzung", distanceM: 300, short: short("Loogestraße: Fernwärmeleitungen") }),
+    item("bp:x", { step: "beratung", short: short("Eppendorf 21") }),
+    item("bs:d", { step: "umsetzung", distanceM: 2000, short: short("Eppendorfer Marktplatz wird umgebaut") }),
+  ]
+  assert.deepEqual(bauExamplesOf(bau).map((i) => i.id), ["bs:c", "bs:a", "bs:d"])
 })

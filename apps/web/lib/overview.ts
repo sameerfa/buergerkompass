@@ -29,7 +29,7 @@ export type Overview = {
   beraten: ListItem[]
   beratenCount: number
   bauCount: number
-  /** Two short titles for the Baustellen line. */
+  /** Up to three, nearest first, each on a different street. */
   bauExamples: ListItem[]
   allCount: number
   topicCounts: Partial<Record<TopicKey, number>>
@@ -54,8 +54,9 @@ export function overviewOf(d: Projekte, since: string | null, today: string): Ov
   const cutoff = addDaysIso(today, -PERIOD_DAYS)
   const inPeriod = all.filter((i) => i.ongoing || !i.date || i.date >= cutoff)
   const beraten = inPeriod.filter(isBeraten).sort(byDate)
+  // What the row on top already shows is not listed again underneath (the count still covers all).
+  const onTop = new Set([...news.slice(0, FRESH_MAX), ...recent].map((i) => i.id))
   const bau = inPeriod.filter((i) => isBau(i) && (i.step === "umsetzung" || i.step === "beratung"))
-  const bauExamples = [...bau.filter((i) => i.step === "umsetzung"), ...bau.filter((i) => i.step !== "umsetzung")].slice(0, 2)
   const topicCounts: Partial<Record<TopicKey, number>> = {}
   for (const i of all) for (const k of new Set(i.topics ?? [])) topicCounts[k] = (topicCounts[k] ?? 0) + 1
   const nextUp = d.nextUp.slice(0, 3)
@@ -66,14 +67,33 @@ export function overviewOf(d: Projekte, since: string | null, today: string): Ov
     orders: orders.slice(0, FRESH_MAX),
     ordersCount: orders.length,
     recent,
-    beraten: beraten.slice(0, RUNNING_MAX),
+    beraten: beraten.filter((i) => !onTop.has(i.id)).slice(0, RUNNING_MAX),
     beratenCount: beraten.length,
     bauCount: bau.length,
-    bauExamples,
+    bauExamples: bauExamplesOf(bau),
     allCount: inPeriod.length,
     topicCounts,
     nextUp,
     nextUpItems: d.items.filter((i) => refs.has(i.id)),
     stand: d.stand,
   }
+}
+
+/** "Kellinghusenstraße: Fernwärmeleitung" and "Kellinghusenstraße: Bau Fernwärmeleitung" are one place. */
+const placeKey = (i: ListItem) => (i.short?.de || i.view.title).split(/[:,(–]/)[0]!.trim().toLowerCase()
+
+/** Examples for the Baustellen section: nearest first (works before plans if no distance), one per place. */
+export function bauExamplesOf(bau: ListItem[], n = 3): ListItem[] {
+  const near = (i: ListItem) => i.distanceM ?? Number.POSITIVE_INFINITY
+  const sorted = [...bau].sort((a, b) => near(a) - near(b) || (a.step === "umsetzung" ? 0 : 1) - (b.step === "umsetzung" ? 0 : 1))
+  const seen = new Set<string>()
+  const out: ListItem[] = []
+  for (const i of sorted) {
+    const k = placeKey(i)
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push(i)
+    if (out.length === n) break
+  }
+  return out
 }
