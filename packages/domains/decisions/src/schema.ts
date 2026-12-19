@@ -69,6 +69,8 @@ export const matters = decisions.table(
     about: jsonb("about").$type<Localized>(),
     forYou: jsonb("for_you").$type<Localized>(),
     next: jsonb("next").$type<Localized>(),
+    /** "Mehr dazu" in the sheet: details from the papers (who, what exactly, why, when decided). */
+    more: jsonb("more").$type<Localized>(),
     /** Fields left out because they failed the guide's checks twice, with the reasons. */
     dropped: jsonb("dropped").$type<Record<string, string[]>>(),
     draftVersion: smallint("draft_version").default(0).notNull(),

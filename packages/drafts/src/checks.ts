@@ -3,9 +3,9 @@
  * through them; a text that fails twice is left out ("lieber weglassen als raten").
  */
 
-export type MatterField = "title" | "badge" | "about" | "forYou" | "next"
+export type MatterField = "title" | "badge" | "about" | "forYou" | "next" | "more"
 
-export type MatterTexts = { title: string; badge: string; about: string; forYou: string | null; next: string | null }
+export type MatterTexts = { title: string; badge: string; about: string; forYou: string | null; next: string | null; more?: string | null }
 
 /** Value judgements and drama the guide rules out. */
 const BANNED = /(?<!\p{L})(endlich|umstritten|gerettet|chaos|leider|zum glück|skandal|dringend nötig|katastroph\p{L}*|großartig|wichtiger schritt)(?!\p{L})/iu
@@ -24,6 +24,18 @@ const CONDITIONAL = /(?<!\p{L})(würde|würden|könnte|könnten|wäre|wären|hä
 
 const EMOJI = /\p{Extended_Pictographic}/u
 
+/** Content words (5+ letters) of a text, for "title repeats the badge". */
+function words(s: string): Set<string> {
+  return new Set((s.toLowerCase().match(/\p{L}{5,}/gu) ?? []).map((w) => w.slice(0, 6)))
+}
+
+/** The card shows badge and title on top of each other: the title must add something, not repeat it. */
+export function repeatsBadge(title: string, badge: string): boolean {
+  const b = words(badge)
+  const shared = [...words(title)].filter((w) => b.has(w))
+  return shared.length >= 2 || (shared.length === 1 && words(title).size <= 2)
+}
+
 function sentences(s: string): number {
   return s.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ0-9„])/u).filter(Boolean).length
 }
@@ -35,7 +47,7 @@ function sentences(s: string): number {
 export function checkMatter(t: MatterTexts, step?: string): Partial<Record<MatterField, string[]>> {
   const out: Partial<Record<MatterField, string[]>> = {}
   const add = (f: MatterField, why: string) => (out[f] ??= []).push(why)
-  const all: [MatterField, string | null][] = [["title", t.title], ["badge", t.badge], ["about", t.about], ["forYou", t.forYou], ["next", t.next]]
+  const all: [MatterField, string | null][] = [["title", t.title], ["badge", t.badge], ["about", t.about], ["forYou", t.forYou], ["next", t.next], ["more", t.more ?? null]]
   for (const [f, v] of all) {
     if (v == null) continue
     if (!v.trim()) add(f, "leer")
@@ -47,6 +59,8 @@ export function checkMatter(t: MatterTexts, step?: string): Partial<Record<Matte
   if (t.title.length > 45) add("title", `zu lang (${t.title.length} Zeichen, höchstens 45)`)
   if (/[?:&]/.test(t.title)) add("title", "Frage, Doppelpunkt oder & im Titel")
   if (PARTIES.test(t.title)) add("title", "Partei im Titel")
+  if (repeatsBadge(t.title, t.badge)) add("title", "wiederholt das Abzeichen: der Titel sagt, worum es geht (welcher Ausschuss, welche Person, welcher Ort), das Abzeichen, wo es steht")
+  if ((step === "gefordert" || step === "beratung") && /(?<!\p{L})beschlossen(?!\p{L})/iu.test(t.title)) add("title", "„beschlossen“ im Titel, obwohl noch nichts entschieden ist")
   if (t.badge.length > 40) add("badge", `zu lang (${t.badge.length} Zeichen, höchstens 40)`)
   if (/folgt der empfehlung|stimmt der empfehlung zu|info an die politik|^stellungnahme/i.test(t.badge)) add("badge", "nur Verfahren: sag, was entschieden oder geantwortet wurde")
   for (const [f, v] of [["title", t.title], ["badge", t.badge], ["about", t.about], ["forYou", t.forYou]] as const) {
@@ -68,5 +82,11 @@ export function checkMatter(t: MatterTexts, step?: string): Partial<Record<Matte
       add("forYou", "nicht entschieden: Konjunktiv nötig („würde“, „könnte“)")
   }
   if (PARTIES.test(t.about)) add("about", "Partei gehört in die Zeile unter dem Titel")
+  if (t.more != null) {
+    if (t.more.length > 700) add("more", `zu lang (${t.more.length} Zeichen, höchstens 700)`)
+    if (sentences(t.more) > 5) add("more", "mehr als fünf Sätze")
+    if (!/[.]["“”»]?$/.test(t.more.trim())) add("more", "endet nicht mit einem Punkt")
+    if (t.more.trim() === t.about.trim()) add("more", "wiederholt „about“")
+  }
   return out
 }

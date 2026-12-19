@@ -1,0 +1,1 @@
+ALTER TABLE "decisions"."matters" ADD COLUMN "more" jsonb;

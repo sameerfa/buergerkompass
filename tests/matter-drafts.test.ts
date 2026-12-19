@@ -137,3 +137,24 @@ test("officialese copied from the papers is caught", () => {
   assert.ok(c.badge!.some((w) => /Amtsdeutsch.*hochfrequentiert/.test(w)))
   assert.ok(c.next!.some((w) => /Amtsdeutsch.*in Rede stehende/.test(w)))
 })
+
+test("title must not repeat the badge and must say which committee", () => {
+  const base = { about: "Eine Abgeordnete gibt ihren Sitz im Verkehrsausschuss ab.", forYou: null, next: null }
+  const bad = checkMatter({ ...base, title: "Rückzug von Jana Richter aus dem Ausschuss", badge: "Rückzug aus Ausschuss beantragt" }, "gefordert")
+  assert.ok(bad.title?.some((w) => /wiederholt das Abzeichen/.test(w)))
+  const good = checkMatter({ ...base, title: "Jana Richter verlässt den Verkehrsausschuss", badge: "Neubesetzung beantragt" }, "gefordert")
+  assert.equal(good.title, undefined)
+})
+
+test("nothing 'beschlossen' in the title while it is still being discussed", () => {
+  const t = { title: "Förderung für Anfachen Award beschlossen", badge: "Förderantrag im Ausschuss", about: "Ein Verein bittet um Geld für einen Preis.", forYou: null, next: null }
+  assert.ok(checkMatter(t, "beratung").title?.some((w) => /beschlossen/.test(w)))
+  assert.equal(checkMatter(t, "entschieden").title, undefined)
+})
+
+test("'Mehr dazu' stays short and adds something", () => {
+  const t = { title: "Vorsitz im Stadtentwicklungsausschuss", badge: "Wahl vorgeschlagen", about: "Gregor Wieland soll den Ausschuss leiten.", forYou: null, next: null }
+  assert.equal(checkMatter({ ...t, more: "Die Fraktion schlägt ihn vor. Gewählt wird in der nächsten Sitzung." }).more, undefined)
+  assert.ok(checkMatter({ ...t, more: t.about }).more?.length)
+  assert.ok(checkMatter({ ...t, more: "Satz. ".repeat(6).trim() }).more?.some((w) => /fünf Sätze/.test(w)))
+})
