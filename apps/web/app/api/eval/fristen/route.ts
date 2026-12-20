@@ -26,7 +26,9 @@ async function check(load: () => Promise<ReturnType<typeof parseDiplan>>) {
         .map((h) => ({ kind: h.kind, title: h.title, from: day(h.startsAt), to: day(h.endsAt), objectionUntil: day(h.objectionUntil), bezirk: h.bezirk })),
     }
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+    // Details go to the server log, not to whoever calls this public route.
+    console.error(e)
+    return { ok: false, error: "fetch or parse failed" }
   }
 }
 
