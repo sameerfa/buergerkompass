@@ -1,5 +1,5 @@
 // Home overview (pure, no server imports, so it can be tested).
-import { placeIn } from "@/lib/compass"
+import { placeIn } from "./compass"
 import { addDaysIso, distanceM, type ListItem, type NextUp, type Scope, type TopicKey } from "@workspace/shared-kernel"
 
 export type Projekte = { items: ListItem[]; nextUp: NextUp[]; papers: ListItem[]; stand: string | null }
