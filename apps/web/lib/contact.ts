@@ -1,7 +1,7 @@
 // Feedback and contact (agreed 19.12.2026): plain e-mail, no form service. Pure, so it can be tested.
 
-/** The project's own domain ("bürgerkompass" written with "ue"). */
-export const CONTACT_EMAIL = "contact@buergerkompass.com"
+/** Gmail addresses can't have an umlaut: "bürgerkompass" is written "buergerkompass". */
+export const CONTACT_EMAIL = "buergerkompass@gmail.com"
 
 export type ContactKind = "frage" | "idee" | "fehler" | "kooperation"
 

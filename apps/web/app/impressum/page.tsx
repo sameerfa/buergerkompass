@@ -12,7 +12,6 @@ import { IMPRINT, imprintComplete } from "@/lib/imprint"
 export default async function Page() {
   const { m } = await getMessages()
   const done = imprintComplete()
-  const editor = IMPRINT.editor.name ? IMPRINT.editor : { name: IMPRINT.name, address: IMPRINT.address }
   const Lines = ({ lines }: { lines: string[] }) => (
     <>
       {lines.map((l) => (
@@ -24,14 +23,36 @@ export default async function Page() {
   )
   const Provider = () =>
     done ? (
-      <p>
-        <span className="block font-semibold">{IMPRINT.name}</span>
-        <Lines lines={IMPRINT.address} />
-      </p>
+      <>
+        {IMPRINT.providers.map((p) => (
+          <p key={p.name}>
+            <span className="block font-semibold">{p.name}</span>
+            <Lines lines={p.address} />
+          </p>
+        ))}
+      </>
     ) : (
       <p className="rounded-xl border border-dashed p-3 text-muted-foreground">
         Angaben folgen. / Details to follow.
       </p>
+    )
+  const Editors = ({ lang, missing }: { lang: "de" | "en"; missing: string }) =>
+    done && IMPRINT.editors.length ? (
+      <>
+        {IMPRINT.editors.map((e) => (
+          <p key={e.name}>
+            <span className="block font-semibold">{e.name}</span>
+            <Lines lines={e.address} />
+            {IMPRINT.editors.length > 1 ? (
+              <span className="block text-sm text-muted-foreground">
+                {lang === "de" ? "zuständig für" : "responsible for"}: {e.part[lang]}
+              </span>
+            ) : null}
+          </p>
+        ))}
+      </>
+    ) : (
+      <p className="text-muted-foreground">{missing}</p>
     )
   const Contact = ({ mail, phone }: { mail: string; phone: string }) => (
     <p>
@@ -62,14 +83,7 @@ export default async function Page() {
         <h2 className="mt-2 text-lg">Kontakt</h2>
         <Contact mail="E-Mail" phone="Telefon" />
         <h2 className="mt-2 text-lg">Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
-        {done ? (
-          <p>
-            <span className="block">{editor.name}</span>
-            <Lines lines={editor.address} />
-          </p>
-        ) : (
-          <p className="text-muted-foreground">Angaben folgen.</p>
-        )}
+        <Editors lang="de" missing="Angaben folgen." />
         <h2 className="mt-2 text-lg">Über die Inhalte</h2>
         <p>
           Der Bürgerkompass ist ein unabhängiges, nicht kommerzielles Projekt in der Testphase. Er ist kein Angebot der Freien und Hansestadt Hamburg und
@@ -105,14 +119,7 @@ export default async function Page() {
         <h2 className="mt-2 text-lg">Contact</h2>
         <Contact mail="Email" phone="Phone" />
         <h2 className="mt-2 text-lg">Responsible for content pursuant to § 18 (2) MStV</h2>
-        {done ? (
-          <p>
-            <span className="block">{editor.name}</span>
-            <Lines lines={editor.address} />
-          </p>
-        ) : (
-          <p className="text-muted-foreground">Details to follow.</p>
-        )}
+        <Editors lang="en" missing="Details to follow." />
         <h2 className="mt-2 text-lg">About the content</h2>
         <p>
           Bürgerkompass is an independent, non-commercial project in its test phase. It is not a service of the Free and Hanseatic City of Hamburg or of

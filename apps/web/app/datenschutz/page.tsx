@@ -136,13 +136,13 @@ const SECTIONS: Section[] = [
     de: {
       h: "Wenn du uns schreibst",
       p: [
-        "Schreibst du uns eine E-Mail, etwa über „Feedback und Kontakt“ oder „Stimmt hier was nicht?“, nutzen wir deine Adresse und deine Nachricht nur, um zu antworten und die App zu verbessern. Wir löschen Nachrichten, wenn sie erledigt sind und keine Pflicht zur Aufbewahrung besteht (Art. 6 Abs. 1 lit. f DSGVO).",
+        "Schreibst du uns eine E-Mail, etwa über „Feedback und Kontakt“ oder „Stimmt hier was nicht?“, nutzen wir deine Adresse und deine Nachricht nur, um zu antworten und die App zu verbessern. Das Postfach liegt bei Google (Gmail). Wir löschen Nachrichten, wenn sie erledigt sind und keine Pflicht zur Aufbewahrung besteht (Art. 6 Abs. 1 lit. f DSGVO).",
       ],
     },
     en: {
       h: "If you write to us",
       p: [
-        "If you email us, e.g. via “Feedback and contact” or “Something wrong here?”, we use your address and message only to reply and to improve the app. We delete messages once they are dealt with and there is no duty to keep them (Art. 6(1)(f) GDPR).",
+        "If you email us, e.g. via “Feedback and contact” or “Something wrong here?”, we use your address and message only to reply and to improve the app. The mailbox is hosted by Google (Gmail). We delete messages once they are dealt with and there is no duty to keep them (Art. 6(1)(f) GDPR).",
       ],
     },
   },
@@ -168,14 +168,16 @@ export default async function Page() {
   const Controller = ({ missing }: { missing: string }) => (
     <p>
       {done ? (
-        <>
-          <span className="block font-semibold">{IMPRINT.name}</span>
-          {IMPRINT.address.map((l) => (
-            <span key={l} className="block">
-              {l}
-            </span>
-          ))}
-        </>
+        IMPRINT.providers.map((p) => (
+          <span key={p.name} className="mb-1 block">
+            <span className="block font-semibold">{p.name}</span>
+            {p.address.map((l) => (
+              <span key={l} className="block">
+                {l}
+              </span>
+            ))}
+          </span>
+        ))
       ) : (
         <span className="block text-muted-foreground">{missing}</span>
       )}
