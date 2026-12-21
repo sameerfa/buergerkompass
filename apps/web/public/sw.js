@@ -1,7 +1,8 @@
 // Offline support (MVP acceptance: "opens offline with the last loaded area").
 // Pages: network first, cached copy when offline. Build assets: cache first (they're content-hashed).
 // Screen data is cached by the app itself (localStorage), so /api is never cached here.
-const CACHE = "bk-v1"
+// Raise the number when a file that keeps its name changes (icons, manifest): those are served from the cache first.
+const CACHE = "bk-v2"
 
 self.addEventListener("install", () => self.skipWaiting())
 self.addEventListener("activate", (e) => {
