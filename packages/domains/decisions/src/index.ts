@@ -1,4 +1,4 @@
-import { and, desc, inArray, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
 import { BEZIRKE, formatDate, forYouLabelOf, same, topicsOf, type DetailView, type ListItem, type Localized, type Scope, type TimelineStep, type TopicKey, wholeSentences, withNowSource } from "@workspace/shared-kernel"
 
@@ -7,7 +7,7 @@ import { ensureFresh, type FeedKey } from "./ingest"
 import { programmeFor } from "./programmes"
 import { glossaryKind, partiesOf, STEP_OF, trackOf, type KindLabel, type Track } from "./kinds"
 import { kindLabels, papers } from "./schema"
-import { mattersFor, type MatterRow } from "./matters"
+import { allMatters, type MatterRow } from "./matters"
 import { groupPapers, leadOf, mergeVorgang, relatedOf, rootOf } from "./vorgang"
 
 import { contactsOf } from "./contacts"
@@ -179,6 +179,38 @@ export function toListItem(
   }
 }
 
+/** Which shared load a key belongs to, so an import can drop exactly what it changed. */
+export type ShareTag = "papers" | "matters" | "meetings" | "kinds"
+
+/**
+ * How the app shares loads between visitors (a cache). Without one, every call reads the database,
+ * as before: scripts, tests and the nightly job need nothing.
+ */
+export type Share = {
+  get: <T>(key: string, tag: ShareTag, load: () => Promise<T>) => Promise<T>
+  expire: (tags: ShareTag[]) => Promise<void>
+}
+const DIRECT: Share = { get: (_k, _t, load) => load(), expire: async () => {} }
+
+/** ORDER BY published_at DESC, as Postgres does it: papers without a date first, then newest first. */
+function newestFirst(a: Row, b: Row): number {
+  const x = a.publishedAt?.getTime(), y = b.publishedAt?.getTime()
+  if (x === undefined || y === undefined) return x === y ? 0 : x === undefined ? -1 : 1
+  return y - x
+}
+
+/** The other papers of the matters these papers belong to, from the same Bezirke (a reply that names no street). */
+function siblingsOf(rows: Row[]): Promise<Row[]> {
+  const roots = [...new Set(rows.filter((r) => r.number).map((r) => rootOf(r.number!)))]
+  const bezirke = [...new Set(rows.map((r) => r.bezirk).filter((b): b is string => Boolean(b)))]
+  if (!roots.length || !bezirke.length) return Promise.resolve([])
+  return db()
+    .select()
+    .from(papers)
+    .where(and(inArray(sql`regexp_replace(${papers.number}, '(\\.[0-9]+)+$', '')`, roots), inArray(papers.bezirk, bezirke)))
+    .limit(600)
+}
+
 /**
  * Papers for the Projekte screen. "In der Nähe" = your Stadtteil + your street;
  * "Mein Bezirk" adds the whole district feed. Feeds older than an hour are refreshed first.
@@ -191,7 +223,10 @@ export async function papersFor(opts: {
   locate?: Locate
   /** Runs work after the response (Next's after()); old feeds are then refreshed there instead of on the request. */
   later?: (run: () => Promise<unknown>) => void
+  /** Shares the Bezirk's papers between visitors; only what names this street or Stadtteil is read per visitor. */
+  share?: Share
 }): Promise<ListItem[]> {
+  const share = opts.share ?? DIRECT
   // Scopes build on each other: Bezirk = nearby + whole Bezirk, Hamburg = all of that + every Bezirk.
   // No street when only a Bezirk was picked: then only the Bezirk feed.
   const keys: FeedKey[] = opts.street ? [{ kind: "street", value: opts.street }] : []
@@ -199,24 +234,44 @@ export async function papersFor(opts: {
   if (opts.scope === "bezirk") keys.push({ kind: "bezirk", value: opts.bezirk })
   if (opts.scope === "city") for (const b of BEZIRKE) keys.push({ kind: "bezirk", value: b })
   // The type labels don't depend on the feeds, so they load while the feeds are checked.
-  const [labelRows] = await Promise.all([db().select().from(kindLabels), ensureFresh(keys, opts.later).catch(() => {})])
+  const [labelRows, fetched] = await Promise.all([
+    share.get("decisions:kinds", "kinds", () => db().select().from(kindLabels)),
+    ensureFresh(keys, opts.later).catch(() => 0),
+  ])
+  // A feed that never loaded was just fetched: what is shared is out of date for everyone.
+  if (fetched) await share.expire(["papers"])
 
   const nearCond = sql`(${opts.street} = any(${papers.streets}) or ${opts.stadtteil ?? ""} = any(${papers.stadtteile}))`
-  const where = opts.scope === "near" ? nearCond : opts.scope === "bezirk" ? sql`(${nearCond} or ${papers.bezirk} = ${opts.bezirk})` : sql`true`
-  const rows = await db().select().from(papers).where(where).orderBy(desc(papers.publishedAt)).limit(600)
+  const personal = Boolean(opts.street || opts.stadtteil)
+  // The newest 600 that the scope covers. The Bezirk's (or the city's) are the same for every visitor and
+  // shared; papers from other Bezirke that name this street or Stadtteil are the only per-visitor read.
+  const baseKey = opts.scope === "city" ? "papers:city" : `papers:bezirk:${opts.bezirk}`
+  let rows: Row[]
+  let shareable = false
+  if (opts.scope === "near") {
+    rows = await db().select().from(papers).where(nearCond).orderBy(desc(papers.publishedAt)).limit(600)
+  } else {
+    const base = await share.get(baseKey, "papers", () =>
+      opts.scope === "city"
+        ? db().select().from(papers).orderBy(desc(papers.publishedAt)).limit(600)
+        : db().select().from(papers).where(eq(papers.bezirk, opts.bezirk)).orderBy(desc(papers.publishedAt)).limit(600)
+    )
+    const extras =
+      opts.scope === "bezirk" && personal
+        ? await db()
+            .select()
+            .from(papers)
+            .where(and(nearCond, sql`${papers.bezirk} is distinct from ${opts.bezirk}`))
+            .orderBy(desc(papers.publishedAt))
+            .limit(600)
+        : []
+    rows = extras.length ? [...base, ...extras].sort(newestFirst).slice(0, 600) : base
+    shareable = !extras.length
+  }
   const aiKinds: KindMap = new Map(labelRows.map((k) => [k.kind, { label: k.label, explain: k.explain }]))
   // Complete each matter: its other papers may not name the street or Stadtteil (a reply from the police).
-  const roots = [...new Set(rows.filter((r) => r.number).map((r) => rootOf(r.number!)))]
-  const bezirke = [...new Set(rows.map((r) => r.bezirk).filter((b): b is string => Boolean(b)))]
   const have = new Set(rows.map((r) => r.id))
-  const siblings =
-    roots.length && bezirke.length
-      ? await db()
-          .select()
-          .from(papers)
-          .where(and(inArray(sql`regexp_replace(${papers.number}, '(\\.[0-9]+)+$', '')`, roots), inArray(papers.bezirk, bezirke)))
-          .limit(600)
-      : []
+  const siblings = shareable ? await share.get(`${baseKey}:siblings`, "papers", () => siblingsOf(rows)) : await siblingsOf(rows)
   const ownRoots = new Set(rows.filter((r) => r.number).map((r) => `${r.bezirk}|${rootOf(r.number!)}`))
   const all = [...rows, ...siblings.filter((s) => !have.has(s.id) && s.number && ownRoots.has(`${s.bezirk}|${rootOf(s.number)}`))]
 
@@ -227,10 +282,20 @@ export async function papersFor(opts: {
   }
   const groups = groupPapers(all)
   const related = relatedOf(groups)
-  // AI drafts per matter, where one passed the guide's checks (decisions.matters).
+  const inGroups = new Set([...new Set(all.map((r) => r.bezirk).filter((b): b is string => Boolean(b)))])
+  // AI drafts per matter, where one passed the guide's checks (decisions.matters); the next meetings per Bezirk.
   const [drafts, upcoming] = await Promise.all([
-    mattersFor(groups.map((g) => leadOf(g).id)).catch(() => new Map<string, MatterRow>()),
-    upcomingMeetings([...new Set(all.map((r) => r.bezirk).filter((b): b is string => Boolean(b)))]).catch(() => []),
+    share
+      .get("decisions:matters", "matters", allMatters)
+      .then((ms) => {
+        const leads = new Set(groups.map((g) => leadOf(g).id))
+        return new Map(ms.filter((m) => leads.has(m.id)).map((m) => [m.id, m]))
+      })
+      .catch(() => new Map<string, MatterRow>()),
+    share
+      .get("decisions:meetings", "meetings", () => upcomingMeetings([...BEZIRKE]))
+      .then((ms) => ms.filter((m) => m.bezirk && inGroups.has(m.bezirk)))
+      .catch(() => []),
   ])
   return groups
     .map((g) => {

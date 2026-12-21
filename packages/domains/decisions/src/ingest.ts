@@ -131,7 +131,8 @@ export function feedsDue(keys: FeedKey[], runs: FeedRun[], now: number): { missi
  * Feeds that are only old are handed to `later` (the app passes Next's after()), so the visitor gets the
  * stored papers right away instead of waiting for bv-hh. Without `later` it waits for both, as before.
  */
-export async function ensureFresh(keys: FeedKey[], later?: (run: () => Promise<unknown>) => void) {
+/** Returns how many feeds were fetched on the request (never-loaded ones), so shared copies can be dropped. */
+export async function ensureFresh(keys: FeedKey[], later?: (run: () => Promise<unknown>) => void): Promise<number> {
   const runs = await db()
     .select({ id: sourceRuns.id, lastOkAt: sourceRuns.lastOkAt, lastRunAt: sourceRuns.lastRunAt })
     .from(sourceRuns)
@@ -148,7 +149,9 @@ export async function ensureFresh(keys: FeedKey[], later?: (run: () => Promise<u
       }
     })
   }
-  await Promise.all((later ? missing : [...missing, ...old]).map((k) => refreshFeed(k, 4000, 1)))
+  const now = later ? missing : [...missing, ...old]
+  await Promise.all(now.map((k) => refreshFeed(k, 4000, 1)))
+  return now.length
 }
 
 /** Daily tick: every feed someone looked at in the last 30 days. */

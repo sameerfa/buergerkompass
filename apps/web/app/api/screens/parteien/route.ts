@@ -5,6 +5,7 @@ import { APP_TOPIC, listMps, mpsFor, partyCards, partyKey, seatsByParty, topicSo
 
 import { refreshInBackground, SOURCES } from "@/lib/server/refresh"
 import { cached, handle } from "@/lib/server/http"
+import { sharedDecisions } from "@/lib/server/shared"
 
 // Long enough for the background refresh (after()) to finish an import.
 export const maxDuration = 300
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
       seatsByParty(),
       // Optional: the screen still works if the Bezirk feed is down.
       bezirk ? bezirkActivity(bezirk).catch(() => null) : null,
-      votesByTopic().catch((e) => {
+      sharedDecisions().then((all) => votesByTopic(8, all)).catch((e) => {
         console.error("[parteien] parliament:", e)
         return null
       }),

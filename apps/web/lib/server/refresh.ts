@@ -11,6 +11,8 @@ import { draftNewProjects, ingestBaustellen, ingestBplaene, ingestVerkehrsBauste
 import { ingestMandates } from "@workspace/representation/ingest"
 import { isStale, markTried, triedWithin } from "@workspace/db/ops"
 
+import { expireShared, type SharedTag } from "@/lib/server/shared"
+
 const DAY = 24 * 3600 * 1000
 
 type Source = { id: string; maxAge: number; run: () => Promise<unknown> }
@@ -46,6 +48,15 @@ export function meetingsSource(bezirk: string): Source {
   return { id: `decisions:meetings:${bezirkSlug(bezirk)}`, maxAge: DAY, run: () => ingestMeetings({ bezirke: [bezirk], budgetMs: 40_000 }) }
 }
 
+/** Which shared loads an import changes (see shared.ts). */
+export function tagsOf(sourceId: string): SharedTag[] {
+  if (sourceId.startsWith("projects:")) return ["projects"]
+  if (sourceId === "decisions:drafts") return ["papers", "kinds"]
+  if (sourceId.startsWith("decisions:meetings")) return ["meetings"]
+  if (sourceId.startsWith("area:street")) return ["streets"]
+  return []
+}
+
 export function refreshInBackground(...sources: Source[]) {
   after(async () => {
     for (const s of sources) {
@@ -53,6 +64,9 @@ export function refreshInBackground(...sources: Source[]) {
         if (!(await isStale(s.id, s.maxAge)) || (await triedWithin(s.id, 15 * 60 * 1000))) continue
         await markTried(s.id)
         await s.run()
+        // What the import changed is shared between visitors: drop those copies so the next one loads fresh.
+        const tags = tagsOf(s.id)
+        if (tags.length) await expireShared(tags)
       } catch (e) {
         console.error(`[refresh] ${s.id}:`, e instanceof Error ? e.message : e)
       }

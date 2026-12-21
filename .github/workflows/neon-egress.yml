@@ -1,0 +1,64 @@
+# Daily check of the Neon database's egress (public network transfer) against the Free plan's
+# 5 GB a month. At the limit Neon suspends the database until the next month, so this warns early:
+# from 60 % (or when the month's pace would reach the limit) it opens an issue, and GitHub emails
+# the repo owner. Later checks comment on that issue instead of opening new ones.
+#
+# Needs one repo secret: NEON_API_KEY (console.neon.tech → Account settings → API keys).
+# Without it the job only prints a warning.
+
+name: Neon egress watch
+
+on:
+  schedule:
+    - cron: "23 17 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read this month's transfer and warn when it gets close
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: proud-meadow-50780932
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # Neon says "5 GB" without saying GB or GiB: the stricter reading.
+          LIMIT: "5000000000"
+        run: |
+          if [ -z "$NEON_API_KEY" ]; then
+            echo "::warning::Repo secret NEON_API_KEY is missing, so Neon egress was not checked."
+            exit 0
+          fi
+          # Every branch of the project counts against the same 5 GB (production and previews).
+          used=$(curl -fsS -H "Authorization: Bearer $NEON_API_KEY" \
+            "https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches" \
+            | jq '[.branches[].data_transfer_bytes // 0] | add // 0')
+          day=$(date -u +%-d)
+          days=$(date -u -d "$(date -u +%Y-%m-01) +1 month -1 day" +%-d)
+          pct=$(( used * 100 / LIMIT ))
+          projected=$(( used * days / day ))
+          ppct=$(( projected * 100 / LIMIT ))
+          gb() { awk -v b="$1" 'BEGIN { printf "%.2f GB", b / 1e9 }'; }
+          line="Neon egress this month: $(gb "$used") of 5 GB ($pct %), day $day of $days; at this pace $(gb "$projected") ($ppct %) by month end."
+          echo "$line" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$pct" -lt 60 ] && [ "$projected" -lt "$LIMIT" ]; then exit 0; fi
+
+          [ "$pct" -ge 80 ] && head="Achtung: " || head=""
+          title="${head}Neon egress at $pct % of the monthly 5 GB"
+          body=$(printf '%s\n\n%s\n\n%s\n' "$line" \
+            "At 5 GB Neon suspends the database until the 1st, and the app stops loading new data. Either move the Neon project to the Launch plan (usage-based, 500 GB egress included), or find what is pulling data: Vercel observability (function invocations per route) and row sizes in Postgres." \
+            "Opened by .github/workflows/neon-egress.yml.")
+          gh label create neon-egress --color B60205 --description "Neon egress close to the Free plan limit" --force >/dev/null
+          open=$(gh issue list --label neon-egress --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$line"
+            gh issue edit "$open" --title "$title"
+          else
+            gh issue create --title "$title" --label neon-egress --body "$body"
+          fi
