@@ -61,6 +61,8 @@ Use these before you write anything new. All in `apps/web/components`.
 - `BudgetStack`: block height is the share of the money.
 - `TEXT_LINK`, `CHIP`, `CHIP_ROW` in `chip.ts`: underlined text actions and filter chips.
 - `StatusBadge`: rare. `tone="act"` only for something new.
+- `InstallBar`: the only thing that may sit above the tab bar, and only after a moment. It can be closed, and closing counts:
+  asked once more after a month, then never. Don't add a second bar, popup or banner; if something new needs one, they share this place.
 - `MapGuard`: around every map. Without WebGL a map throws; the screen has to survive that.
 - Buttons, inputs, drawer, menus: the shadcn components in `packages/ui`, styled by the tokens. Don't handwrite controls.
   One filled button per view; everything else is `outline` or a text link.

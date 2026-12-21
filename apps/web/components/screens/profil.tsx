@@ -10,6 +10,7 @@ import { LanguageSwitch } from "@/components/language-switch"
 import { ThemeSwitch } from "@/components/theme-switch"
 import { useApp } from "@/components/providers"
 import { ContactCard } from "@/components/feedback"
+import { InstallSection } from "@/components/install"
 import { ScreenHeader } from "@/components/screen-state"
 import { Followed } from "@/components/followed"
 
@@ -70,6 +71,8 @@ export function ProfilScreen() {
         <h2 className="text-[1.65rem]">{m.appearance}</h2>
         <ThemeSwitch labels={m.theme} />
       </section>
+
+      <InstallSection />
 
       <ContactCard />
 
