@@ -25,14 +25,19 @@ When you add a rule here, keep it generic: name roles (the repo owner), never pe
 
 ## Database
 
-- Preview deploys share the production database. Migrations run only when main deploys
-  (`packages/db/migrate.mjs`), so a PR never changes the live schema.
+- Two databases (Neon branches): production uses `main`; every preview deploy uses the shared
+  branch `preview`, a copy of production. Previews never read or write the production DB.
+- Migrations run on deploy (`packages/db/migrate.mjs`): production when main deploys, previews on the
+  `preview` branch (`MIGRATE_PREVIEW=1` on Vercel's preview environment). So a PR's migration is tried
+  on `preview` first and reaches production only on merge.
+- All PR previews share the `preview` branch, so one PR's migration is visible to the others. If it
+  drifts (an abandoned PR's migration, test data), reset it from its parent `main` in Neon.
 - Schema changes: edit the Drizzle schema, then `pnpm db:generate` to create the migration. Never
   hand-edit or delete files in `packages/db/drizzle/`.
 - Migrations must be additive (new tables, new nullable columns). Renaming or dropping something
   the running app reads needs two releases; ask the repo owner first.
-- Preview code still writes to the production DB through the background refresh. Changes to
-  ingest/parsing code get extra care: run the matching tests and say in the PR which source it touches.
+- Changes to ingest/parsing code get extra care: run the matching tests and say in the PR which
+  source it touches. Production reruns the new parser on real data right after the merge.
 
 ## Tests
 

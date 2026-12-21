@@ -10,9 +10,9 @@ if (!url) {
   console.log("[db] DATABASE_URL not set, skipping migrations")
   process.exit(0)
 }
-// Preview deploys (every PR) share the production database, so a migration from an unmerged PR
-// would change the live schema. Only production migrates. With a database of their own per preview
-// (Neon preview branches), set MIGRATE_PREVIEW=1 for the preview environment.
+// Previews run on their own Neon branch (`preview`), with MIGRATE_PREVIEW=1 set for Vercel's preview
+// environment, so a PR's migration is tried there first. Without that flag a preview skips, in case
+// it ever points at the production database again.
 if (process.env.VERCEL_ENV === "preview" && process.env.MIGRATE_PREVIEW !== "1") {
   console.log("[db] preview deploy: skipping migrations (they run when main deploys)")
   process.exit(0)
