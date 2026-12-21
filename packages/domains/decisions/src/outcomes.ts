@@ -7,7 +7,7 @@ import { trackOf } from "./kinds"
  * bv-hh page. The wordings are ALLRIS's own, a fixed handful per Bezirk (all seven are covered, same list
  * as bv-hh's AgendaItem::OUTCOMES). An unknown wording counts as no result rather than a guess.
  */
-export type OutcomeKind = "noted" | "adopted" | "amended" | "referred" | "postponed" | "rejected" | "withdrawn"
+export type OutcomeKind = "noted" | "adopted" | "amended" | "referred" | "postponed" | "rejected" | "withdrawn" | "closed"
 
 /** One meeting's result. `date` is an ISO day, `decision` the official wording. */
 export type Outcome = { date: string; body: string; decision: string }
@@ -27,7 +27,8 @@ const WORDINGS: Record<string, OutcomeKind> = {
   zurückgestellt: "postponed",
   abgelehnt: "rejected",
   zurückgezogen: "withdrawn",
-  "zurückgezogen / erledigt": "withdrawn",
+  // One wording for two endings (Wandsbek uses it for citizens' requests that were dealt with): say both.
+  "zurückgezogen / erledigt": "closed",
 }
 
 export function outcomeKind(decision: string): OutcomeKind | null {
@@ -46,7 +47,7 @@ export type Result = {
   date: string
   body: string
   kind: Exclude<OutcomeKind, "noted">
-  /** The council's last word: passed, rejected, or withdrawn by those who asked. A committee's vote never is. */
+  /** The council's last word: passed or rejected; or the matter was withdrawn or closed. A committee's vote never is. */
   final: boolean
 }
 
@@ -74,7 +75,7 @@ export function resultsOf(group: Row[], lead: Row): Result[] {
         date: o.date,
         body: o.body,
         kind,
-        final: kind === "withdrawn" || (isCouncil(o.body) && (kind === "adopted" || kind === "amended" || kind === "rejected")),
+        final: kind === "withdrawn" || kind === "closed" || (isCouncil(o.body) && (kind === "adopted" || kind === "amended" || kind === "rejected")),
       })
     }
   }
@@ -103,6 +104,8 @@ export function resultLabel(r: Result): Localized {
       return { de: "Vertagt", en: "Postponed" }
     case "withdrawn":
       return { de: "Zurückgezogen", en: "Withdrawn" }
+    case "closed":
+      return { de: "Erledigt oder zurückgezogen", en: "Dealt with or withdrawn" }
   }
 }
 

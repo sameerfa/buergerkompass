@@ -80,6 +80,12 @@ test("a rejection is shown as plainly, promises nothing and leaves nothing open"
   assert.equal(it.view.forYou, undefined)
 })
 
+test("22-4206 (Wandsbek): 'zurückgezogen / erledigt' is closed, but not called withdrawn", () => {
+  const it = merge([row("22-4206", "Eingabe", "Lärmschutz Rahlstedter Straße", "2026-08-10", [vote("2026-09-02", "Regionalausschuss Rahlstedt", "zurückgezogen / erledigt")])])
+  assert.equal(it.step, "entschieden")
+  assert.deepEqual(line(it), [["Anliegen eingereicht", "done"], ["Erledigt oder zurückgezogen", "now"]])
+})
+
 test("a proposal that only names a motion does not decide it; referred is not decided", () => {
   const motion = row("23-0100", "Antrag", "Spielplatz", "2026-05-01", [vote("2026-05-21", BV, "überwiesen")])
   const other = row("23-0200", "Vorlage öffentlich", "Haushalt (siehe Drs. 23-0100)", "2026-06-01", [vote("2026-06-18", BV, "ungeändert beschlossen")])

@@ -246,7 +246,7 @@ export function mergeVorgang<R extends VorgangRow>(group: R[], items: ListItem[]
   const who = lead.view.facts.find((f) => f.label.de === "Wer hat's eingebracht?")?.value
   const lastDate = results.length ? lastDateOf(group, results) : lastItem.date
   // "Was sich für dich ändern soll" would be wrong for something turned down.
-  const forYouLabel = final?.kind === "rejected" || final?.kind === "withdrawn" ? { de: "Für dich", en: "For you" } : forYouLabelOf(step)
+  const forYouLabel = final && final.kind !== "adopted" && final.kind !== "amended" ? { de: "Für dich", en: "For you" } : forYouLabelOf(step)
   return {
     ...lead,
     ...(d ? { short: d.title! } : {}),

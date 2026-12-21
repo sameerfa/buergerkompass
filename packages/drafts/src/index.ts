@@ -409,6 +409,7 @@ const FOR_YOU_BY_STEP: Record<string, string> = {
 }
 
 const FOR_YOU_TURNED_DOWN = `The council rejected it or it was withdrawn: say that nothing changes, never describe the wish as if it could still come`
+const FOR_YOU_CLOSED = `The committee closed it as "withdrawn or dealt with", without a vote: say what changed only if the papers say so, otherwise that nothing changes directly`
 
 const matterSchema = z.object({
   title: localized,
@@ -441,7 +442,7 @@ function matterPrompt(input: { bezirk: string | null; step?: string; result?: st
     })
     .join("\n\n")
   return `These papers of the Hamburg district council${input.bezirk ? ` ${input.bezirk}` : ""} (Bezirksversammlung) belong to ONE matter, oldest first.
-${MATTER_RULES.replace("{FOR_YOU}", (input.result === "rejected" || input.result === "withdrawn" ? FOR_YOU_TURNED_DOWN : FOR_YOU_BY_STEP[input.step ?? ""]) ?? "Use the conditional unless the papers say it is decided")}
+${MATTER_RULES.replace("{FOR_YOU}", (input.result === "rejected" || input.result === "withdrawn" ? FOR_YOU_TURNED_DOWN : input.result === "closed" ? FOR_YOU_CLOSED : FOR_YOU_BY_STEP[input.step ?? ""]) ?? "Use the conditional unless the papers say it is decided")}
 
 ${body}`
 }
