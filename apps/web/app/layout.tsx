@@ -4,6 +4,7 @@ import localFont from "next/font/local"
 import "@workspace/ui/globals.css"
 import { Toaster } from "@workspace/ui/components/sonner"
 import { Analytics } from "@/components/analytics"
+import { InstallCatcher } from "@/components/install"
 import { AppProviders } from "@/components/providers"
 import { ThemeProvider } from "@/components/theme-provider"
 import { getLang } from "@/lib/i18n"
@@ -58,6 +59,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       className={`${display.variable} ${sans.variable} font-sans antialiased`}
     >
       <body>
+        <InstallCatcher />
         <ThemeProvider>
           <AppProviders lang={lang}>{children}</AppProviders>
           <Toaster />

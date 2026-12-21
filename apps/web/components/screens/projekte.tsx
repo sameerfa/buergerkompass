@@ -102,7 +102,8 @@ export function ProjekteScreen() {
   const open = (it: ListItem) => openSheet(viewOf(it))
 
   const live = soonestFirst(join?.live ?? [], todayIso())
-  // An answer saved on the phone by an older version has no `nearest` yet.
+  // An answer saved on the phone by an older version has no `nearest` yet: still loading, not "nothing there".
+  const nearKnown = Boolean(o?.nearest)
   const nearest = o?.nearest ?? []
   const located = !isDistrictOnly(a)
   const home = React.useMemo(() => ({ lat: a.lat, lon: a.lon }), [a.lat, a.lon])
@@ -134,12 +135,12 @@ export function ProjekteScreen() {
     <div className="flex flex-col gap-9">
       <div className="flex flex-col">
         <ScreenHeader title={a.label} field="asphalt">
-          {showAll || !located || (o && !nearest.length) ? <div className="h-6" /> : <Compass items={nearest} home={home} picked={picked} onPick={pick} />}
+          {showAll || !located || (nearKnown && !nearest.length) ? <div className="h-6" /> : <Compass items={nearest} home={home} picked={picked} onPick={pick} />}
         </ScreenHeader>
         {stale ? <StaleNote /> : null}
         {error ? <ScreenError onRetry={reload} /> : null}
-        {loading && !cur.data ? <ScreenSkeleton /> : null}
-        {o && !showAll && located ? (
+        {loading && (!cur.data || (!showAll && located && !nearKnown)) ? <ScreenSkeleton /> : null}
+        {nearKnown && !showAll && located ? (
           <>
             {nearest.length ? (
               <ul className="-mx-5">
