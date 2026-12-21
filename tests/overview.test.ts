@@ -104,3 +104,12 @@ test("being discussed: one topic only still shows both steps", () => {
   const o = overviewOf({ items: [], papers, nextUp: [], stand: null }, "2026-12-16", "2026-12-17")
   assert.deepEqual(o.beraten.map((i) => i.id), ["g16", "g15", "g14", "g13", "b"])
 })
+
+test("same day: the same cards make the cut whatever order the database returns", () => {
+  // bv-hh publishes in batches: many papers share one timestamp, and Postgres returns ties in any order.
+  const papers = Array.from({ length: 24 }, (_, n) => item(`p${String(n).padStart(2, "0")}`, { date: "2026-12-08", step: n % 2 ? "beratung" : "gefordert", topics: [n % 3 ? "geld" : "verkehr"] }))
+  const a = overviewOf({ items: [], papers, nextUp: [], stand: null }, "2026-12-01", "2026-12-17")
+  const b = overviewOf({ items: [], papers: [...papers].reverse(), nextUp: [], stand: null }, "2026-12-01", "2026-12-17")
+  assert.deepEqual(b.fresh.map((i) => i.id), a.fresh.map((i) => i.id))
+  assert.deepEqual(b.beraten.map((i) => i.id), a.beraten.map((i) => i.id))
+})

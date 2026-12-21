@@ -77,7 +77,9 @@ export function slimItem(i: ListItem, scope: Scope): ListItem {
 export function overviewOf(d: Projekte, since: string | null, today: string): Overview {
   const all = [...d.items, ...d.papers]
   const from = since ?? addDaysIso(today, -RECENT_DAYS)
-  const byDate = (x: ListItem, y: ListItem) => (y.date ?? "").localeCompare(x.date ?? "")
+  // Same day: by id. bv-hh publishes in batches with one timestamp, and the database returns ties in any
+  // order, so without this the cards at the cut (20 on top, 5 below) changed from one load to the next.
+  const byDate = (x: ListItem, y: ListItem) => (y.date ?? "").localeCompare(x.date ?? "") || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)
   const fresh = all.filter((i) => i.date && i.date > from && i.date <= today).sort(byDate)
   const recent = fresh.length ? [] : all.filter((i) => i.date && i.date <= today && !isOrder(i)).sort(byDate).slice(0, FRESH_MAX)
   const orders = fresh.filter(isOrder)
