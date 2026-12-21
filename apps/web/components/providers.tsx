@@ -1,9 +1,9 @@
 "use client"
 
 import * as React from "react"
-import type { AreaInfo, DetailView, Lang, Localized } from "@workspace/shared-kernel"
+import type { AreaInfo, DetailView, Lang, Localized, Ref } from "@workspace/shared-kernel"
 
-import { DetailSheet } from "@/components/detail-sheet"
+import { DetailSheet, type Doc } from "@/components/detail-sheet"
 import { messagesFor, type Messages } from "@/lib/messages"
 import { areaQuery } from "@/lib/use-screen"
 
@@ -17,6 +17,8 @@ type Ctx = {
   areaReady: boolean
   setArea: (a: AreaInfo | null) => void
   openSheet: (v: DetailView) => void
+  /** A source on its own (a followed matter's newest paper, a quiz question's source), read inside the sheet. */
+  openSource: (ref: Ref, title?: string) => void
 }
 
 const AppContext = React.createContext<Ctx | null>(null)
@@ -35,6 +37,8 @@ export function AppProviders({ lang, children }: { lang: Lang; children: React.R
   const [areaReady, setAreaReady] = React.useState(false)
   const [sheet, setSheet] = React.useState<DetailView | null>(null)
   const [sheetFailed, setSheetFailed] = React.useState(false)
+  // A source opened on its own (a followed matter's paper, a quiz source), without a sheet behind it.
+  const [doc, setDoc] = React.useState<Doc | null>(null)
   // The view the sheet shows now, so a late answer for a sheet already closed or replaced is dropped.
   const shown = React.useRef<DetailView | null>(null)
 
@@ -47,6 +51,7 @@ export function AppProviders({ lang, children }: { lang: Lang; children: React.R
   const openSheet = React.useCallback(
     (v: DetailView) => {
       shown.current = v
+      setDoc(null)
       setSheet(v)
       setSheetFailed(false)
       if (!v.partial || !area) return
@@ -65,6 +70,11 @@ export function AppProviders({ lang, children }: { lang: Lang; children: React.R
     },
     [area]
   )
+  const openSource = React.useCallback((ref: Ref, title?: string) => {
+    shown.current = null
+    setSheet(null)
+    setDoc({ ref, title: title ?? null })
+  }, [])
 
   React.useEffect(() => {
     setAreaState(readArea())
@@ -94,13 +104,22 @@ export function AppProviders({ lang, children }: { lang: Lang; children: React.R
       areaReady,
       setArea,
       openSheet,
+      openSource,
     }
-  }, [lang, area, areaReady, setArea, openSheet])
+  }, [lang, area, areaReady, setArea, openSheet, openSource])
 
   return (
     <AppContext.Provider value={value}>
       {children}
-      <DetailSheet view={sheet} failed={sheetFailed} onClose={closeSheet} />
+      <DetailSheet
+        view={sheet}
+        doc={doc}
+        failed={sheetFailed}
+        onClose={() => {
+          closeSheet()
+          setDoc(null)
+        }}
+      />
     </AppContext.Provider>
   )
 }

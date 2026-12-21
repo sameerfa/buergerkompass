@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ExternalLink } from "lucide-react"
+import { FileText } from "lucide-react"
 import { todayIso } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
@@ -27,7 +27,7 @@ function load(day: string): Progress {
  * No points, no ranking (decision 17.12.2026); progress is kept on this device only.
  */
 export function DailyQuiz() {
-  const { m, lang } = useApp()
+  const { m, lang, openSource } = useApp()
   const day = todayIso()
   const questions = React.useMemo(() => questionsFor(day), [day])
   const [p, setP] = React.useState<Progress>({ at: 0, picks: {} })
@@ -136,10 +136,14 @@ export function DailyQuiz() {
                 <strong>{picked === q.correct ? m.quizRight : m.quizWrong}</strong> {q.explain}
               </p>
               <div className="flex items-center justify-between gap-3">
-                <a href={q.source.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1 text-sm text-muted-foreground underline">
+                <button
+                  type="button"
+                  onClick={() => openSource({ domain: "participation", id: `quiz:${q.id}` }, q.source.label)}
+                  className="flex min-h-11 items-center gap-1 text-left text-sm text-muted-foreground underline"
+                >
                   {m.quizMore(q.source.label)}
-                  <ExternalLink aria-hidden className="size-3.5" />
-                </a>
+                  <FileText aria-hidden className="size-3.5" />
+                </button>
                 <Button className="min-h-11 rounded-full" onClick={() => save({ ...p, at: p.at + 1 })}>
                   {p.at + 1 < questions.length ? m.quizNext : m.quizFinish}
                 </Button>

@@ -81,6 +81,8 @@ test("the merged entry keeps the motion's title and shows every paper in its tim
     ["Ausschuss empfiehlt", "done"],
     ["Stellungnahme: Polizei Hamburg", "now"],
   ])
+  // Each step opens its own paper in the sheet, in the same order (feedback 21.12.2026).
+  assert.deepEqual(it.view.timeline!.map((s) => s.source?.id), g.map((r) => r.id))
   assert.equal(it.view.status!.label.de, "Stellungnahme: Polizei Hamburg")
   assert.match(it.sub.de, /^Antrag von Grüne · Stellungnahme: Polizei Hamburg · /)
   const rel = it.view.facts.find((f) => f.label.de === "Dazu gehört auch")
@@ -90,4 +92,6 @@ test("the merged entry keeps the motion's title and shows every paper in its tim
 test("a single paper is unchanged", () => {
   const one = sonder[0]!
   assert.deepEqual(mergeVorgang([one], [item(one)]), item(one))
+  // Only the step this paper documents links to it; what may follow has no document yet.
+  assert.deepEqual(item(one).view.timeline!.map((s) => s.source?.id ?? null), [one.id, null, null, null])
 })

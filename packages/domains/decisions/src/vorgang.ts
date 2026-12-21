@@ -163,6 +163,7 @@ export function mergeVorgang<R extends VorgangRow>(group: R[], items: ListItem[]
       label: stepLabelOf(trackOf(r.kind), r.title),
       text: on ? { de: `${on.de}${num}`, en: `${on.en}${num}` } : r.number ? { de: r.number, en: r.number } : undefined,
       state: i === group.length - 1 ? "now" : "done",
+      source: { domain: "decisions", id: r.id },
     }
   })
   // Still open: the council has not voted on it yet as far as the papers show.

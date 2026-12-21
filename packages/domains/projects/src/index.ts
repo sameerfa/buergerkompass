@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
 import { db } from "@workspace/db"
-import { addDaysIso, formatDate, formatDistance, forYouLabelOf, NEAR_RADIUS_M, same, todayIso, type DetailView, type ListItem, type Localized, type NextUp, type Scope, type SourceRef, topicsOf, type Step, type TimelineStep } from "@workspace/shared-kernel"
+import { addDaysIso, formatDate, formatDistance, forYouLabelOf, NEAR_RADIUS_M, same, todayIso, type DetailView, type ListItem, type Localized, type NextUp, type Scope, type SourceRef, topicsOf, type Step, type TimelineStep, withNowSource } from "@workspace/shared-kernel"
 
 import { items } from "./schema"
 
@@ -126,7 +126,7 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
       officialLink: r.link ? { url: r.link, owner: "city", pdf: /\.pdf($|\?)/i.test(r.link) || r.link.includes("/file/") } : undefined,
       sources: [BPLAN_SRC],
       topics: topics.length ? topics : ["wohnen"],
-      timeline: timelineOf(r),
+      timeline: r.link ? withNowSource(timelineOf(r), { domain: "projects", id: r.id }) : timelineOf(r),
     }
     return {
       id: r.id,
@@ -188,7 +188,7 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
     officialLink: r.link ? { url: r.link, owner: "official", pdf: /\.pdf($|\?)/i.test(r.link) } : undefined,
     sources: [BAUSTELLEN_SRC],
     topics,
-    timeline: timelineOf(r),
+    timeline: r.link ? withNowSource(timelineOf(r), { domain: "projects", id: r.id }) : timelineOf(r),
   }
   return {
     id: r.id,

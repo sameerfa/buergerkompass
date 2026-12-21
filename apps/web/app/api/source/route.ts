@@ -6,7 +6,7 @@ import { officialUrlFor, sourceView } from "@/lib/server/source"
 
 export const maxDuration = 60
 
-const DOMAINS: Ref["domain"][] = ["projects", "decisions", "participation", "representation", "funding"]
+const DOMAINS: Ref["domain"][] = ["projects", "decisions", "parliament", "participation", "representation", "funding"]
 
 /** The official page of one item, readable inside the bottom sheet. ?domain=projects&id=bs:123 */
 export async function GET(req: Request) {

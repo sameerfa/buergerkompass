@@ -48,8 +48,16 @@ export function forYouLabelOf(step: Step | undefined): Localized | undefined {
   }
 }
 
-/** One step of the sheet's "Wo steht das?" timeline. A step is "done"/"now" only when a document backs it. */
-export type TimelineStep = { label: Localized; text?: Localized; state: "done" | "now" | "later" }
+/**
+ * One step of the sheet's "Wo steht das?" timeline. A step is "done"/"now" only when a document backs it.
+ * `source` names that document, so the sheet can open it (the server looks up the URL; the client never sends one).
+ */
+export type TimelineStep = { label: Localized; text?: Localized; state: "done" | "now" | "later"; source?: Ref }
+
+/** The document behind the "now" step: for timelines where one item is one document. */
+export function withNowSource(steps: TimelineStep[] | undefined, source: Ref): TimelineStep[] | undefined {
+  return steps?.map((s) => (s.state === "now" && !s.source ? { ...s, source } : s))
+}
 
 export type SourceRef = { url: string; fetchedAt: string; licence?: string }
 

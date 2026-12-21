@@ -1,6 +1,6 @@
 import { and, desc, inArray, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
-import { BEZIRKE, formatDate, forYouLabelOf, same, topicsOf, type DetailView, type ListItem, type Localized, type Scope, type TimelineStep, wholeSentences } from "@workspace/shared-kernel"
+import { BEZIRKE, formatDate, forYouLabelOf, same, topicsOf, type DetailView, type ListItem, type Localized, type Scope, type TimelineStep, wholeSentences, withNowSource } from "@workspace/shared-kernel"
 
 import { tallyActivity, type BezirkActivity } from "./activity"
 import { ensureFresh, type FeedKey } from "./ingest"
@@ -152,7 +152,7 @@ export function toListItem(
     title: r.short?.de ?? r.title,
     status: { label: kind, tone: r.kind === "Antrag" ? "open" : "neutral" },
     topics,
-    timeline: timelineOf(track, date, r.bezirk),
+    timeline: withNowSource(timelineOf(track, date, r.bezirk), { domain: "decisions", id: r.id }),
     // Until the plain-language draft exists, the feed excerpt in whole sentences (it often ends mid-word).
     about: r.about ?? (r.excerpt ? same(wholeSentences(r.excerpt)) : undefined),
     // Only for papers that ask for or discuss something; drafted under a step-specific rule.

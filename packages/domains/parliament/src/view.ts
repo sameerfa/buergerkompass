@@ -7,6 +7,7 @@ import {
   type DetailView,
   type ListItem,
   type Localized,
+  type Ref,
   type Scope,
   type Step,
   type TimelineStep,
@@ -175,24 +176,27 @@ export function voteBlock(d: DecisionIn, owners: string[]): DetailView["votes"] 
   }
 }
 
+/** The minutes that record a step. "protocol:" + the PDF's URL; the server only opens URLs it has stored. */
+const protocolRef = (id: string | null | undefined): Ref | undefined => (id ? { domain: "parliament", id: `protocol:${id}` } : undefined)
+
 function timeline(d: DecisionIn, result: string, owners: string[], date: string | null): TimelineStep[] {
   const steps: TimelineStep[] = []
   const by = byLine(owners, d.rows[0]?.submitter ?? null, d.paper?.kind ?? null)
   const filed = d.paper?.date ?? d.rows.map((r) => r.sittingOn).filter(Boolean).sort()[0] ?? null
-  steps.push({ label: { de: "Eingebracht", en: "Filed" }, text: filed ? { de: [by?.de, formatDate(filed).de].filter(Boolean).join(" · "), en: [by?.en, formatDate(filed).en].filter(Boolean).join(" · ") } : by ?? undefined, state: "done" })
+  steps.push({ label: { de: "Eingebracht", en: "Filed" }, text: filed ? { de: [by?.de, formatDate(filed).de].filter(Boolean).join(" · "), en: [by?.en, formatDate(filed).en].filter(Boolean).join(" · ") } : by ?? undefined, state: "done", source: { domain: "parliament", id: d.drucksache } })
   const ref = d.rows.find((r) => r.kind === "ueberwiesen")
   if (ref) {
     const text = { de: `Überwiesen an den ${ref.committee ?? "Ausschuss"}${ref.sittingOn ? ` · ${formatDate(ref.sittingOn).de}` : ""}`, en: `Sent to committee${ref.sittingOn ? ` · ${formatDate(ref.sittingOn).en}` : ""}` }
-    steps.push({ label: { de: "Im Ausschuss", en: "In committee" }, text, state: result === "ueberwiesen" ? "now" : "done" })
+    steps.push({ label: { de: "Im Ausschuss", en: "In committee" }, text, state: result === "ueberwiesen" ? "now" : "done", source: protocolRef(ref.protocolId) })
   }
   if (result !== "ueberwiesen") {
-    steps.push({ label: { de: "Entschieden", en: "Decided" }, text: { de: `${RESULT[result]!.de}${date ? ` · ${formatDate(date).de}` : ""}`, en: `${RESULT[result]!.en}${date ? ` · ${formatDate(date).en}` : ""}` }, state: result === "angenommen" ? "done" : "now" })
+    steps.push({ label: { de: "Entschieden", en: "Decided" }, text: { de: `${RESULT[result]!.de}${date ? ` · ${formatDate(date).de}` : ""}`, en: `${RESULT[result]!.en}${date ? ` · ${formatDate(date).en}` : ""}` }, state: result === "angenommen" ? "done" : "now", source: protocolRef(latestRows(d.rows)[0]?.protocolId) })
   }
   if (result === "angenommen") {
     const rep = d.reports.filter((r) => r.sittingOn).sort((a, b) => b.sittingOn!.localeCompare(a.sittingOn!))[0]
     steps.push(
       rep
-        ? { label: { de: "Der Senat hat berichtet", en: "The Senate has reported" }, text: { de: `${formatDate(rep.sittingOn!).de} · Drucksache ${rep.drucksache}`, en: `${formatDate(rep.sittingOn!).en} · paper ${rep.drucksache}` }, state: "now" }
+        ? { label: { de: "Der Senat hat berichtet", en: "The Senate has reported" }, text: { de: `${formatDate(rep.sittingOn!).de} · Drucksache ${rep.drucksache}`, en: `${formatDate(rep.sittingOn!).en} · paper ${rep.drucksache}` }, state: "now", source: { domain: "parliament", id: rep.drucksache } }
         : { label: { de: "Umsetzung durch den Senat", en: "Carried out by the Senate" }, text: { de: "Der Senat berichtet der Bürgerschaft, was er getan hat.", en: "The Senate reports back to the Bürgerschaft." }, state: "now" }
     )
   }

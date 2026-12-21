@@ -7,11 +7,13 @@ import { fetchWithRetry } from "@workspace/db/http"
 import { sourceCache } from "@workspace/db/ops"
 import { draftSourceSummary } from "@workspace/drafts"
 import { papers } from "@workspace/decisions"
-import { parldokUrl } from "@workspace/parliament"
+import { parldokUrl, protocols } from "@workspace/parliament"
 import { channelsFor, guide, hearings, surveys } from "@workspace/participation"
 import { items } from "@workspace/projects"
 import { mandates } from "@workspace/representation"
 import { BEZIRKE, type Localized, type Ref } from "@workspace/shared-kernel"
+
+import { QUIZ } from "@/lib/quiz"
 
 const WEEK = 7 * 24 * 3600 * 1000
 
@@ -29,6 +31,11 @@ export async function officialUrlFor(ref: Ref): Promise<string | null> {
     return r[0]?.id ?? null
   }
   if (ref.domain === "parliament") {
+    // Minutes of a Bürgerschaft sitting (a step of a decision's timeline): only a protocol we have stored.
+    if (ref.id.startsWith("protocol:")) {
+      const r = await db().select({ id: protocols.id }).from(protocols).where(eq(protocols.id, ref.id.slice(9)))
+      return r[0]?.id ?? null
+    }
     return /^\d{2}\/\d{1,5}$/.test(ref.id) ? parldokUrl(ref.id) : null
   }
   if (ref.domain === "participation") {
@@ -36,6 +43,8 @@ export async function officialUrlFor(ref: Ref): Promise<string | null> {
       const r = await db().select({ link: surveys.link }).from(surveys).where(eq(surveys.id, ref.id.slice(6)))
       return r[0]?.link ?? null
     }
+    // The source of a quiz question (Verstehen), from our own catalogue.
+    if (ref.id.startsWith("quiz:")) return QUIZ.find((q) => q.id === ref.id.slice(5))?.source.url ?? null
     if (ref.id.startsWith("volk:")) return "https://www.hamburg.de/politik-und-verwaltung/behoerden/behoerde-fuer-inneres-und-sport/volksabstimmungen-102484"
     if (ref.id.startsWith("guide:")) return guide("Hamburg-Mitte").find((g) => g.view.ref.id === ref.id)?.view.officialLink?.url ?? null
     if (ref.id.startsWith("diplan:") || ref.id.startsWith("uvp:") || ref.id.startsWith("anzeiger:")) {
@@ -79,16 +88,17 @@ export type SourceView = {
   summary: Localized | null
   text: string | null
   status: "ok" | "pdf" | "unavailable"
-  /** DIPAS content is CC BY-NC-ND: shown as published, never summarised. */
+  /** DIPAS and bpb content is CC BY-NC-ND: shown as published, never summarised. */
   verbatimOnly: boolean
 }
 
 export async function sourceView(url: string): Promise<SourceView> {
-  const verbatimOnly = /(^|\.)beteiligung\.hamburg$/.test(new URL(url).hostname)
+  // CC BY-NC-ND sources (DIPAS, bpb): shown as published, never summarised (that would be an adaptation).
+  const verbatimOnly = /(^|\.)(beteiligung\.hamburg|bpb\.de)$/.test(new URL(url).hostname)
   const cached = await db().select().from(sourceCache).where(eq(sourceCache.url, url))
   const c = cached[0]
   if (c && Date.now() - c.fetchedAt.getTime() < WEEK) {
-    return { url, title: c.title, summary: c.summary ?? null, text: c.text, status: c.status as SourceView["status"], verbatimOnly }
+    return { url, title: c.title, summary: verbatimOnly ? null : (c.summary ?? null), text: c.text, status: c.status as SourceView["status"], verbatimOnly }
   }
 
   let view: SourceView

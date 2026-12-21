@@ -26,7 +26,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react"
-import { formatDate, TOPIC_LABEL, type ContactBlock, type DetailView, type Localized, type Stage, type TimelineStep } from "@workspace/shared-kernel"
+import { formatDate, TOPIC_LABEL, type ContactBlock, type DetailView, type Localized, type Ref, type Stage, type TimelineStep } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@workspace/ui/components/collapsible"
@@ -44,7 +44,13 @@ import { TOPIC_ICON } from "@/components/item-icon"
 import { StatusBadge } from "@/components/status-badge"
 import { VoteChip } from "@/components/vote-chips"
 import { useApp } from "@/components/providers"
+import { trackView } from "@/lib/track"
 import { useWatchList } from "@/lib/watch"
+
+/** A document to read inside the sheet. The server looks up its URL from the ref. */
+export type Doc = { ref: Ref; title: string | null }
+
+const sameRef = (a: Ref, b: Ref) => a.domain === b.domain && a.id === b.id
 
 type SourceView = {
   url: string
@@ -171,7 +177,7 @@ function Votes({ votes }: { votes: NonNullable<DetailView["votes"]> }) {
   )
 }
 
-function Timeline({ steps }: { steps: TimelineStep[] }) {
+function Timeline({ steps, onOpen }: { steps: TimelineStep[]; onOpen: (s: TimelineStep) => void }) {
   const { m, t } = useApp()
   return (
     <section className="flex flex-col">
@@ -195,7 +201,20 @@ function Timeline({ steps }: { steps: TimelineStep[] }) {
             </div>
             <div className="flex flex-col gap-0.5 pb-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={s.state === "later" ? "font-semibold text-muted-foreground" : "font-semibold"}>{t(s.label)}</span>
+                {/* A step backed by a document opens it here in the sheet ("Gefordert" → the motion, "Entschieden" → the minutes). */}
+                {s.source ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpen(s)}
+                    aria-label={m.stepSourceAria(t(s.label))}
+                    className="-my-1 flex min-h-8 items-center gap-1 font-semibold underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-foreground"
+                  >
+                    {t(s.label)}
+                    <FileText aria-hidden className="size-3.5 text-muted-foreground" />
+                  </button>
+                ) : (
+                  <span className={s.state === "later" ? "font-semibold text-muted-foreground" : "font-semibold"}>{t(s.label)}</span>
+                )}
                 {s.state === "now" ? (
                   <span className="rounded-full bg-stage-underway-bg px-2 py-0.5 text-xs font-semibold text-stage-underway">{m.timelineNow}</span>
                 ) : null}
@@ -321,21 +340,44 @@ function FollowButton({ view }: { view: DetailView }) {
 }
 
 /** The one bottom sheet (PRD): renders any DetailView; the official source opens inside it, the link out comes last. */
-/** `failed`: the full view of a slim card (view.partial) could not be loaded, e.g. offline. */
-export function DetailSheet({ view, failed = false, onClose }: { view: DetailView | null; failed?: boolean; onClose: () => void }) {
+/** `failed`: the full view of a slim card (view.partial) could not be loaded, e.g. offline. `doc`: a source opened on its own. */
+export function DetailSheet({ view, doc: standalone, failed = false, onClose }: { view: DetailView | null; doc: Doc | null; failed?: boolean; onClose: () => void }) {
   const { m, t } = useApp()
+  // The document being read: one of the sheet's (its own source, a timeline step) or one opened on its own.
+  const [doc, setDoc] = React.useState<Doc | null>(null)
   const [source, setSource] = React.useState<SourceView | "loading" | "error" | null>(null)
+  const loadId = React.useRef(0)
 
-  React.useEffect(() => setSource(null), [view])
-
-  async function openSource(v: DetailView) {
+  const showDoc = React.useCallback(async (d: Doc) => {
+    const id = ++loadId.current
+    setDoc(d)
     setSource("loading")
+    trackView("quelle", d.ref)
     try {
-      const res = await fetch(`/api/source?domain=${encodeURIComponent(v.ref.domain)}&id=${encodeURIComponent(v.ref.id)}`)
-      setSource(res.ok ? ((await res.json()) as SourceView) : "error")
+      const res = await fetch(`/api/source?domain=${encodeURIComponent(d.ref.domain)}&id=${encodeURIComponent(d.ref.id)}`)
+      const next = res.ok ? ((await res.json()) as SourceView) : "error"
+      if (id === loadId.current) setSource(next)
     } catch {
-      setSource("error")
+      if (id === loadId.current) setSource("error")
     }
+  }, [])
+
+  // Every sheet that opens counts as a page view of its own (see lib/track.ts). Keyed by the item, so a slim
+  // card that is swapped for its full view (view.partial) neither counts twice nor closes an open source.
+  const viewKey = view ? `${view.ref.domain}|${view.ref.id}` : null
+  React.useEffect(() => {
+    loadId.current++
+    setDoc(null)
+    setSource(null)
+    if (view) trackView("blatt", view.ref)
+    else if (standalone) void showDoc(standalone)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- by the item's key, not the view object (see above)
+  }, [viewKey, standalone, showDoc])
+
+  const backToSheet = () => {
+    loadId.current++
+    setDoc(null)
+    setSource(null)
   }
 
   const link = view?.officialLink
@@ -343,12 +385,16 @@ export function DetailSheet({ view, failed = false, onClose }: { view: DetailVie
   const bar = view ? barOf(view.step, view.stage) : null
   const tiles = facts.filter((f) => !DETAIL_ONLY.has(f.label.de) && t(f.value).length <= TILE_MAX_CHARS).slice(0, MAX_TILES)
   const rest = facts.filter((f) => !tiles.includes(f))
-  const browserButton = link ? (
+  // The sheet's own source: its official link, labelled by owner. Any other document: the URL the server returned.
+  const ownDoc = Boolean(view && doc && sameRef(doc.ref, view.ref))
+  const docUrl = typeof source === "object" && source ? source.url : ownDoc ? link?.url : undefined
+  const docPdf = typeof source === "object" && source ? source.status === "pdf" : ownDoc && Boolean(link?.pdf)
+  const browserButton = docUrl ? (
     <Button asChild variant="outline" className="min-h-11 w-full justify-between">
-      <a href={link.url} target="_blank" rel="noreferrer">
+      <a href={docUrl} target="_blank" rel="noreferrer">
         <span>
           {m.sourceBrowser}
-          {link.pdf ? ` · ${m.pdf}` : ""}
+          {docPdf ? ` · ${m.pdf}` : ""}
         </span>
         <ExternalLink aria-hidden />
       </a>
@@ -356,18 +402,20 @@ export function DetailSheet({ view, failed = false, onClose }: { view: DetailVie
   ) : null
 
   return (
-    <Drawer open={Boolean(view)} onOpenChange={(open) => !open && onClose()}>
+    <Drawer open={Boolean(view || standalone)} onOpenChange={(open) => !open && onClose()}>
       <DrawerContent className="mx-auto max-w-md">
-        {view && source ? (
+        {doc && source ? (
           <>
             <DrawerHeader className="text-left!">
-              <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => setSource(null)}>
-                <ArrowLeft aria-hidden />
-                {m.back}
-              </Button>
-              <DrawerDescription>{link ? m.link[link.owner] : m.source}</DrawerDescription>
+              {view ? (
+                <Button variant="ghost" className="min-h-11 self-start px-2" onClick={backToSheet}>
+                  <ArrowLeft aria-hidden />
+                  {m.back}
+                </Button>
+              ) : null}
+              <DrawerDescription>{ownDoc && link ? m.link[link.owner] : m.source}</DrawerDescription>
               <DrawerTitle className="text-lg leading-snug">
-                {typeof source === "object" && source.title ? source.title : view.title}
+                {typeof source === "object" && source.title ? source.title : (doc.title ?? view?.title ?? m.source)}
               </DrawerTitle>
             </DrawerHeader>
             <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto px-4 pb-2 text-sm">
@@ -510,7 +558,9 @@ export function DetailSheet({ view, failed = false, onClose }: { view: DetailVie
 
               {view.contacts ? <Contacts c={view.contacts} /> : null}
 
-              {view.timeline?.length ? <Timeline steps={view.timeline} /> : null}
+              {view.timeline?.length ? (
+                <Timeline steps={view.timeline} onOpen={(s) => s.source && void showDoc({ ref: s.source, title: `${t(s.label)}${s.text ? ` · ${t(s.text)}` : ""}` })} />
+              ) : null}
 
               {/* Transparency stays complete, but on demand: every remaining fact, the source and its licence. */}
               <Collapsible className="border-y">
@@ -564,7 +614,7 @@ export function DetailSheet({ view, failed = false, onClose }: { view: DetailVie
                       </a>
                     </Button>
                   ) : (
-                    <Button variant={view.follow ? "outline" : "default"} className={view.follow ? "min-h-12 rounded-full" : "min-h-12 flex-1 rounded-full"} onClick={() => openSource(view)}>
+                    <Button variant={view.follow ? "outline" : "default"} className={view.follow ? "min-h-12 rounded-full" : "min-h-12 flex-1 rounded-full"} onClick={() => void showDoc({ ref: view.ref, title: view.title })}>
                       {m.sheetSource}
                     </Button>
                   )

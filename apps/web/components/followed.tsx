@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ExternalLink, Loader2 } from "lucide-react"
+import { FileText, Loader2 } from "lucide-react"
 import { formatDate, type Localized } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
@@ -14,7 +14,7 @@ type State = { id: string; title: string; count: number; latest: { label: Locali
 
 /** "Beobachtet": followed matters with what's new since the last look (These 12, Stufe 3). */
 export function Followed() {
-  const { m, t } = useApp()
+  const { m, t, openSource } = useApp()
   const { list, markSeen } = useWatchList()
   const [state, setState] = React.useState<Map<string, State> | null>(null)
   const ids = list.map((w) => w.id).join(",")
@@ -68,11 +68,14 @@ export function Followed() {
                   {!fresh && s ? <p className="text-xs text-muted-foreground">{m.followNone}</p> : null}
                   <div className="flex gap-2 pt-1">
                     {s ? (
-                      <Button asChild variant="outline" className="min-h-11 flex-1 justify-between">
-                        <a href={s.latest.url} target="_blank" rel="noreferrer">
-                          {m.followOpen}
-                          <ExternalLink aria-hidden />
-                        </a>
+                      // The newest paper, read here in the app (the sheet links out only if asked).
+                      <Button
+                        variant="outline"
+                        className="min-h-11 flex-1 justify-between"
+                        onClick={() => openSource({ domain: "decisions", id: s.latest.url }, `${t(s.latest.label)} · ${s.title}`)}
+                      >
+                        {m.followOpen}
+                        <FileText aria-hidden />
                       </Button>
                     ) : null}
                     {fresh ? (
