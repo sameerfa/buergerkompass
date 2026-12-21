@@ -183,20 +183,27 @@ export function toListItem(
  * Papers for the Projekte screen. "In der Nähe" = your Stadtteil + your street;
  * "Mein Bezirk" adds the whole district feed. Feeds older than an hour are refreshed first.
  */
-export async function papersFor(opts: { scope: Scope; bezirk: string; stadtteil: string | null; street: string; locate?: Locate }): Promise<ListItem[]> {
+export async function papersFor(opts: {
+  scope: Scope
+  bezirk: string
+  stadtteil: string | null
+  street: string
+  locate?: Locate
+  /** Runs work after the response (Next's after()); old feeds are then refreshed there instead of on the request. */
+  later?: (run: () => Promise<unknown>) => void
+}): Promise<ListItem[]> {
   // Scopes build on each other: Bezirk = nearby + whole Bezirk, Hamburg = all of that + every Bezirk.
   const keys: FeedKey[] = [{ kind: "street", value: opts.street }]
   if (opts.stadtteil) keys.push({ kind: "quarter", value: opts.stadtteil })
   if (opts.scope === "bezirk") keys.push({ kind: "bezirk", value: opts.bezirk })
   if (opts.scope === "city") for (const b of BEZIRKE) keys.push({ kind: "bezirk", value: b })
-  await ensureFresh(keys).catch(() => {})
+  // The type labels don't depend on the feeds, so they load while the feeds are checked.
+  const [labelRows] = await Promise.all([db().select().from(kindLabels), ensureFresh(keys, opts.later).catch(() => {})])
 
   const nearCond = sql`(${opts.street} = any(${papers.streets}) or ${opts.stadtteil ?? ""} = any(${papers.stadtteile}))`
   const where = opts.scope === "near" ? nearCond : opts.scope === "bezirk" ? sql`(${nearCond} or ${papers.bezirk} = ${opts.bezirk})` : sql`true`
   const rows = await db().select().from(papers).where(where).orderBy(desc(papers.publishedAt)).limit(600)
-  const aiKinds: KindMap = new Map(
-    (await db().select().from(kindLabels)).map((k) => [k.kind, { label: k.label, explain: k.explain }])
-  )
+  const aiKinds: KindMap = new Map(labelRows.map((k) => [k.kind, { label: k.label, explain: k.explain }]))
   // Complete each matter: its other papers may not name the street or Stadtteil (a reply from the police).
   const roots = [...new Set(rows.filter((r) => r.number).map((r) => rootOf(r.number!)))]
   const bezirke = [...new Set(rows.map((r) => r.bezirk).filter((b): b is string => Boolean(b)))]
@@ -220,8 +227,10 @@ export async function papersFor(opts: { scope: Scope; bezirk: string; stadtteil:
   const groups = groupPapers(all)
   const related = relatedOf(groups)
   // AI drafts per matter, where one passed the guide's checks (decisions.matters).
-  const drafts = await mattersFor(groups.map((g) => leadOf(g).id)).catch(() => new Map<string, MatterRow>())
-  const upcoming = await upcomingMeetings([...new Set(all.map((r) => r.bezirk).filter((b): b is string => Boolean(b)))]).catch(() => [])
+  const [drafts, upcoming] = await Promise.all([
+    mattersFor(groups.map((g) => leadOf(g).id)).catch(() => new Map<string, MatterRow>()),
+    upcomingMeetings([...new Set(all.map((r) => r.bezirk).filter((b): b is string => Boolean(b)))]).catch(() => []),
+  ])
   return groups
     .map((g) => {
       const item = mergeVorgang(g, g.map(itemOf), related.get(g), drafts.get(leadOf(g).id))

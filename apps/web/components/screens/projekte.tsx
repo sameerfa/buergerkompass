@@ -132,7 +132,7 @@ export function ProjekteScreen() {
       </div>
 
       {stale ? <StaleNote /> : null}
-      {loading && !data ? <ScreenSkeleton /> : null}
+      {loading && !cur.data ? <ScreenSkeleton /> : null}
       {error ? <ScreenError onRetry={reload} /> : null}
 
       {o && !showAll ? (

@@ -48,7 +48,26 @@ async function loadDecisions(): Promise<DecisionIn[]> {
   const ids = [...groups.keys()]
   if (!ids.length) return []
   const [paperRows, reportRows] = await Promise.all([
-    db().select().from(papers).where(inArray(papers.id, ids)),
+    // Only what the view reads (PaperIn). `points` and `reasons` are ingest inputs and make up most of the table (≈22 MB).
+    db()
+      .select({
+        id: papers.id,
+        kind: papers.kind,
+        date: papers.date,
+        factions: papers.factions,
+        short: papers.short,
+        about: papers.about,
+        forYou: papers.forYou,
+        next: papers.next,
+        parts: papers.parts,
+        places: papers.places,
+        reviewed: papers.reviewed,
+        // The view only tests the Petitum for "a request to the Senate" (badgeOf). The test runs here, so the
+        // full text (≈9 MB over all papers) stays in the database; badgeOf sees the phrase or nothing.
+        petitum: sql<string | null>`case when ${papers.petitum} ~* 'senat wird ersucht|ersucht den senat' then 'Der Senat wird ersucht' end`,
+      })
+      .from(papers)
+      .where(inArray(papers.id, ids)),
     db()
       .select({ drucksache: results.drucksache, answers: results.answers, sittingOn: protocols.sittingOn })
       .from(results)

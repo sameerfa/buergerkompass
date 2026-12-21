@@ -20,7 +20,31 @@ export function areaQuery(a: AreaInfo, extra: Record<string, string> = {}): stri
 
 type State<T> = { data: T | null; error: boolean; loading: boolean; stale: boolean }
 
-/** Fetches a screen's JSON; keeps the last good answer on the phone for offline use. */
+type Saved<T> = { url: string; data: T }
+
+/** `since` only moves the "new" row, so yesterday's answer for the same place still fits as a first picture. */
+const sameScreen = (a: string, b: string) => {
+  const strip = (u: string) => {
+    const [path, query = ""] = u.split("?")
+    const q = new URLSearchParams(query)
+    q.delete("since")
+    return `${path}?${q.toString()}`
+  }
+  return strip(a) === strip(b)
+}
+
+function readSaved<T>(key: string): Saved<T> | null {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "null") as Saved<T> | null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Fetches a screen's JSON and keeps the last good answer on the phone. That answer shows at once while the
+ * new one loads (so a screen opened again doesn't wait on the network), and it stays, marked stale, when offline.
+ */
 export function useScreen<T>(url: string | null): State<T> & { reload: () => void } {
   const [state, setState] = React.useState<State<T>>({ data: null, error: false, loading: Boolean(url), stale: false })
   const [nonce, setNonce] = React.useState(0)
@@ -29,7 +53,9 @@ export function useScreen<T>(url: string | null): State<T> & { reload: () => voi
     if (!url) return
     let cancelled = false
     const cacheKey = `bk.screen:${url.split("?")[0]}`
-    setState((s) => ({ ...s, loading: true, error: false }))
+    const saved = readSaved<T>(cacheKey)
+    const fallback = saved && sameScreen(saved.url, url) ? saved.data : null
+    setState((s) => ({ data: fallback ?? s.data, loading: true, error: false, stale: false }))
     fetch(url)
       .then(async (res) => {
         if (!res.ok) throw new Error(String(res.status))
@@ -44,12 +70,8 @@ export function useScreen<T>(url: string | null): State<T> & { reload: () => voi
       })
       .catch(() => {
         if (cancelled) return
-        try {
-          const cached = JSON.parse(localStorage.getItem(cacheKey) ?? "null") as { url: string; data: T } | null
-          if (cached) return setState({ data: cached.data, error: false, loading: false, stale: true })
-        } catch {
-          // ignore
-        }
+        // Offline: the last answer for this screen, even from another place, beats an error.
+        if (saved) return setState({ data: saved.data, error: false, loading: false, stale: true })
         setState({ data: null, error: true, loading: false, stale: false })
       })
     return () => {

@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNull, like, lt, sql } from "drizzle-orm"
 import { XMLParser } from "fast-xml-parser"
 import { db } from "@workspace/db"
 import { fetchWithRetry } from "@workspace/db/http"
-import { isStale, sourceRuns, track, triedWithin } from "@workspace/db/ops"
+import { markTried, sourceRuns, track } from "@workspace/db/ops"
 import { draftKind, draftPaper, hasDrafts, PAPER_DRAFT_VERSION, textHash } from "@workspace/drafts"
 import { bezirkSlug, plausibleDate } from "@workspace/shared-kernel"
 
@@ -105,13 +105,50 @@ export async function savePapers(list: IncomingPaper[], tags: { stadtteile: stri
   }
 }
 
-/** Refresh on demand: only feeds older than an hour, never blocking a screen for long. */
-export async function ensureFresh(keys: FeedKey[]) {
-  const stale = []
+const RETRY_MS = 5 * 60 * 1000
+
+type FeedRun = { id: string; lastOkAt: Date | null; lastRunAt: Date | null }
+
+/**
+ * Which feeds need a refresh: `missing` never loaded (a screen without them would be empty),
+ * `old` loaded but older than an hour. A feed tried in the last 5 minutes is left alone either way.
+ */
+export function feedsDue(keys: FeedKey[], runs: FeedRun[], now: number): { missing: FeedKey[]; old: FeedKey[] } {
+  const byId = new Map(runs.map((r) => [r.id, r]))
+  const missing: FeedKey[] = []
+  const old: FeedKey[] = []
   for (const k of keys) {
-    if ((await isStale(feedId(k), FRESH_MS)) && !(await triedWithin(feedId(k), 5 * 60 * 1000))) stale.push(k)
+    const r = byId.get(feedId(k))
+    if (r?.lastRunAt && now - r.lastRunAt.getTime() < RETRY_MS) continue
+    if (!r?.lastOkAt) missing.push(k)
+    else if (now - r.lastOkAt.getTime() > FRESH_MS) old.push(k)
   }
-  await Promise.all(stale.map((k) => refreshFeed(k, 4000, 1)))
+  return { missing, old }
+}
+
+/**
+ * Refresh on demand. Feeds that never loaded are fetched now (max 4 s), because the screen needs them.
+ * Feeds that are only old are handed to `later` (the app passes Next's after()), so the visitor gets the
+ * stored papers right away instead of waiting for bv-hh. Without `later` it waits for both, as before.
+ */
+export async function ensureFresh(keys: FeedKey[], later?: (run: () => Promise<unknown>) => void) {
+  const runs = await db()
+    .select({ id: sourceRuns.id, lastOkAt: sourceRuns.lastOkAt, lastRunAt: sourceRuns.lastRunAt })
+    .from(sourceRuns)
+    .where(inArray(sourceRuns.id, keys.map(feedId)))
+  const { missing, old } = feedsDue(keys, runs, Date.now())
+  if (later && old.length) {
+    // Claimed first, so visitors arriving meanwhile don't start the same fetch.
+    later(async () => {
+      try {
+        await Promise.all(old.map((k) => markTried(feedId(k))))
+        await Promise.all(old.map((k) => refreshFeed(k)))
+      } catch (e) {
+        console.error("[feeds] background refresh:", e instanceof Error ? e.message : e)
+      }
+    })
+  }
+  await Promise.all((later ? missing : [...missing, ...old]).map((k) => refreshFeed(k, 4000, 1)))
 }
 
 /** Daily tick: every feed someone looked at in the last 30 days. */
