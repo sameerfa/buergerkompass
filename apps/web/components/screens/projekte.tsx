@@ -90,7 +90,8 @@ export function ProjekteScreen() {
   const ofStep = (list: ListItem[], b: Bucket | "all") => (b === "all" ? list : list.filter((i) => bucketOf(i) === b))
   const topicCount = (k: TopicKey | "all") => ofStep(ofTopic(k), step).length
   const stepCount = (b: Bucket | "all") => ofStep(ofTopic(topic), b).length
-  const visible = ofStep(ofTopic(topic), step)
+  // Filtered by a topic, every row shows that topic first, also when it has several.
+  const visible = ofStep(ofTopic(topic), step).map((i) => (topic === "all" ? i : { ...i, topics: [topic, ...(i.topics ?? []).filter((k) => k !== topic)] }))
   const total = visible.length
   const inBucket = (b: Bucket) => visible.filter((i) => bucketOf(i) === b)
   const topics = TOPICS.filter((k) => k === topic || topicCount(k) > 0)
@@ -105,6 +106,14 @@ export function ProjekteScreen() {
   const nearest = o?.nearest ?? []
   const located = !isDistrictOnly(a)
   const home = React.useMemo(() => ({ lat: a.lat, lon: a.lon }), [a.lat, a.lon])
+  // The picked topic chip can sit outside the scrolling row; bring it into view once the chips are there.
+  const chips = React.useRef<HTMLDivElement>(null)
+  const chipsReady = Boolean(data)
+  React.useEffect(() => {
+    const row = chips.current
+    const chip = row?.querySelector<HTMLElement>("[data-state=on]")
+    if (row && chip) row.scrollLeft = chip.offsetLeft - row.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2
+  }, [topic, showAll, chipsReady])
   const pick = (id: string) => {
     setPicked(id)
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -279,7 +288,7 @@ export function ProjekteScreen() {
           {/* Two filters, both visible: what it's about, then where it stands. */}
           <div className="flex flex-col gap-1.5">
             <p className="font-semibold">{m.topicTitle}</p>
-            <div className={CHIP_ROW}>
+            <div ref={chips} className={CHIP_ROW}>
               <ToggleGroup
                 type="single"
                 value={topic}
