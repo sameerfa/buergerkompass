@@ -160,6 +160,15 @@ let index: { at: number; ttl: number; match: Promise<ReturnType<typeof streetMat
  * instance (~9,400 names). Before the register has points it matches nothing (size 0); that
  * empty state is only kept for a few minutes, so pins appear soon after the points are loaded.
  */
+/** The register's streets with a point (~9,400 rows), for a matcher; the app shares them between visitors. */
+export async function streetPoints(): Promise<StreetPoint[]> {
+  const rows = await db()
+    .select({ name: streets.name, lat: streets.lat, lon: streets.lon, bezirk: streets.bezirk })
+    .from(streets)
+    .where(sql`${streets.lat} is not null and ${streets.lon} is not null`)
+  return rows as StreetPoint[]
+}
+
 export function streetIndex(): Promise<ReturnType<typeof streetMatcher>> {
   if (index && Date.now() - index.at < index.ttl) return index.match
   const entry: NonNullable<typeof index> = { at: Date.now(), ttl: DAY, match: Promise.resolve(streetMatcher([])) }
