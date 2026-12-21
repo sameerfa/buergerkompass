@@ -10,7 +10,7 @@ type Section = { de: Part; en: Part }
 
 /**
  * Datenschutzerklärung in German (binding) and English. Written from what the code actually does
- * (19.12.2026): no account, no cookies, the address stays on the device. When the app starts sending
+ * (21.12.2026): no account, one language cookie, the address stays on the device. When the app starts sending
  * or storing something new, this page has to change with it.
  */
 const SECTIONS: Section[] = [
@@ -18,13 +18,13 @@ const SECTIONS: Section[] = [
     de: {
       h: "Kurz gesagt",
       p: [
-        "Du brauchst kein Konto, und wir setzen keine Cookies. Deine Adresse bleibt auf deinem Gerät. Unser Server erfährt nur einen auf etwa 100 Meter gerundeten Punkt und deinen Bezirk, damit er dir zeigen kann, was in deiner Nähe passiert. Wir verkaufen keine Daten und zeigen keine Werbung.",
+        "Du brauchst kein Konto. Ein Cookie setzen wir nur, wenn du die Sprache umstellst. Deine Adresse bleibt auf deinem Gerät. Unser Server erfährt nur einen auf etwa 100 Meter gerundeten Punkt, deinen Straßennamen (ohne Hausnummer) und deinen Bezirk, damit er dir zeigen kann, was in deiner Nähe passiert. Wir verkaufen keine Daten und zeigen keine Werbung.",
       ],
     },
     en: {
       h: "In short",
       p: [
-        "You don’t need an account and we set no cookies. Your address stays on your device. Our server only learns a point rounded to about 100 metres and your district, so it can show you what is happening near you. We don’t sell data and show no ads.",
+        "You don’t need an account. We only set a cookie if you switch the language. Your address stays on your device. Our server only learns a point rounded to about 100 metres, your street name (without house number) and your district, so it can show you what is happening near you. We don’t sell data and show no ads.",
       ],
     },
   },
@@ -32,13 +32,13 @@ const SECTIONS: Section[] = [
     de: {
       h: "Hosting und Server-Protokolle",
       p: [
-        "Die App läuft bei Vercel Inc. (USA). Bei jedem Aufruf verarbeitet Vercel technisch nötige Daten wie IP-Adresse, Zeitpunkt, aufgerufene Seite und Browser, um die App auszuliefern und vor Missbrauch zu schützen. Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO). Die Übermittlung in die USA stützt sich auf das EU-US Data Privacy Framework bzw. auf Standardvertragsklauseln.",
+        "Die App läuft bei Vercel Inc. (USA), unser Server-Code in Vercels Rechenzentrum in Frankfurt. Bei jedem Aufruf verarbeitet Vercel technisch nötige Daten wie IP-Adresse, Zeitpunkt, Browser und die aufgerufene Seite oder Schnittstelle samt ihren Parametern (bei uns etwa Straßenname, gerundeter Punkt oder die Kennungen beobachteter Vorgänge), um die App auszuliefern und vor Missbrauch zu schützen. Die Datenbank liegt bei Neon (Databricks, USA), ebenfalls in Frankfurt. Sie enthält öffentliche Daten der Stadt und die Zähler des Tagesquiz, nichts über dich. Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO). Weil beide Anbieter US-Unternehmen sind, stützt sich ein möglicher Zugriff aus den USA auf das EU-US Data Privacy Framework.",
       ],
     },
     en: {
       h: "Hosting and server logs",
       p: [
-        "The app runs on Vercel Inc. (USA). With every request Vercel processes technically necessary data such as IP address, time, page and browser, to deliver the app and protect it from abuse. Legal basis: our legitimate interest in secure operation (Art. 6(1)(f) GDPR). Transfers to the USA are based on the EU-US Data Privacy Framework or standard contractual clauses.",
+        "The app runs on Vercel Inc. (USA), our server code in Vercel’s data centre in Frankfurt. With every request Vercel processes technically necessary data such as IP address, time, browser and the page or interface called including its parameters (for us e.g. street name, rounded point or the identifiers of followed items), to deliver the app and protect it from abuse. The database is hosted by Neon (Databricks, USA), also in Frankfurt. It holds public city data and the daily quiz counters, nothing about you. Legal basis: our legitimate interest in secure operation (Art. 6(1)(f) GDPR). Because both providers are US companies, any access from the USA is based on the EU-US Data Privacy Framework.",
       ],
     },
   },
@@ -46,15 +46,15 @@ const SECTIONS: Section[] = [
     de: {
       h: "Deine Adresse",
       p: [
-        "Wenn du deine Adresse eingibst, schicken wir Straße und Hausnummer einmal an unseren Server. Er sucht sie in den amtlichen Adressdaten der Stadt Hamburg (Landesbetrieb Geoinformation und Vermessung, api.hamburg.de) und gibt Bezirk, Stadtteil, Wahlkreise und Koordinaten zurück. Die Adresse wird dabei nicht gespeichert und nie in eine Internetadresse geschrieben. Bei den Straßenvorschlägen während des Tippens geht nur der Straßenname an den Server, keine Hausnummer.",
-        "Das Ergebnis speichern wir nur auf deinem Gerät. Spätere Anfragen enthalten nur den gerundeten Punkt und die Kennungen von Bezirk und Wahlkreisen, nie die Hausnummer. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b und f DSGVO: Ohne Ort kann die App nicht zeigen, was bei dir passiert.",
+        "Wenn du deine Adresse eingibst, schicken wir Straße und Hausnummer einmal an unseren Server, im Inhalt der Anfrage, nie in der Internetadresse. Er sucht sie in unserer Kopie der amtlichen Adressdaten der Stadt Hamburg (Landesbetrieb Geoinformation und Vermessung) und gibt Bezirk, Stadtteil, Wahlkreise und Koordinaten zurück. Fehlt die Adresse in unserer Kopie, fragt der Server einmal bei der Stadt nach (api.hamburg.de). Dabei erfährt die Stadt Straße und Hausnummer, aber nichts über dich, und wir übernehmen den amtlichen Hauseintrag in unsere Kopie. Wer gesucht hat, wird nicht gespeichert, auch nicht in unseren Protokollen. Bei den Straßenvorschlägen während des Tippens geht nur der Straßenname an den Server, keine Hausnummer.",
+        "Das Ergebnis speichern wir nur auf deinem Gerät. Spätere Anfragen enthalten nur den gerundeten Punkt, den Straßennamen und die Kennungen von Bezirk, Stadtteil und Wahlkreis, nie die Hausnummer. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b und f DSGVO: Ohne Ort kann die App nicht zeigen, was bei dir passiert.",
       ],
     },
     en: {
       h: "Your address",
       p: [
-        "When you enter your address, we send street and house number to our server once. It looks them up in the City of Hamburg’s official address data (Landesbetrieb Geoinformation und Vermessung, api.hamburg.de) and returns district, neighbourhood, constituencies and coordinates. The address is not stored and never written into a web address. While you type, only the street name is sent for suggestions, never the house number.",
-        "We store the result on your device only. Later requests contain only the rounded point and the identifiers of your district and constituencies, never the house number. Legal basis: Art. 6(1)(b) and (f) GDPR; without a location the app can’t show what is happening near you.",
+        "When you enter your address, we send street and house number to our server once, in the body of the request, never in the web address. It looks them up in our copy of the City of Hamburg’s official address data (Landesbetrieb Geoinformation und Vermessung) and returns district, neighbourhood, constituencies and coordinates. If the address is missing from our copy, the server asks the city once (api.hamburg.de). The city then learns street and house number but nothing about you, and we add the official house entry to our copy. Who searched is not stored, not even in our logs. While you type, only the street name is sent for suggestions, never the house number.",
+        "We store the result on your device only. Later requests contain only the rounded point, the street name and the identifiers of your district, neighbourhood and constituency, never the house number. Legal basis: Art. 6(1)(b) and (f) GDPR; without a location the app can’t show what is happening near you.",
       ],
     },
   },
@@ -62,15 +62,15 @@ const SECTIONS: Section[] = [
     de: {
       h: "Was auf deinem Gerät gespeichert wird",
       p: [
-        "Im Speicher deines Browsers (localStorage, keine Cookies) liegen: dein Ort, die Vorgänge, die du beobachtest, der Tag deines letzten Besuchs und die Zahl deiner Besuche, deine Quiz-Antworten des Tages, deine Eingaben im Steuerrechner und bei „Schätz mal“ sowie Hinweise, die du geschlossen hast. Das dient nur dazu, dass die App so funktioniert, wie du sie nutzt (§ 25 Abs. 2 Nr. 2 TDDDG).",
-        "Du löschst alles, indem du im Profil den Ort änderst oder die Website-Daten in deinem Browser löschst.",
+        "Im Speicher deines Browsers (localStorage) liegen: dein Ort, die Vorgänge, die du beobachtest, der Tag deines letzten Besuchs und die Zahl deiner Besuche, deine Quiz-Antworten des Tages, deine Eingaben im Steuerrechner und bei „Schätz mal“, Hinweise, die du geschlossen hast, und die zuletzt geladenen Inhalte, damit die App schneller startet. Stellst du die Sprache um, merken wir uns deine Wahl in einem Cookie („lang“, ein Jahr gültig). Das alles dient nur dazu, dass die App so funktioniert, wie du sie nutzt (§ 25 Abs. 2 Nr. 2 TDDDG).",
+        "Du löschst alles, indem du die Website-Daten in deinem Browser löschst. Änderst du im Profil den Ort, wird der alte Ort ersetzt.",
       ],
     },
     en: {
       h: "What is stored on your device",
       p: [
-        "Your browser’s storage (localStorage, no cookies) holds: your location, the items you follow, the day of your last visit and how many visits you made, today’s quiz answers, your entries in the tax calculator and in “Guess”, and hints you have closed. This only serves to make the app work the way you use it (§ 25(2) no. 2 TDDDG).",
-        "You delete all of it by changing your location in the profile or clearing this website’s data in your browser.",
+        "Your browser’s storage (localStorage) holds: your location, the items you follow, the day of your last visit and how many visits you made, today’s quiz answers, your entries in the tax calculator and in “Guess”, hints you have closed, and the content loaded last, so the app starts faster. If you switch the language, we remember your choice in a cookie (“lang”, valid for one year). All of this only serves to make the app work the way you use it (§ 25(2) no. 2 TDDDG).",
+        "You delete all of it by clearing this website’s data in your browser. Changing your location in the profile replaces the old one.",
       ],
     },
   },

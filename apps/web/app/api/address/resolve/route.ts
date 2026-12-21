@@ -3,6 +3,12 @@ import { parseAddress, resolveAddress } from "@workspace/area"
 
 import { handle } from "@/lib/server/http"
 
+/** Lookup errors can carry the address (the city's request URL, query params), so only the HTTP status is logged. */
+function logLookupError(e: unknown) {
+  const status = e instanceof Error ? /^(\d{3}) /.exec(e.message)?.[1] : undefined
+  console.error(`[address] lookup failed${status ? ` (${status})` : ""}`)
+}
+
 // POST so addresses never end up in URLs, CDN logs or caches. Nothing about the caller is stored.
 export async function POST(req: Request) {
   return handle(async () => {
@@ -11,7 +17,7 @@ export async function POST(req: Request) {
     if (!parsed) return NextResponse.json({ error: "need-number" }, { status: 422 })
     // Unknown addresses are looked up at api.hamburg.de, which has outages: say so instead of "not found".
     const area = await resolveAddress(parsed.street, parsed.number).catch((e: unknown) => {
-      console.error(e)
+      logLookupError(e)
       return "unavailable" as const
     })
     if (area === "unavailable") return NextResponse.json({ error: "lookup-unavailable" }, { status: 503 })
