@@ -306,7 +306,7 @@ export async function papersFor(opts: {
         view: { ...item.view, contacts: contactsOf(g, { title: item.view.title, status: item.view.status?.label, meetings: upcoming }), follow: { count: g.length } },
       }
     })
-    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
+    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
 /**
