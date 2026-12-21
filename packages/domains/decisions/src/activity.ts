@@ -64,3 +64,17 @@ export function tallyActivity<R extends ActivityRow>(
   const oldest = counted[counted.length - 1]?.r.publishedAt
   return { since: oldest ? oldest.toISOString().slice(0, 10) : null, parties, topics }
 }
+
+/**
+ * Motions per topic in one Bezirk, each paper once (unlike tallyActivity, where a joint motion counts
+ * for every faction on it). Any submitter, citizens' requests excluded. For "Schätz mal" on Verstehen.
+ */
+export function motionCounts<R extends ActivityRow>(rows: R[], now: Date = new Date()): Partial<Record<TopicKey, number>> {
+  const from = now.getTime() - YEAR_MS
+  const out: Partial<Record<TopicKey, number>> = {}
+  for (const r of rows) {
+    if (!r.publishedAt || r.publishedAt.getTime() < from || trackOf(r.kind) !== "antrag") continue
+    for (const t of new Set(topicsOf(r.short?.de, r.title, r.excerpt, r.about?.de))) out[t] = (out[t] ?? 0) + 1
+  }
+  return out
+}

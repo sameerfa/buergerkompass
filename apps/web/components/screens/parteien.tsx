@@ -53,7 +53,7 @@ export function ParteienScreen() {
       {data ? (
         <>
           <Section title={m.mpsTitle} sub={m.mpsSub(wk)}>
-            {data.mps.length ? <ListRows items={data.mps} /> : <p className="text-sm text-muted-foreground">{m.mpsNone}</p>}
+            {data.mps.length ? <ListRows items={data.mps} /> : <p className="text-sm text-muted-foreground">{wk ? m.mpsNone : m.askMpsNoArea}</p>}
             {data.mpsList?.length ? <ListMps items={data.mpsList} /> : null}
             <a
               href={ASK_URL}

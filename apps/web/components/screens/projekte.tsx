@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { ArrowLeft, CalendarClock, ChevronRight, Clock, HardHat, X } from "lucide-react"
-import { addDaysIso, formatDate, todayIso, TOPIC_LABEL, TOPICS, type ListItem, type NextUp, type Scope, type Step, type TopicKey } from "@workspace/shared-kernel"
+import { addDaysIso, formatDate, isDistrictOnly, todayIso, TOPIC_LABEL, TOPICS, type ListItem, type NextUp, type Scope, type Step, type TopicKey } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -220,7 +220,7 @@ export function ProjekteScreen() {
                   {m.bauMap(o.bauCount)}
                 </Link>
               </div>
-              <HomeMap pins={o.bauPins} home={{ lat: a.lat, lon: a.lon }} label={m.bauMap(o.bauCount)} />
+              <HomeMap pins={o.bauPins} home={{ lat: a.lat, lon: a.lon }} label={m.bauMap(o.bauCount)} showHome={!isDistrictOnly(a)} zoom={isDistrictOnly(a) ? 11.5 : undefined} />
             </section>
           ) : null}
 

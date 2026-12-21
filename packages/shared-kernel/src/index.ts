@@ -184,6 +184,44 @@ export const BEZIRKE = [
 
 export type Bezirk = (typeof BEZIRKE)[number]
 
+/** Where each Bezirksamt sits: the map's centre when someone picks only a Bezirk, no address. */
+export const BEZIRK_CENTER: Record<Bezirk, { lat: number; lon: number }> = {
+  "Hamburg-Mitte": { lat: 53.5556, lon: 9.9838 },
+  Altona: { lat: 53.5497, lon: 9.9354 },
+  "Eimsbüttel": { lat: 53.5772, lon: 9.9762 },
+  "Hamburg-Nord": { lat: 53.5876, lon: 10.0218 },
+  Wandsbek: { lat: 53.5714, lon: 10.084 },
+  Bergedorf: { lat: 53.487, lon: 10.218 },
+  Harburg: { lat: 53.4605, lon: 9.9832 },
+}
+
+/**
+ * A Bezirk without an address (onboarding: "oder nur deinen Bezirk"). No street, so nothing is "near you",
+ * there are no distances and no Wahlkreis; screens show the whole Bezirk instead.
+ */
+export function districtArea(bezirk: Bezirk): AreaInfo {
+  const c = BEZIRK_CENTER[bezirk]
+  return {
+    label: bezirk,
+    street: "",
+    postcode: null,
+    stadtteil: null,
+    bezirk,
+    lat: c.lat,
+    lon: c.lon,
+    wkBu: null,
+    wkBt: null,
+    wkBv: null,
+    pk: null,
+    school: null,
+    finanzamt: null,
+    amtsgericht: null,
+  }
+}
+
+/** True when the area is a Bezirk picked without an address (see districtArea). */
+export const isDistrictOnly = (a: AreaInfo) => a.street === ""
+
 /** "Hamburg-Mitte" → "hamburg-mitte", "Eimsbüttel" → "eimsbuettel" (the slug bv-hh.de uses). */
 export function bezirkSlug(name: string): string {
   return name
@@ -200,8 +238,9 @@ export function bezirkSlug(name: string): string {
  * device after the one lookup; screens send only the rounded point and these keys.
  */
 export type AreaInfo = {
-  /** "Musterweg 1", shown in Profil only. */
+  /** "Musterweg 1", shown in Profil only; the Bezirk's name when only a Bezirk was picked. */
   label: string
+  /** "" when only a Bezirk was picked (districtArea). */
   street: string
   postcode: string | null
   stadtteil: string | null

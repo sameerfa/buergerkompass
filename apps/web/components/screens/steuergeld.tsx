@@ -8,7 +8,6 @@ import { buildBudgetTree, CALC_ROUGH, estimate, HH2027_SOURCE, parseSalary } fro
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@workspace/ui/components/collapsible"
 import { Input } from "@workspace/ui/components/input"
-import { GuessCard, type Guess } from "@/components/guess-card"
 import { BudgetSurplus, BudgetTree } from "@/components/budget-tree"
 import { ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
@@ -19,7 +18,6 @@ type Data = {
   district: { year: number; count: number; sum: number; sumLabel: Localized } | null
   topGrants: { year: number; items: ListItem[] } | null
   local: ListItem[]
-  guess: Guess | null
   stand: string | null
 }
 
@@ -160,9 +158,6 @@ export function SteuergeldScreen() {
           {data ? <Stand iso={data.stand} /> : null}
         </Section>
       ) : null}
-
-      {/* A real grant from your Bezirksamt, once a week: makes the sums above tangible. */}
-      {data?.guess ? <GuessCard key={data.guess.week} guess={data.guess} /> : null}
     </div>
   )
 }

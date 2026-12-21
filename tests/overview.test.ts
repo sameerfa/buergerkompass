@@ -85,3 +85,22 @@ test("visits are counted for the one-time feedback card", () => {
   assert.equal(second.count, 2)
   assert.equal(nextVisit({ seen: "2026-12-10", since: null }, "2026-12-17", t0).count, 2)
 })
+
+// One new answer since the last visit, so the row on top holds only that (nothing else is "already shown").
+const news = item("antwort", { date: "2026-12-17", step: "fragen" })
+
+test("being discussed: a mix of topics and steps, not just the five newest", () => {
+  // Six motions on traffic in one week, then one on housing, one on climate in consultation.
+  const verkehr = [16, 15, 14, 13, 12, 11].map((d) => item(`v${d}`, { date: `2026-12-${d}`, step: "gefordert", topics: ["verkehr"] }))
+  const papers = [...verkehr, item("w", { date: "2026-12-05", step: "gefordert", topics: ["wohnen"] }), item("k", { date: "2026-12-01", step: "beratung", topics: ["klima"] }), news]
+  const o = overviewOf({ items: [], papers, nextUp: [], stand: null }, "2026-12-16", "2026-12-17")
+  assert.deepEqual(o.beraten.map((i) => i.id), ["v16", "v15", "v14", "w", "k"])
+  assert.equal(o.beratenCount, 8)
+})
+
+test("being discussed: one topic only still shows both steps", () => {
+  const papers = [16, 15, 14, 13, 12].map((d) => item(`g${d}`, { date: `2026-12-${d}`, step: "gefordert", topics: ["verkehr"] }))
+  papers.push(item("b", { date: "2026-12-01", step: "beratung", topics: ["verkehr"] }), news)
+  const o = overviewOf({ items: [], papers, nextUp: [], stand: null }, "2026-12-16", "2026-12-17")
+  assert.deepEqual(o.beraten.map((i) => i.id), ["g16", "g15", "g14", "g13", "b"])
+})

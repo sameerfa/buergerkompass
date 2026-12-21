@@ -22,7 +22,7 @@ export const MAX_PINS = 80
  * street as a small document at that street. Items without a location are counted in a line
  * under the map, so the map never silently drops any.
  */
-export function AreaMap({ items, home, zoom = 13.2 }: { items: ListItem[]; home: { lat: number; lon: number }; zoom?: number }) {
+export function AreaMap({ items, home, zoom = 13.2, showHome = true }: { items: ListItem[]; home: { lat: number; lon: number }; zoom?: number; showHome?: boolean }) {
   const { openSheet, t, m } = useApp()
   const { resolvedTheme } = useTheme()
   const placed = items.filter((i) => i.point)
@@ -35,13 +35,15 @@ export function AreaMap({ items, home, zoom = 13.2 }: { items: ListItem[]; home:
       <div className="h-44 overflow-hidden rounded-2xl border">
         <Map center={[home.lon, home.lat]} zoom={zoom} theme={resolvedTheme === "dark" ? "dark" : "light"}>
           <MapControls showZoom />
-          <MapMarker longitude={home.lon} latitude={home.lat}>
-            <MarkerContent>
-              <div className="flex size-6 items-center justify-center rounded-full border-2 border-white bg-foreground text-[10px] font-bold text-background shadow">
-                {m.youAreHere}
-              </div>
-            </MarkerContent>
-          </MapMarker>
+          {showHome ? (
+            <MapMarker longitude={home.lon} latitude={home.lat}>
+              <MarkerContent>
+                <div className="flex size-6 items-center justify-center rounded-full border-2 border-white bg-foreground text-[10px] font-bold text-background shadow">
+                  {m.youAreHere}
+                </div>
+              </MarkerContent>
+            </MapMarker>
+          ) : null}
           {pins.map((p) => (
             <MapMarker key={p.id} longitude={p.point!.lon} latitude={p.point!.lat} onClick={() => openSheet({ ...p.view, stage: p.view.stage ?? p.stage })}>
               <MarkerContent>

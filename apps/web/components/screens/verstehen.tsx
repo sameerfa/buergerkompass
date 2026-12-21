@@ -4,12 +4,17 @@ import Link from "next/link"
 import { ChevronRight, Euro, Landmark } from "lucide-react"
 
 import { DailyQuiz } from "@/components/daily-quiz"
+import { GuessCard } from "@/components/guess-card"
 import { useApp } from "@/components/providers"
 import { ScreenHeader } from "@/components/screen-state"
+import type { Guess } from "@/lib/guess"
+import { areaQuery, useScreen } from "@/lib/use-screen"
 
 /** "Verstehen": background knowledge, one tap away. Parties and tax money keep their own screens for now. */
 export function VerstehenScreen() {
-  const { m } = useApp()
+  const { m, area } = useApp()
+  // "Schätz mal" lives here, next to the quiz (feedback 21.12.2026), no longer only under Steuergeld.
+  const { data } = useScreen<{ guess: Guess | null }>(`/api/screens/verstehen?${areaQuery(area!)}`)
   const links = [
     { href: "/parteien", icon: Landmark, title: m.understandParties, sub: m.understandPartiesSub },
     { href: "/steuergeld", icon: Euro, title: m.understandMoney, sub: m.understandMoneySub },
@@ -18,6 +23,7 @@ export function VerstehenScreen() {
     <div className="flex flex-col gap-5">
       <ScreenHeader title={m.understandTitle} sub={m.understandSub} />
       <DailyQuiz />
+      {data?.guess ? <GuessCard key={data.guess.week} guess={data.guess} /> : null}
       <ul className="flex flex-col gap-3">
         {links.map(({ href, icon: Icon, title, sub }) => (
           <li key={href}>

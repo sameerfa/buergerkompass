@@ -1,6 +1,6 @@
 "use client"
 
-import type { ListItem } from "@workspace/shared-kernel"
+import { isDistrictOnly, type ListItem } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
 import { Empty, EmptyDescription, EmptyHeader } from "@workspace/ui/components/empty"
@@ -78,7 +78,7 @@ export function MitredenScreen() {
           ) : null}
 
           {data.plans.length ? (
-            <Section title={m.joinPlans} hint={m.joinPlansHint}>
+            <Section title={isDistrictOnly(area!) ? m.joinPlansBezirk : m.joinPlans} hint={m.joinPlansHint}>
               <ListRows items={data.plans} />
             </Section>
           ) : null}
