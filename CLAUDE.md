@@ -8,12 +8,18 @@ When you add a rule here, keep it generic: name roles (the repo owner), never pe
 
 - Run `pnpm verify` (typecheck, lint, tests, build). Push only when it passes. If it fails, fix it;
   don't push "to see if CI agrees" and don't skip or weaken a check to make it pass.
-- CI runs the same job (`checks`). A PR can't merge into main until it's green, and nothing deploys
-  (preview or production) while it's red. If a PR is red, tell the user what failed in plain words
-  and fix it before asking them to merge.
+- CI runs the same job (`checks`) on every PR and push to main. Nothing deploys (preview or
+  production) while it's red.
+- GitHub does not block merging a red PR here (no branch protection on this plan), so you are the
+  block. After every push, wait until `checks` on the PR's latest commit has finished and passed:
+  `gh pr checks <number> --watch`, or where GraphQL is unavailable,
+  `gh api repos/sameerfa/burgerkompass/commits/<sha>/check-runs --jq '.check_runs[] | select(.name=="checks") | .status + " " + (.conclusion // "")'`
+  until it prints `completed success`. Pending is not green.
+- Only then merge, or tell the user it's ready to merge. Never merge, or say it's ready, while
+  `checks` is pending, failed or missing. If it failed, tell the user what failed in plain words,
+  fix it, push, and wait again.
 - Never push to main directly. One branch and one PR per change.
-- If you merge PRs yourself: one at a time, and wait for the previous merge's checks on main to go
-  green before the next one.
+- Merge one PR at a time, and wait for `checks` on main to go green after each merge before the next.
 
 ## Things that broke builds before
 
