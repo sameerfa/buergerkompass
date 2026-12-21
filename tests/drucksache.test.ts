@@ -54,3 +54,24 @@ test("Petitum after 'möge daher beschließen:' and, without a marker, from 'Der
   assert.match(b.petitum!, /^Der Senat wird ersucht,/)
   assert.match(b.reasons, /Die Köhlbrandbrücke ist wichtig\./)
 })
+
+test("the Petitum ends where the attachments start (23/4850 carried a whole annual report)", () => {
+  const head = "BÜRGERSCHAFT DER FREIEN UND HANSESTADT HAMBURG Drucksache 23/4850\n23. Wahlperiode 01.07.26\nMitteilung des Senats an die Bürgerschaft\nBetr.: Geschäftsbericht 2025\nDer Bericht liegt vor.\n"
+  const annual = readPaperText(
+    head +
+      "Der Senat beantragt, die Bürgerschaft möge\n– den Jahresabschluss feststellen,\n– den Senat entlasten.\nAnlage 1:\nGeschäftsbericht 2025\nGestaltung und Layout: Lütcke & Wulff\n1. Lagebericht\n2. Bilanz"
+  )
+  assert.equal(annual.petitum, "Der Senat beantragt, die Bürgerschaft möge\n– den Jahresabschluss feststellen,\n– den Senat entlasten.")
+  assert.deepEqual(annual.points, [])
+
+  // Inline mentions of the attachments are part of the request and stay.
+  const plan = readPaperText(
+    head +
+      "Der Senat beantragt, die Bürgerschaft wolle\na) die Änderung des Flächennutzungsplans (Anlage 1)\nb) die Änderung des Landschaftsprogramms\n(Anlage 2)\nbeschließen.\nAnlage 1\n. . . Änderung des Flächennutzungsplans"
+  )
+  assert.match(plan.petitum!, /\(Anlage 2\)\nbeschließen\.$/)
+
+  // A numbered heading "12. Anlagen" ends a numbered Petitum without becoming point 12.
+  const motion = readPaperText(head + "Die Bürgerschaft möge beschließen:\nDer Senat wird ersucht,\n1. zu prüfen,\n2. zu berichten.\n12. Anlagen\nAnlage 1: Vereinbarung")
+  assert.deepEqual(motion.points.map((p) => p.label), ["1", "2"])
+})

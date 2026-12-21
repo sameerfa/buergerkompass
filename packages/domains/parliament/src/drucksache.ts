@@ -65,7 +65,7 @@ export function readPaperText(raw: string): PaperText {
     ].sort((a, b) => a.index! - b.index!).pop()
     if (req) last = { index: req.index!, length: 0 }
   }
-  const petitum = last ? text.slice(last.index + last.length).trim() || null : null
+  const petitum = last ? withoutAnnex(text.slice(last.index + last.length)).trim() || null : null
   const betr = text.indexOf("Betr.:")
   const reasons = (last ? text.slice(betr >= 0 && betr < last.index ? betr : 0, last.index) : text).trim()
   return {
@@ -76,6 +76,22 @@ export function readPaperText(raw: string): PaperText {
     petitum,
     points: petitum ? pointsOf(petitum) : [],
   }
+}
+
+/**
+ * Where the attachments start, on a line of their own: "Anlage", "Anlage 1:", "Anlage: Beteiligungsbericht 2025",
+ * "12. Anlagen", "Anlage zu Drs. 23/5800", or the print credit "Gestaltung und Layout: …" that precedes them.
+ * Inline mentions ("(Anlage 1)", "aus der Anlage ersichtliche Gesetz") don't count.
+ */
+export const ANNEX = /^[ \t]*(?:(?:\d{1,2}\.[ \t]*)?Anlagen?(?:[ \t]+\d+)?[ \t]*(?::.*)?|Anlage zu Drs\..*|Gestaltung und Layout:.*)$/m
+
+/**
+ * A Senate paper's Petitum is followed by its attachments (a whole annual report, a valuation): they are
+ * not what was voted on. The Petitum ends where they start.
+ */
+export function withoutAnnex(petitum: string): string {
+  const m = ANNEX.exec(petitum)
+  return m ? petitum.slice(0, m.index) : petitum
 }
 
 /** "1. …\na. …\nb. …\n2. …" → [{1a}, {1b}, {2}]; a number with sub-points keeps its lead-in on each. */

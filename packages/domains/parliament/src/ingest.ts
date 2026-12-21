@@ -7,7 +7,7 @@ import { markTried, track, triedWithin } from "@workspace/db/ops"
 import { DECISION_DRAFT_VERSION, draftDecision, hasDrafts } from "@workspace/drafts"
 
 import { findProtocolLinks, PROTOCOLS_PAGE, TERM } from "./discover"
-import { parldokUrl, pdfText, readPaperText } from "./drucksache"
+import { ANNEX, parldokUrl, pdfText, pointsOf, readPaperText, withoutAnnex } from "./drucksache"
 import { ALL_PLACES } from "./places"
 import { badgeOf } from "./view"
 import { PARSER_VERSION, readProtocol } from "./protocol"
@@ -92,12 +92,33 @@ async function loadPaperPdf(url: string): Promise<Uint8Array | "missing"> {
   return Buffer.from(body.subarray(0, 4)).toString() === "%PDF" ? body : "missing"
 }
 
+/**
+ * Papers read before the parser cut the attachments off the Petitum (a whole annual report in one case):
+ * cut them from the stored text, no new download, and let their summary be drafted again from the clean
+ * Petitum (reviewed summaries stay). The SQL test is the parser's own pattern, so after one run nothing matches.
+ */
+export async function repairPetitums(): Promise<number> {
+  const rows = await db()
+    .select({ id: papers.id, petitum: papers.petitum })
+    .from(papers)
+    .where(sql`regexp_like(${papers.petitum}, ${ANNEX.source}, 'n')`)
+  for (const r of rows) {
+    const petitum = withoutAnnex(r.petitum!).trim() || null
+    await db()
+      .update(papers)
+      .set({ petitum, points: petitum ? pointsOf(petitum) : [], draftVersion: sql`case when ${papers.reviewed} then ${papers.draftVersion} else 0 end` })
+      .where(eq(papers.id, r.id))
+  }
+  return rows.length
+}
+
 /** Fetches the papers behind shown results from ParlDok. Failures are retried after two hours, five times. */
 export async function fetchPapers(opts: { limit?: number; budgetMs?: number; pauseMs?: number } = {}) {
   const limit = opts.limit ?? FETCH_PER_RUN
   const budget = opts.budgetMs ?? 60_000
   const started = Date.now()
   return track("parliament:papers", async () => {
+    await repairPetitums()
     const wanted = await db()
       .selectDistinct({ id: results.drucksache })
       .from(results)
