@@ -332,7 +332,7 @@ Petitum (what was voted on): ${input.petitum.slice(0, 3000)}`
 export { checkMatter, type MatterField, type MatterTexts } from "./checks"
 
 /** Bump when the matter prompt or checks change: older drafts are redone, newest matters first. */
-export const MATTER_DRAFT_VERSION = 7
+export const MATTER_DRAFT_VERSION = 8
 
 export type MatterPaper = {
   number: string | null
@@ -344,6 +344,8 @@ export type MatterPaper = {
   text: string
   /** What committees recorded about it. */
   sessions: string[]
+  /** Recorded votes in the official wording ("2026-06-25 · Bezirksversammlung …: geändert beschlossen"). */
+  results: string[]
 }
 
 export type MatterDraft = {
@@ -379,6 +381,7 @@ const MATTER_RULES = `Rules (from the editorial guide, apply to every field):
   Good: title "Feuerwehr zu Tempo 30 und Rettungswegen hören", about "Die Feuerwehr soll im Verkehrsausschuss erklären, was ihre Einsatzfahrten bremst und was sie bei Tempo 30 und Fahrradstraßen braucht. Laut Antrag sollen sichere Straßen und kurze Anfahrtszeiten zusammen geplant werden."
   Bad: title "Feuerwehr soll in Hamburg-Nord berichten" (about what? "soll" before any decision, the district says nothing), about "Dabei geht es um Verzögerungen und die Planung von Tempo 30" (whose delays?).
 17. The reader lives in this district: never use the district's own name ("in Hamburg-Nord", "im Bezirk") as the place. Name the street, the neighbourhood (Stadtteil) or nothing.
+18. "Recorded results" beat every other hint about the state. A vote of the Bezirksversammlung or the Hauptausschuss is the decision; the vote of any other committee is a step on the way unless rule 10 makes it final. "überwiesen": it goes to a committee. "zur Kenntnis genommen": there was no vote. "geändert beschlossen": it passed with changes; name the change only if the papers do. Say "abgelehnt" as plainly as "beschlossen". An authority's later answer is still the newest state.
 18. Concrete words: every noun says whose and what ("Verzögerungen bei Einsatzfahrten", not "Verzögerungen"; "Parkplätze an der Kreuzung Mühlenkamp", not "Parkraum").
 
 Fields:
@@ -405,6 +408,8 @@ const FOR_YOU_BY_STEP: Record<string, string> = {
   fertig: `It is done: past tense`,
 }
 
+const FOR_YOU_TURNED_DOWN = `The council rejected it or it was withdrawn: say that nothing changes, never describe the wish as if it could still come`
+
 const matterSchema = z.object({
   title: localized,
   badge: localized,
@@ -423,7 +428,7 @@ export function firstSentence(t: string): string {
   return m ? t.slice(0, m.index + 1) : t
 }
 
-function matterPrompt(input: { bezirk: string | null; step?: string; papers: MatterPaper[] }): string {
+function matterPrompt(input: { bezirk: string | null; step?: string; result?: string; papers: MatterPaper[] }): string {
   // Newest paper in full, older ones shorter: the newest one decides what is true now.
   const n = input.papers.length
   const body = input.papers
@@ -431,11 +436,12 @@ function matterPrompt(input: { bezirk: string | null; step?: string; papers: Mat
       const max = i === n - 1 ? 7000 : 2500
       const head = `### Paper ${i + 1} of ${n}${i === n - 1 ? " (NEWEST)" : ""}: ${p.kind}${p.number ? `, ${p.number}` : ""}${p.date ? `, ${p.date}` : ""}`
       const sessions = p.sessions.length ? `\nRecorded in committee meetings:\n${p.sessions.slice(0, 4).join("\n")}` : ""
-      return `${head}\nOfficial title: ${p.title}\n${p.text.slice(0, max)}${sessions}`
+      const results = p.results.length ? `\nRecorded results (authoritative):\n${p.results.join("\n")}` : ""
+      return `${head}\nOfficial title: ${p.title}\n${p.text.slice(0, max)}${sessions}${results}`
     })
     .join("\n\n")
   return `These papers of the Hamburg district council${input.bezirk ? ` ${input.bezirk}` : ""} (Bezirksversammlung) belong to ONE matter, oldest first.
-${MATTER_RULES.replace("{FOR_YOU}", FOR_YOU_BY_STEP[input.step ?? ""] ?? "Use the conditional unless the papers say it is decided")}
+${MATTER_RULES.replace("{FOR_YOU}", (input.result === "rejected" || input.result === "withdrawn" ? FOR_YOU_TURNED_DOWN : FOR_YOU_BY_STEP[input.step ?? ""]) ?? "Use the conditional unless the papers say it is decided")}
 
 ${body}`
 }
@@ -445,7 +451,7 @@ ${body}`
  * a failing draft gets one second try with the reasons, after which failing fields are left out
  * (if title or about fail, the whole draft is null and the paper's older texts stay).
  */
-export async function draftMatter(input: { bezirk: string | null; step?: string; papers: MatterPaper[] }): Promise<MatterDraft | null> {
+export async function draftMatter(input: { bezirk: string | null; step?: string; result?: string; papers: MatterPaper[] }): Promise<MatterDraft | null> {
   if (!hasDrafts() || !input.papers.length) return null
   const prompt = matterPrompt(input)
   const ask = async (extra = "") => {

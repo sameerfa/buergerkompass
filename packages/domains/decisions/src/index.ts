@@ -8,7 +8,7 @@ import { programmeFor } from "./programmes"
 import { glossaryKind, partiesOf, STEP_OF, trackOf, type KindLabel, type Track } from "./kinds"
 import { kindLabels, papers } from "./schema"
 import { allMatters, type MatterRow } from "./matters"
-import { groupPapers, leadOf, mergeVorgang, relatedOf, rootOf } from "./vorgang"
+import { eventsIn, groupPapers, leadOf, mergeVorgang, relatedOf, rootOf } from "./vorgang"
 
 import { contactsOf } from "./contacts"
 import { upcomingMeetings } from "./meetings"
@@ -303,7 +303,7 @@ export async function papersFor(opts: {
       // Spread: a single-paper matter shares its view object with the paper's list item.
       return {
         ...item,
-        view: { ...item.view, contacts: contactsOf(g, { title: item.view.title, status: item.view.status?.label, meetings: upcoming }), follow: { count: g.length } },
+        view: { ...item.view, contacts: contactsOf(g, { title: item.view.title, status: item.view.status?.label, meetings: upcoming }), follow: { count: eventsIn(g) } },
       }
     })
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))

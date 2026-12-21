@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { ingestBezirke, ingestStreets } from "@workspace/area/ingest"
 import { draftNewKinds, draftNewPapers, refreshVisitedFeeds } from "@workspace/decisions/ingest"
 import { ingestMeetings } from "@workspace/decisions/meetings"
-import { draftMatters } from "@workspace/decisions/matters"
+import { draftMatters, refreshOutcomes } from "@workspace/decisions/matters"
 import { ingestGrants } from "@workspace/funding/ingest"
 import { ingestDipas, ingestHearings, ingestVolk } from "@workspace/participation/ingest"
 import { draftBplaene, draftNewProjects, ingestBaustellen, ingestBplaene, ingestBplaeneFestgestellt, ingestVerkehrsBaustellen } from "@workspace/projects/ingest"
@@ -36,13 +36,15 @@ const STEPS: [string, () => Promise<unknown>][] = [
   ["projects:bplan-drafts", () => draftBplaene()],
   ["decisions:kinds", () => draftNewKinds()],
   ["decisions:drafts", () => draftNewPapers()],
+  // Own cron, between the feeds and the texts: reads up to 300 pages, one at a time.
+  ["decisions:outcomes", () => refreshOutcomes()],
   // Own cron 30 minutes later (vercel.json): AI texts, which need most of the 300 s.
   ["parliament:drafts", () => draftPapers()],
   ["decisions:matters", () => draftMatters()],
 ]
 
 /** Steps with their own cron entry; the main tick skips them. */
-const OWN_CRON = new Set(["parliament:drafts", "decisions:matters"])
+const OWN_CRON = new Set(["decisions:outcomes", "parliament:drafts", "decisions:matters"])
 
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET
