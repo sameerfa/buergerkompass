@@ -1,4 +1,5 @@
 // Home overview (pure, no server imports, so it can be tested).
+import { placeIn } from "@/lib/compass"
 import { addDaysIso, distanceM, type ListItem, type NextUp, type Scope, type TopicKey } from "@workspace/shared-kernel"
 
 export type Projekte = { items: ListItem[]; nextUp: NextUp[]; papers: ListItem[]; stand: string | null }
@@ -147,6 +148,12 @@ const NEAREST_DAYS = 90
 /** One long street with many papers must not fill the list (they all sit in its middle). */
 const SAME_SPOT_MAX = 2
 
+/**
+ * Papers get their point from any street in their text, so a question about all of Altona can sit 200 m away.
+ * Only a paper whose title names the place is really about that place.
+ */
+const isAbout = (i: ListItem) => isBau(i) || placeIn(i.short?.de || i.view.title) !== null
+
 /** The places closest to the address, nearest first. Finished work, plans in force and traffic orders are left out. */
 export function nearestOf(list: ListItem[], home: { lat: number; lon: number }, today: string, n = NEAREST_MAX): ListItem[] {
   const recent = addDaysIso(today, -NEAREST_DAYS)
@@ -154,7 +161,7 @@ export function nearestOf(list: ListItem[], home: { lat: number; lon: number }, 
     isBau(i) ? i.step === "umsetzung" || i.step === "beratung" : i.step === "gefordert" || i.step === "beratung" || (i.step !== "fertig" && (i.date ?? "") >= recent)
   const spots = new Map<string, number>()
   return list
-    .filter((i) => i.point && !isOrder(i) && open(i))
+    .filter((i) => i.point && !isOrder(i) && open(i) && isAbout(i))
     .map((i) => ({ ...i, distanceM: i.distanceM ?? distanceM(home, i.point!) }))
     .filter((i) => i.distanceM <= NEAREST_WITHIN_M)
     .sort((a, b) => a.distanceM - b.distanceM || (b.date ?? "").localeCompare(a.date ?? "") || (a.id < b.id ? -1 : 1))

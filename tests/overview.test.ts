@@ -74,11 +74,12 @@ test("at your door: open matters nearest first, papers measured to their street,
   const at = (lat: number) => ({ lat, lon: home.lon })
   const list = [
     item("bs:far", { step: "umsetzung", point: at(53.565), distanceM: 1000 }),
-    item("bv/motion", { step: "gefordert", date: "2026-03-01", point: at(53.5603) }),
+    item("bv/motion", { short: { de: "Ampel an der Königstraße", en: "" }, step: "gefordert", date: "2026-03-01", point: at(53.5603) }),
     item("bp:near", { step: "beratung", ongoing: true, point: at(53.557), distanceM: 100 }),
     item("bs:done", { step: "fertig", point: at(53.556), distanceM: 20 }),
     item("bp:inforce", { step: "entschieden", point: at(53.556), distanceM: 20 }),
     item("bv/old-answer", { step: "fragen", date: "2026-03-01", point: at(53.556) }),
+    item("bv/whole-district", { short: { de: "Wie viel Wohnraum steht in Altona leer?", en: "" }, step: "gefordert", date: "2026-12-01", point: at(53.556) }),
     item("bv/no-place", { step: "beratung" }),
     item("bs:other-end-of-town", { step: "umsetzung", point: at(53.65), distanceM: 9600 }),
   ]
@@ -89,7 +90,7 @@ test("at your door: open matters nearest first, papers measured to their street,
 
 test("at your door: one long street doesn't fill the list; without an address there is none", () => {
   const point = { lat: 53.557, lon: 9.9436 }
-  const list = ["a", "b", "c"].map((id) => item(id, { step: "beratung", date: "2026-12-01", point }))
+  const list = ["a", "b", "c"].map((id) => item(id, { short: { de: "Umbau Königstraße", en: "" }, step: "beratung", date: "2026-12-01", point }))
   assert.equal(nearestOf(list, { lat: 53.5558, lon: 9.9436 }, "2026-12-21").length, 2)
   assert.deepEqual(overviewOf({ items: list, papers: [], nextUp: [], stand: null }, null, "2026-12-21").nearest, [])
 })
