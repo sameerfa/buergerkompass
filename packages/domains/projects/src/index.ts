@@ -13,6 +13,11 @@ const BAUSTELLEN_SRC: SourceRef = {
   fetchedAt: "",
   licence: "dl-de/by-2.0, Freie und Hansestadt Hamburg",
 }
+const VERKEHR_SRC: SourceRef = {
+  url: "https://geodienste.hamburg.de/wfs_verkehrsinformation",
+  fetchedAt: "",
+  licence: "dl-de/by-2.0, Freie und Hansestadt Hamburg, Polizei Hamburg",
+}
 const BPLAN_SRC: SourceRef = {
   url: "https://api.hamburg.de/datasets/v1/bplaene",
   fetchedAt: "",
@@ -151,6 +156,8 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
     }
   }
 
+  if (r.source === "verkehr") return roadworksView(r, today, topics, dist)
+
   const p = r.props as Record<string, string | boolean | undefined>
   const official = [p.anlass].filter((x): x is string => typeof x === "string" && x.length > 0).join(" ")
   const facts: DetailView["facts"] = []
@@ -209,11 +216,64 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
   }
 }
 
+/** Roadworks from the police traffic reports: texts straight from the report (see ./verkehr), no AI. */
+/** `dist` is null when only a Bezirk was chosen (no address): then nothing about distance is shown. */
+function roadworksView(r: Row, today: string, topics: ReturnType<typeof topicsOf>, dist: Localized | null): ListItem {
+  const p = r.props as Record<string, string | undefined>
+  const facts: DetailView["facts"] = [{ label: { de: "Wer meldet das?", en: "Who reports it?" }, value: { de: "Polizei Hamburg (Verkehrsmeldung)", en: "Hamburg Police (traffic report)" } }]
+  if (r.startsOn || r.endsOn) {
+    const from = r.startsOn ? formatDate(r.startsOn) : undefined
+    const to = r.endsOn ? formatDate(r.endsOn) : undefined
+    facts.push({
+      label: { de: "Wie lange?", en: "How long?" },
+      value: { de: [from?.de, to?.de].filter(Boolean).join(" – "), en: [from?.en, to?.en].filter(Boolean).join(" – ") },
+    })
+  }
+  if (dist) facts.push({ label: { de: "Wie weit weg?", en: "How far away?" }, value: dist })
+  if (p.description) facts.push({ label: { de: "Meldung im Wortlaut", en: "Report as worded" }, value: same(p.description.replace(/\s*\n\s*/g, " · ")) })
+  const title = r.short?.de ?? r.title
+  const view: DetailView = {
+    ref: { domain: "projects", id: r.id },
+    kind: { de: "Baustelle laut Polizei", en: "Roadworks reported by the police" },
+    title,
+    status: statusOf(r, today),
+    about: r.about ?? undefined,
+    forYou: r.forYou ?? undefined,
+    forYouLabel: forYouLabelOf(stepOf(r)),
+    facts,
+    sources: [VERKEHR_SRC],
+    topics: topics.length ? topics : ["verkehr"],
+    timeline: timelineOf(r),
+  }
+  return {
+    id: r.id,
+    view,
+    stage: r.stage,
+    step: stepOf(r),
+    topics: view.topics!,
+    short: r.short ?? same(title),
+    sub: { de: [dist?.de, "Polizei-Meldung"].filter(Boolean).join(" · "), en: [dist?.en, "Police report"].filter(Boolean).join(" · ") },
+    point: { lat: r.lat, lon: r.lon },
+    distanceM: Number.isFinite(r.dist) ? r.dist : undefined,
+    scope: scopeOf(r),
+    date: r.endsOn ?? r.startsOn ?? undefined,
+    ongoing: r.stage === "underway",
+  }
+}
+
 function scopeOf(r: Row): Scope {
   if (r.dist <= NEAR_RADIUS_M) return "near" // false for NaN: no address, nothing is near
   if (r.inBezirk) return "bezirk"
   return "city"
 }
+
+/**
+ * A police report of the same works Bauweiser already lists (e.g. the closure at Kämmererufer during the gas
+ * pipe works): Bauweiser's entry explains more, so the report is left out. Same works = within 60 m of a running
+ * Bauweiser site.
+ */
+const OVERLAPS_BAUWEISER = sql`exists (select 1 from projects.items b where b.source = 'baustelle' and b.stage <> 'done'
+  and ST_DWithin(b.geom::geography, ${items.geom}::geography, 60))`
 
 /**
  * One query per screen (ADR-004): everything in the radius, plus the Bezirk or the whole city
@@ -239,7 +299,8 @@ export async function projectsFor(opts: {
     .select({ item: items, dist, inBezirk })
     .from(items)
     .where(
-      sql`${where} and (${items.stage} <> 'done' or coalesce(${items.goneAt}, ${items.endsOn}::timestamptz, now()) > now() - interval '2 years')`
+      sql`${where} and (${items.stage} <> 'done' or coalesce(${items.goneAt}, ${items.endsOn}::timestamptz, now()) > now() - interval '2 years')
+        and not (${items.source} = 'verkehr' and (${items.stage} = 'done' or ${OVERLAPS_BAUWEISER}))`
     )
     .orderBy(dist)
     .limit(1500)
@@ -251,7 +312,7 @@ export async function projectsFor(opts: {
     const row: Row = { ...r.item, dist: exact ? Number(r.dist) : Number.NaN, inBezirk: Boolean(r.inBezirk) }
     const li = toDetailView(row, today)
     list.push(li)
-    if (row.source !== "baustelle" || !(row.dist <= NEAR_RADIUS_M) || row.goneAt) continue
+    if ((row.source !== "baustelle" && row.source !== "verkehr") || !(row.dist <= NEAR_RADIUS_M) || row.goneAt) continue
     const name = li.short ?? same(li.view.title)
     if (row.startsOn && row.startsOn > today && row.startsOn <= horizon) {
       const d = formatDate(row.startsOn, "dayShort")

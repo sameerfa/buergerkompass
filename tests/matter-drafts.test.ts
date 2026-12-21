@@ -158,3 +158,27 @@ test("'Mehr dazu' stays short and adds something", () => {
   assert.ok(checkMatter({ ...t, more: t.about }).more?.length)
   assert.ok(checkMatter({ ...t, more: "Satz. ".repeat(6).trim() }).more?.some((w) => /fünf Sätze/.test(w)))
 })
+
+test("Feuerwehr case (feedback 21.12.2026): no 'soll' before a decision, no own district as the place", () => {
+  const old = {
+    title: "Feuerwehr soll in Hamburg-Nord berichten",
+    badge: "Feuerwehr wird eingeladen",
+    about: "Die Feuerwehr Hamburg soll im Ausschuss über Verkehrssicherheit und Einsatzzeiten in Hamburg-Nord sprechen.",
+    forYou: null,
+    next: null,
+  }
+  const c = checkMatter(old, "beratung", "Hamburg-Nord")
+  assert.ok(c.title?.some((w) => /soll/.test(w)))
+  assert.ok(c.title?.some((w) => /Hamburg-Nord/.test(w)))
+  assert.ok(c.about?.some((w) => /Hamburg-Nord/.test(w)))
+  const better = {
+    title: "Feuerwehr zu Tempo 30 und Rettungswegen hören",
+    badge: "Ausschuss lädt die Feuerwehr ein",
+    about: "Die Feuerwehr soll im Verkehrsausschuss erklären, was ihre Einsatzfahrten bremst. Laut Antrag sollen sichere Straßen und kurze Anfahrtszeiten zusammen geplant werden.",
+    forYou: "Direkt ändert sich für dich nichts. Was die Feuerwehr berichtet, soll in spätere Entscheidungen über Tempo 30 einfließen.",
+    next: null,
+  }
+  assert.deepEqual(checkMatter(better, "beratung", "Hamburg-Nord"), {})
+  // Once decided, "soll" is right.
+  assert.equal(checkMatter({ ...better, title: "Radweg Ohlsdorfer Straße soll saniert werden" }, "entschieden", "Hamburg-Nord").title, undefined)
+})

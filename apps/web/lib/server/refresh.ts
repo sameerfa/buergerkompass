@@ -7,7 +7,7 @@ import { ingestDipas, ingestHearings, ingestVolk } from "@workspace/participatio
 import { draftNewKinds, draftNewPapers } from "@workspace/decisions/ingest"
 import { ingestMeetings } from "@workspace/decisions/meetings"
 import { bezirkSlug } from "@workspace/shared-kernel"
-import { draftNewProjects, ingestBaustellen, ingestBplaene } from "@workspace/projects/ingest"
+import { draftNewProjects, ingestBaustellen, ingestBplaene, ingestVerkehrsBaustellen } from "@workspace/projects/ingest"
 import { ingestMandates } from "@workspace/representation/ingest"
 import { isStale, markTried, triedWithin } from "@workspace/db/ops"
 
@@ -23,6 +23,8 @@ export const SOURCES = {
   // loads them on the first visit instead of waiting for the nightly job.
   streetPoints: { id: "area:street-points", maxAge: 30 * DAY, run: () => ingestStreets(true) },
   baustellen: { id: "projects:baustellen", maxAge: 2 * DAY, run: async () => { await ingestBaustellen(); await draftNewProjects() } },
+  // Police traffic reports: short closures come and go within days.
+  verkehr: { id: "projects:verkehr", maxAge: 6 * 3600 * 1000, run: () => ingestVerkehrsBaustellen() },
   bplaene: { id: "projects:bplaene", maxAge: 2 * DAY, run: () => ingestBplaene() },
   dipas: { id: "participation:dipas", maxAge: 2 * DAY, run: () => ingestDipas() },
   hearings: { id: "participation:hearings", maxAge: DAY, run: () => ingestHearings() },

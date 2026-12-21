@@ -14,10 +14,13 @@ export type Baustellen = {
   stand: string | null
 }
 
+/** Construction work: Bauweiser sites ("bs:") and roadworks from the police traffic reports ("vm:"). */
+export const isWorks = (i: ListItem) => i.id.startsWith("bs:") || i.id.startsWith("vm:")
+
 const near = (a: ListItem, b: ListItem) => (a.distanceM ?? Number.POSITIVE_INFINITY) - (b.distanceM ?? Number.POSITIVE_INFINITY)
 
 export function baustellenOf(d: Projekte): Baustellen {
-  const works = d.items.filter((i) => i.id.startsWith("bs:") && (i.step === "umsetzung" || i.step === "beratung")).sort(near)
+  const works = d.items.filter((i) => isWorks(i) && (i.step === "umsetzung" || i.step === "beratung")).sort(near)
   const plans = d.items.filter((i) => i.id.startsWith("bp:") && i.step === "beratung").sort(near)
   return { works, plans, stand: d.stand }
 }

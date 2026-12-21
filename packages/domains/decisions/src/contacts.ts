@@ -5,7 +5,8 @@
 import { bezirkSlug, formatDate, type ContactBlock, type Localized } from "@workspace/shared-kernel"
 
 import { bodyKey, type Meeting } from "./meetings"
-import { replierOf, rootOf, type VorgangRow } from "./vorgang"
+import { trackOf } from "./kinds"
+import { leadOf, replierOf, rootOf, type VorgangRow } from "./vorgang"
 
 type Row = VorgangRow & { sessions?: string[] | null }
 
@@ -17,7 +18,19 @@ const TRAFFIC_ORDER =
   /tempo[\s-]?(30|20|10)|geschwindigkeit|zebrastreifen|fußgängerüberweg|querungshilfe|ampel|lichtsignal|halteverbot|parkverbot|einbahn|verkehrszeichen|abbiege|schulweg.*sicher/i
 
 export function isTrafficOrder(title: string): boolean {
-  return TRAFFIC_ORDER.test(title)
+  return TRAFFIC_ORDER.test(title) && !ASKS_ONLY.test(title)
+}
+
+/**
+ * Papers that only ask someone to explain or report ("Was sagt die Feuerwehr zu Tempo 30 …?", "Referierendeneinladung …
+ * Fußgängerüberwege"): nobody orders a traffic sign here, the committee itself takes the step.
+ */
+const ASKS_ONLY = /was sagt|referierend|einladung|vorstellung|vorstellen|erläuterung|bericht(en|et)?\b|sachstand|anfrage/i
+
+/** Whether the matter asks for a traffic sign: judged by its lead paper (a question or invitation never does). */
+function asksForTrafficOrder(group: Row[]): boolean {
+  const lead = leadOf(group)
+  return trackOf(lead.kind) !== "frage" && isTrafficOrder(lead.title)
 }
 
 /** "12.11.2026 · Regionalausschuss Barmbek-Uhlenhorst: …" → date and body. The newest across the papers. */
@@ -68,7 +81,7 @@ export function contactsOf(group: Row[], opts: { title: string; status?: Localiz
         who: { de: reply.who!, en: reply.who! },
         note: replyDate ? { de: `Laut Stellungnahme vom ${formatDate(replyDate).de}`, en: `According to the reply of ${formatDate(replyDate).en}` } : undefined,
       }
-    : sorted.some((r) => isTrafficOrder(r.title))
+    : asksForTrafficOrder(sorted)
       ? {
           who: { de: "Polizei Hamburg (Straßenverkehrsbehörde)", en: "Hamburg Police (road traffic authority)" },
           note: {
@@ -91,7 +104,7 @@ export function contactsOf(group: Row[], opts: { title: string; status?: Localiz
       calendar: bezirk ? `https://bv-hh.de/${bezirkSlug(bezirk)}/calendar` : "https://bv-hh.de",
       next: nextMeeting(sorted, (opts.meetings ?? []).filter((m) => m.bezirk === bezirk), session?.body ?? null) ?? undefined,
     },
-    askMps: reply ? !isBezirkOffice(reply.who!) : sorted.some((r) => isTrafficOrder(r.title)),
+    askMps: reply ? !isBezirkOffice(reply.who!) : asksForTrafficOrder(sorted),
     reference: [
       // The matter's number, not a reply's ("22-2783", not "22-2783.1").
       `Betrifft: ${lead.number ? `Drucksache ${rootOf(lead.number)}, ` : ""}${bv}`,

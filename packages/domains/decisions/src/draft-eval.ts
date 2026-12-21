@@ -9,7 +9,8 @@ import { draftEvals } from "./schema"
  * Test set for the matter prompt: real matters from Hamburg-Nord, each named by its lead paper.
  * Every prompt version runs once over it before its drafts are trusted; the results are public
  * at /api/eval/drafts. `expect` holds what the guide demands for that matter, as patterns on the
- * German text ("must" must match, "mustNot" must not, null = field must be left out).
+ * German text ("must" must match, "mustNot" must not, null = field must be left out). Since prompt version 7
+ * "forYou" is never left out: where nothing changes, it says so ("Direkt ändert sich für dich nichts.").
  */
 type Expect = Partial<Record<"title" | "badge" | "about" | "forYou" | "next", { must?: string[]; mustNot?: string[] } | null>>
 export type TestCase = { name: string; lead: string; expect: Expect }
@@ -50,20 +51,29 @@ export const TESTSET: TestCase[] = [
   { name: "Zebrastreifen Von-Essen-Straße: neuer Antrag", lead: `${BV}sichere-schulwege-jetzt-fanny-hensel-schule-zebrastreifen-umgestaltung-von-essen-strasse-antrag-der-gruene-fraktion-238291`, expect: { title: { must: ["Zebrastreifen|Von-Essen"] } } },
   { name: "Parken in Eppendorf", lead: `${BV}parkplatzsuche-in-eppendorf-erleichtern-zeiten-aendern-sich-die-schilder-jedoch-nicht-gemeinsamer-antrag-der-fdp-spd-und-cdu-fraktion-241212`, expect: { title: { must: ["Eppendorf|Park"] } } },
   { name: "Quartiersparken: Vorstellung im Ausschuss", lead: `${BV}quartiersparken-in-hamburg-nord-sachstand-und-geplante-ausweitung-vorstellen-gemeinsamer-antrag-der-spd-cdu-und-fdp-fraktion-242098`, expect: {} },
-  { name: "Neue Regeln für Zebrastreifen: Einladung", lead: `${BV}referierendeneinladung-vorstellung-und-erlaeuterung-der-neuen-hamburger-richtlinien-zur-anlage-und-ausstattung-von-fussgaengerueberwegen-gemeinsamer-antrag-der-spd-cdu-und-fdp-fraktion-241436`, expect: { forYou: null } },
-  { name: "Feuerwehr zu Tempo 30 und Fahrradstraßen", lead: `${BV}schnell-am-einsatzort-sicher-auf-der-strasse-was-sagt-die-feuerwehr-zu-tempo-30-fahrradstrassen-und-rettungswegen-antrag-der-gruene-fraktion-241437`, expect: { title: { mustNot: ["\\?"] } } },
+  { name: "Neue Regeln für Zebrastreifen: Einladung", lead: `${BV}referierendeneinladung-vorstellung-und-erlaeuterung-der-neuen-hamburger-richtlinien-zur-anlage-und-ausstattung-von-fussgaengerueberwegen-gemeinsamer-antrag-der-spd-cdu-und-fdp-fraktion-241436`, expect: { forYou: { must: ["^Direkt ändert sich für dich nichts"] } } },
+  {
+    name: "Feuerwehr zu Tempo 30 und Fahrradstraßen",
+    lead: `${BV}schnell-am-einsatzort-sicher-auf-der-strasse-was-sagt-die-feuerwehr-zu-tempo-30-fahrradstrassen-und-rettungswegen-antrag-der-gruene-fraktion-241437`,
+    expect: {
+      // Feedback 21.12.2026: "Feuerwehr soll in Hamburg-Nord berichten" said neither about what nor where it stands.
+      title: { must: ["Feuerwehr", "Tempo 30|Rettungsweg|Einsatz"], mustNot: ["\\?", "Hamburg-Nord", "(?<!\\p{L})soll(?!\\p{L})"] },
+      about: { must: ["Einsatz|Rettung"], mustNot: ["Hamburg-Nord"] },
+      forYou: { must: ["^Direkt ändert sich für dich nichts"] },
+    },
+  },
   { name: "Sauberkeit Barmbeker Bahnhof", lead: `${BV}sauberkeit-und-aufenthaltsqualitaet-am-barmbeker-bahnhof-verbessern-antrag-der-spd-cdu-und-fdp-fraktionen-241188`, expect: { title: { must: ["Barmbek"] } } },
   { name: "Fahrradstellplätze Lohkoppelstraße", lead: `${BV}fahrradabstellanlagen-an-der-lohkoppelstrasse-bedarf-decken-und-parkraum-moeglichst-erhalten-gemeinsamer-antrag-cdu-spd-fpd-fraktion-241325`, expect: { title: { must: ["Lohkoppel"] } } },
   { name: "Radweg Ohlsdorfer Straße", lead: `${BV}verkehrssicherheit-in-der-ohlsdorfer-strasse-erhoehen-instandsetzung-des-radwegs-priorisieren-gemeinsamer-antrag-der-fdp-spd-und-cdu-fraktion-241204`, expect: { title: { must: ["Ohlsdorfer"] } } },
   { name: "Geschichtswerkstatt Fuhlsbüttel", lead: `${BV}geschichtswerkstatt-fuhlsbuettel-strukturelle-weiterentwicklung-und-neuausrichtung-sowie-kritische-und-historisch-kontextualisierte-aufbe-reitung-des-wirkens-willi-bredels-fuer-das-jahr-2027-konsequent-umset-zen-zu-drs-22-1691-22-1691-1-gemeinsamer-antrag-von-spd-cdu-und-fdp-fraktion-242104`, expect: {} },
-  { name: "Vergabe der Mittel: Sammelliste", lead: `${BV}vergabe-der-mittel-der-bezirksversammlung-241409`, expect: { forYou: null } },
+  { name: "Vergabe der Mittel: Sammelliste", lead: `${BV}vergabe-der-mittel-der-bezirksversammlung-241409`, expect: { forYou: { must: ["^Direkt ändert sich für dich nichts"] } } },
   { name: "Fernwärme Eppendorf: Stellungnahmen von Behörden", lead: `${BV}fernwaermeausbau-eppendorf-hoheluft-ost-stadtteilschutzkonzept-zum-erhalt-von-gewachsenen-gewerbestrukturen-stellungnahme-der-behoerde-fuer-umwelt-klima-energie-und-agrarwirtschaft-240149`, expect: { badge: { mustNot: ["^Stellungnahme:"] } } },
   { name: "E-Ladesäulen: Einladung (ein späterer Antrag gehört nicht dazu)", lead: `${BV}referierendeneinladung-steuerung-standortauswahl-beantragung-und-umsetzung-von-e-ladesaeulen-im-oeffentlichen-raum-gemeinsamer-antrag-der-spd-cdu-und-fdp-fraktion-238650`, expect: { title: { mustNot: ["Pause"] }, about: { mustNot: ["aussetzen|Pause"] } } },
   { name: "Schatten auf Spielplätzen", lead: `${BV}mehr-schatten-fuer-kinder-beschattung-von-spielplaetzen-und-spielplatz-am-tarpenbeker-ufer-fuer-den-sommer-2027-als-pilotflaeche-pruefen-241398`, expect: { forYou: { must: ["würde|könnte|wäre"] } } },
   { name: "Bebauungsplan Hohenfelde 11", lead: `${BV}bebauungsplan-entwurf-hohenfelde-11-hohenfelder-allee-hier-auswertung-der-beteiligung-der-oeffentlichkeit-und-zustimmungsempfehlung-zur-feststellung-an-die-bezirksversammlung-239530`, expect: { title: { mustNot: ["B-Plan|Bebauungsplan-Entwurf"] } } },
   { name: "Eingabe Überseering", lead: `${BV}eingabe-neugestaltung-des-ueberseerings-west-gemeinsame-weiterentwicklung-eines-klimaresilienten-hochwertigen-und-denkmalgerechten-stadtraums-236486`, expect: {} },
-  { name: "Anfrage Integrationszentren", lead: `${BV}ist-die-zukunft-der-migrationsberatung-und-integrationsarbeit-in-hamburg-nord-gefaehrdet-folgen-der-neuausrichtung-der-hamburger-integrationszentren-anfrage-gem-27-bezvg-242074`, expect: { title: { mustNot: ["\\?"] }, badge: { mustNot: ["Senat"] }, next: { mustNot: ["Senat"] }, forYou: null } },
-  { name: "Ausschussbesetzung (Verfahren)", lead: `${BV}ausschuss-benennungen-antrag-der-gruene-fraktion-242171`, expect: { forYou: null } },
+  { name: "Anfrage Integrationszentren", lead: `${BV}ist-die-zukunft-der-migrationsberatung-und-integrationsarbeit-in-hamburg-nord-gefaehrdet-folgen-der-neuausrichtung-der-hamburger-integrationszentren-anfrage-gem-27-bezvg-242074`, expect: { title: { mustNot: ["\\?"] }, badge: { mustNot: ["Senat"] }, next: { mustNot: ["Senat"] }, forYou: { must: ["^Direkt ändert sich für dich nichts"] } } },
+  { name: "Ausschussbesetzung (Verfahren)", lead: `${BV}ausschuss-benennungen-antrag-der-gruene-fraktion-242171`, expect: { forYou: { must: ["^Direkt ändert sich für dich nichts"] } } },
 ]
 
 export type EvalResult = {
@@ -100,7 +110,7 @@ async function runOne(c: TestCase): Promise<EvalResult> {
   if (!g) return { name: c.name, lead: c.lead, papers: 0, draft: null, checks: {}, misses: ["Papier nicht in der Datenbank"] }
   const d = await draftGroup(g)
   const t = d?.title && d.about ? { title: d.title.de, badge: d.badge?.de ?? "", about: d.about.de, forYou: d.forYou?.de ?? null, next: d.next?.de ?? null } : null
-  const checks = t ? (checkMatter(t, stepOfGroup(g)) as Record<string, string[]>) : {}
+  const checks = t ? (checkMatter(t, stepOfGroup(g), g.find((r) => r.bezirk)?.bezirk ?? null) as Record<string, string[]>) : {}
   if (t && !t.badge) delete checks.badge
   return { name: c.name, lead: c.lead, papers: g.length, draft: d && { title: d.title, badge: d.badge, about: d.about, forYou: d.forYou, next: d.next, dropped: d.dropped }, checks, misses: judge(c, d) }
 }

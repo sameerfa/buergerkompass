@@ -332,7 +332,7 @@ Petitum (what was voted on): ${input.petitum.slice(0, 3000)}`
 export { checkMatter, type MatterField, type MatterTexts } from "./checks"
 
 /** Bump when the matter prompt or checks change: older drafts are redone, newest matters first. */
-export const MATTER_DRAFT_VERSION = 6
+export const MATTER_DRAFT_VERSION = 7
 
 export type MatterPaper = {
   number: string | null
@@ -375,6 +375,11 @@ const MATTER_RULES = `Rules (from the editorial guide, apply to every field):
   Good: title "Jana Richter verlässt den Verkehrsausschuss", badge "Neubesetzung beantragt". Bad: title "Rückzug von Jana Richter aus dem Ausschuss", badge "Rückzug aus Ausschuss beantragt" (repeats, and which committee?).
 14. The title fits the step: never "beschlossen" or "soll" in the title while the matter is only asked for or being discussed.
 15. Questions in a district council ("Anfrage gem. § 24/§ 27 BezVG") go to the Bezirksamt or a state authority, never to the Senat.
+16. Invitations, requests for a report, hearings and questions: the title names WHO is asked and ABOUT WHAT, never only the procedure. "about" names the two or three core questions in plain words.
+  Good: title "Feuerwehr zu Tempo 30 und Rettungswegen hören", about "Die Feuerwehr soll im Verkehrsausschuss erklären, was ihre Einsatzfahrten bremst und was sie bei Tempo 30 und Fahrradstraßen braucht. Laut Antrag sollen sichere Straßen und kurze Anfahrtszeiten zusammen geplant werden."
+  Bad: title "Feuerwehr soll in Hamburg-Nord berichten" (about what? "soll" before any decision, the district says nothing), about "Dabei geht es um Verzögerungen und die Planung von Tempo 30" (whose delays?).
+17. The reader lives in this district: never use the district's own name ("in Hamburg-Nord", "im Bezirk") as the place. Name the street, the neighbourhood (Stadtteil) or nothing.
+18. Concrete words: every noun says whose and what ("Verzögerungen bei Einsatzfahrten", not "Verzögerungen"; "Parkplätze an der Kreuzung Mühlenkamp", not "Parkraum").
 
 Fields:
 - "title": max 45 characters. What changes, plus the place if the papers name a concrete one. No party, no question, no colon, no "&". "soll" only once decided.
@@ -384,7 +389,9 @@ Fields:
   If an authority sees no need for what was asked, say THAT, not its technical reason: "Behörde hält Tempo 30 für nicht nötig", not "Schulweg gilt nicht als hochfrequentiert".
   Bad: "Hauptausschuss folgt der Empfehlung" (says nothing), "Stellungnahme: Polizei Hamburg", "Info an die Politik", "Polizei sieht keine hohe Frequenz" (officialese).
 - "about": max two sentences, about 200 characters. Sentence 1: what exactly, with place. Sentence 2 (optional): why, only with its origin ("laut Antrag", "laut Polizei"). No party, no date, no consequences for residents.
-- "forYou": what would concretely change in daily life nearby (ways, closures, parking, buses, noise, new crossings), naming streets only if the newest paper still names them. Max two sentences, no dates. {FOR_YOU}. Null for questions, answers about numbers, staff, money or procedure, and whenever nothing concrete changes for residents.
+- "forYou": NEVER null, the app always shows it. What would concretely change in daily life nearby (ways, closures, parking, buses, noise, new crossings), naming streets only if the newest paper still names them. Max two sentences, no dates. {FOR_YOU}.
+  When nothing changes directly in daily life (questions, invitations, reports, appointments, money lists, procedure, an authority that sees no need), say so in the first sentence: "Direkt ändert sich für dich nichts." Then, only if the papers say so, one sentence on what it is meant to lead to, in the conditional while undecided.
+  Good: "Direkt ändert sich für dich nichts. Was die Feuerwehr berichtet, soll in spätere Entscheidungen über Tempo 30 und Fahrradstraßen einfließen." Good (question): "Direkt ändert sich für dich nichts. Die Antwort würde zeigen, wie viele Plätze es in den Kitas gibt."
 - "next": one or two sentences: who acts next and how binding it is (request, check, recommendation). If the body that decides is not the district, say who it is. If an authority sees no need or nothing is planned, say so plainly.
   Example (traffic authority sees no need for Tempo 30): forYou "Vorerst ändert sich nichts." next "Tempo 30 kann nur die Straßenverkehrsbehörde der Polizei anordnen. Sie hält den Abschnitt für sicher und will die Lage weiter beobachten." Null if the papers give no hint.
 - "more": "Mehr dazu" for readers who want details. Three to five plain sentences, max 650 characters, with facts from the papers that "about" leaves out: who brought it in (fractions by name are fine here, as the paper names them), what exactly is asked or proposed (points of the motion in plain words), the reasons the paper gives ("laut Antrag"), and when and where it is decided, if the papers say so. You may add ONE sentence on what the named committee or body generally does (e.g. "Der Stadtentwicklungsausschuss berät über Bebauungspläne und Bauvorhaben im Bezirk."), only if you are sure. Never repeat "about". Null if the papers give nothing more.
@@ -402,7 +409,8 @@ const matterSchema = z.object({
   title: localized,
   badge: localized,
   about: localized,
-  forYou: localized.nullable(),
+  // Never null: "Was heißt das für dich?" is shown on every matter (editorial guide, 17.12.2026).
+  forYou: localized,
   next: localized.nullable(),
   more: localized.nullable(),
 })
@@ -450,14 +458,14 @@ export async function draftMatter(input: { bezirk: string | null; step?: string;
     })
     return output as z.infer<typeof matterSchema>
   }
-  const de = (o: z.infer<typeof matterSchema>): MatterTexts => ({ title: o.title.de, badge: o.badge.de, about: o.about.de, forYou: o.forYou?.de ?? null, next: o.next?.de ?? null, more: o.more?.de ?? null })
+  const de = (o: z.infer<typeof matterSchema>): MatterTexts => ({ title: o.title.de, badge: o.badge.de, about: o.about.de, forYou: o.forYou.de, next: o.next?.de ?? null, more: o.more?.de ?? null })
   try {
     let out = await ask()
-    let issues = checkMatter(de(out), input.step)
+    let issues = checkMatter(de(out), input.step, input.bezirk)
     for (let attempt = 0; attempt < 2 && Object.keys(issues).length; attempt++) {
       const list = Object.entries(issues).map(([f, w]) => `- "${f}": ${w!.join("; ")}`).join("\n")
       out = await ask(`\n\nYour previous answer broke these rules. Write all fields again and fix them (count the characters):\n${list}\nPrevious answer: ${JSON.stringify(out)}`)
-      issues = checkMatter(de(out), input.step)
+      issues = checkMatter(de(out), input.step, input.bezirk)
     }
     // Still too long: keep the first whole sentence of a text field rather than losing the draft (never a cut sentence).
     for (const f of ["about", "forYou", "next"] as const) {
@@ -467,7 +475,7 @@ export async function draftMatter(input: { bezirk: string | null; step?: string;
       const first = firstSentence
       out = { ...out, [f]: { de: first(v.de), en: first(v.en) } }
     }
-    issues = checkMatter(de(out), input.step)
+    issues = checkMatter(de(out), input.step, input.bezirk)
     const bad = (f: MatterField) => Boolean(issues[f]?.length)
     if (bad("title") || bad("about")) return { title: null, badge: null, about: null, forYou: null, next: null, more: null, dropped: issues }
     return {

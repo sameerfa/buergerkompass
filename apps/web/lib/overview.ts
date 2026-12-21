@@ -11,7 +11,7 @@ export const RECENT_DAYS = 14
 export const PERIOD_DAYS = 365
 
 /** Construction sites (Baustellen) and Bebauungspläne: shown as one quiet line, not between the politics. */
-export const isBau = (i: ListItem) => i.id.startsWith("bs:") || i.id.startsWith("bp:")
+export const isBau = (i: ListItem) => i.id.startsWith("bs:") || i.id.startsWith("vm:") || i.id.startsWith("bp:")
 /** Traffic orders of the police (E-Auto-Ladeplätze, Halteverbote …): many small items, bundled on one card. */
 export const isOrder = (i: ListItem) => /stra(ss|ß)enverkehrsbeh(oe|ö)rdliche/i.test(`${i.id} ${i.view.title}`)
 /** "Wird gerade beraten": politics still deciding (asked for or in consultation), no construction, no orders. */

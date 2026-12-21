@@ -5,7 +5,7 @@ import { ingestMeetings } from "@workspace/decisions/meetings"
 import { draftMatters } from "@workspace/decisions/matters"
 import { ingestGrants } from "@workspace/funding/ingest"
 import { ingestDipas, ingestHearings, ingestVolk } from "@workspace/participation/ingest"
-import { draftBplaene, draftNewProjects, ingestBaustellen, ingestBplaene, ingestBplaeneFestgestellt } from "@workspace/projects/ingest"
+import { draftBplaene, draftNewProjects, ingestBaustellen, ingestBplaene, ingestBplaeneFestgestellt, ingestVerkehrsBaustellen } from "@workspace/projects/ingest"
 import { archiveProtocols, draftPapers, fetchPapers, parseProtocols } from "@workspace/parliament/ingest"
 import { ingestMandates } from "@workspace/representation/ingest"
 
@@ -18,6 +18,7 @@ const STEPS: [string, () => Promise<unknown>][] = [
   ["area:bezirke", () => ingestBezirke()],
   ["area:streets", () => ingestStreets()],
   ["projects:baustellen", () => ingestBaustellen()],
+  ["projects:verkehr", () => ingestVerkehrsBaustellen()],
   ["projects:bplaene", () => ingestBplaene()],
   ["projects:bplaene-fest", () => ingestBplaeneFestgestellt()],
   ["participation:dipas", () => ingestDipas()],
