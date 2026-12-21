@@ -20,7 +20,7 @@ export function VoteChip({ name, vote, mixed }: { name?: string; vote: Vote | nu
   return (
     <span
       className={cn(
-        "inline-flex min-h-7 items-center gap-1 rounded-md px-2 text-xs font-medium",
+        "inline-flex min-h-7 items-center gap-1 px-2 text-sm font-medium",
         mixed && "border border-dashed border-foreground/60",
         !mixed && vote === "y" && "bg-foreground text-background",
         !mixed && vote === "n" && "border border-foreground",

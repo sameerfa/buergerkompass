@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { ArrowLeft, CalendarClock, ChevronRight, Clock, HardHat, X } from "lucide-react"
+import { ArrowLeft, Clock, X } from "lucide-react"
 import { addDaysIso, formatDate, isDistrictOnly, todayIso, TOPIC_LABEL, TOPICS, type ListItem, type NextUp, type Scope, type Step, type TopicKey } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
@@ -14,15 +14,15 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu"
-import { Empty, EmptyDescription, EmptyHeader } from "@workspace/ui/components/empty"
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
-import { JoinCard, NewsCard, OrdersCard, Shelf } from "@/components/home-cards"
+import { CHIP, CHIP_ROW, TEXT_LINK } from "@/components/chip"
+import { Compass } from "@/components/compass"
+import { DaysLeft } from "@/components/days-left"
 import { FeedbackCard } from "@/components/feedback"
-import { HomeMap } from "@/components/home-map"
-import { TOPIC_ICON } from "@/components/item-icon"
-import { InfiniteRows, ListRows, Section } from "@/components/list-row"
+import { InfiniteRows, ListRow, ListRows, MoreRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
-import { ScreenError, ScreenSkeleton, StaleNote, Stand } from "@/components/screen-state"
+import { ScreenError, ScreenHeader, ScreenSkeleton, StaleNote, Stand } from "@/components/screen-state"
+import { soonestFirst } from "@/lib/days-left"
 import { isBau, isBeraten, type Overview } from "@/lib/overview"
 import { useVisit } from "@/lib/use-since"
 import { areaQuery, useScreen } from "@/lib/use-screen"
@@ -45,13 +45,6 @@ type Period = "30" | "180" | "365" | "all"
 const PERIODS: Period[] = ["30", "180", "365", "all"]
 /** In the "Alles" view each section shows this many, with a link to see the whole bucket. */
 const PREVIEW = 5
-/** "Neu seit deinem letzten Besuch" shows this many before "Alle anzeigen". */
-/** Cards in a swipeable row before "Alle anzeigen". */
-const SHELF_MAX = 10
-
-const CHIP =
-  "h-10 min-h-11 flex-none gap-1.5 rounded-full border bg-card px-3.5 text-sm data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
-
 const bucketOf = (i: ListItem): Bucket => (!i.step || i.step === "fragen" ? "anfragen" : i.step)
 
 export function ProjekteScreen() {
@@ -65,10 +58,10 @@ export function ProjekteScreen() {
   })
   const [step, setStep] = React.useState<Bucket | "all">("all")
   const [period, setPeriod] = React.useState<Period>("365")
-  // Set from the home: "Wird gerade beraten → Alle" or the Baustellen line.
+  // Set from the home: "Wird gerade beraten → Alle".
   const [kind, setKind] = React.useState<"all" | "politik" | "bau">("all")
-  const [ordersOpen, setOrdersOpen] = React.useState(false)
-  // Overview first (design E); the full list with filters is one tap away.
+  const [picked, setPicked] = React.useState<string | null>(null)
+  // Overview first; the full list with filters is one tap away.
   const [showAll, setShowAll] = React.useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("thema"))
   const { since: lastVisit, count: visitCount } = useVisit()
   const a = area!
@@ -106,137 +99,129 @@ export function ProjekteScreen() {
   const join = joinData.data
   const open = (it: ListItem) => openSheet({ ...it.view, stage: it.view.stage ?? it.stage, topics: it.view.topics ?? it.topics, step: it.view.step ?? it.step })
 
-  const live = join?.live ?? []
+  const live = soonestFirst(join?.live ?? [], todayIso())
+  // An answer saved on the phone by an older version has no `nearest` yet.
+  const nearest = o?.nearest ?? []
+  const located = !isDistrictOnly(a)
+  const home = React.useMemo(() => ({ lat: a.lat, lon: a.lon }), [a.lat, a.lon])
+  const pick = (id: string) => {
+    setPicked(id)
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    document.getElementById(`near-${id}`)?.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" })
+  }
+
+  const scopes = (
+    <ToggleGroup type="single" value={scope} aria-label={m.scopeAria} onValueChange={(v) => v && setScope(v as Scope)} spacing={2}>
+      {SCOPES.map((s) => (
+        <ToggleGroupItem key={s} value={s} className={CHIP}>
+          {s === "bezirk" ? a.bezirk : m.scope.city}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3">
-        <h1 className="pr-14 text-[2rem] leading-tight">{m.tabs.projekte}</h1>
-        <div role="group" aria-label={m.scopeAria} className="flex gap-2">
-          {SCOPES.map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={scope === s}
-              onClick={() => setScope(s)}
-              className={
-                scope === s
-                  ? "h-10 rounded-full bg-foreground px-4 text-sm font-semibold text-background"
-                  : "h-10 rounded-full border px-4 text-sm"
-              }
-            >
-              {s === "bezirk" ? a.bezirk : m.scope.city}
-            </button>
-          ))}
-        </div>
+    <div className="flex flex-col gap-9">
+      <div className="flex flex-col">
+        <ScreenHeader title={a.label} field="asphalt">
+          {showAll || !located || (o && !nearest.length) ? <div className="h-6" /> : <Compass items={nearest} home={home} picked={picked} onPick={pick} />}
+        </ScreenHeader>
+        {stale ? <StaleNote /> : null}
+        {error ? <ScreenError onRetry={reload} /> : null}
+        {loading && !cur.data ? <ScreenSkeleton /> : null}
+        {o && !showAll && located ? (
+          <>
+            {nearest.length ? (
+              <ul className="-mx-5">
+                {nearest.map((it, i) => (
+                  <ListRow key={it.id} id={`near-${it.id}`} item={it} active={picked ? picked === it.id : i === 0} />
+                ))}
+              </ul>
+            ) : null}
+            <p className="pt-3 text-sm text-muted-foreground">{nearest.length ? m.nearNote : m.nearNone}</p>
+          </>
+        ) : null}
+        {o && !showAll && o.bauCount ? (
+          <Link href="/baustellen" className={TEXT_LINK}>
+            {m.nearMap(o.bauCount)}
+          </Link>
+        ) : null}
       </div>
-
-      {stale ? <StaleNote /> : null}
-      {loading && !cur.data ? <ScreenSkeleton /> : null}
-      {error ? <ScreenError onRetry={reload} /> : null}
 
       {o && !showAll ? (
         <>
-          {o.fresh.length || o.orders.length ? (
-            <section className="flex flex-col gap-2.5">
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl">{lastVisit ? m.newSinceDay(t(formatDate(lastVisit, "dayShort"))) : m.newRecent}</h2>
-                <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-primary px-1.5 text-[13px] font-semibold text-primary-foreground tabular-nums">
-                  {o.freshCount}
-                </span>
-              </div>
-              <Shelf label={m.newSince}>
-                {o.fresh.slice(0, 1).map((it) => (
-                  <NewsCard key={it.id} item={it} />
-                ))}
-                {o.orders.length ? (
-                  ordersOpen ? (
-                    o.orders.map((it) => <NewsCard key={it.id} item={it} />)
-                  ) : (
-                    <OrdersCard items={o.orders} count={o.ordersCount} onOpen={() => setOrdersOpen(true)} />
-                  )
-                ) : null}
-                {o.fresh.slice(1, SHELF_MAX).map((it) => (
-                  <NewsCard key={it.id} item={it} />
-                ))}
-              </Shelf>
-            </section>
-          ) : o.recent?.length ? (
-            <section className="flex flex-col gap-2.5">
-              <div className="flex flex-col gap-0.5">
-                <h2 className="text-xl">{m.recentTitle}</h2>
-                {lastVisit ? <p className="text-sm text-muted-foreground">{m.nothingNew}</p> : null}
-              </div>
-              <Shelf label={m.recentTitle}>
-                {o.recent.slice(0, SHELF_MAX).map((it) => (
-                  <NewsCard key={it.id} item={it} seen />
-                ))}
-              </Shelf>
+          {live[0] ? (
+            <section className="-mx-5 bg-primary px-5 py-5 text-primary-foreground">
+              <h2 className="mb-4 text-[1.65rem]">{m.joinCta}</h2>
+              <DaysLeft item={live[0]} />
+              {live.length > 1 ? (
+                <Link href="/mitreden" className={`${TEXT_LINK} mt-1`}>
+                  {m.showAll(live.length)}
+                </Link>
+              ) : null}
             </section>
           ) : null}
 
-          {live.length ? (
-            <section className="flex flex-col gap-2.5">
-              <div className="flex items-baseline justify-between">
-                <h2 className="text-xl">{m.joinCta}</h2>
-                <Link href="/mitreden" className="min-h-11 content-center text-sm text-muted-foreground">
-                  {m.showAll(live.length)}
-                </Link>
-              </div>
-              <Shelf label={m.joinCta}>
-                {live.slice(0, SHELF_MAX).map((it) => (
-                  <JoinCard key={it.id} item={it} />
-                ))}
-              </Shelf>
-            </section>
-          ) : null}
+          <section className="flex flex-col gap-3">
+            {o.fresh.length || o.orders.length ? (
+              <>
+                <h2 className="text-[1.65rem]">
+                  {lastVisit ? m.newSinceDay(t(formatDate(lastVisit, "dayShort"))) : m.newRecent}
+                  <span className="pl-2 text-xl font-medium text-muted-foreground tabular-nums">{o.freshCount}</span>
+                </h2>
+                {scopes}
+                {o.fresh.length ? <MoreRows key={scope} items={o.fresh} by="date" /> : null}
+                {o.orders.length ? (
+                  <details className="group border-b">
+                    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
+                      {m.ordersTitle(o.ordersCount)}
+                      <span aria-hidden className="font-heading text-2xl leading-none group-open:rotate-45">
+                        +
+                      </span>
+                    </summary>
+                    <p className="pb-2 text-[15px] text-muted-foreground">{m.ordersKind}</p>
+                    <ListRows items={o.orders} by="date" />
+                  </details>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <h2 className="text-[1.65rem]">{m.recentTitle}</h2>
+                {lastVisit ? <p className="-mt-1 text-muted-foreground">{m.nothingNew}</p> : null}
+                {scopes}
+                {o.recent?.length ? <MoreRows key={scope} items={o.recent} by="date" /> : null}
+              </>
+            )}
+          </section>
 
           <FeedbackCard visit={visitCount} />
 
-          <section className="flex flex-col gap-2.5">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 className="text-xl">{m.beratenTitle}</h2>
+          <section className="flex flex-col gap-3">
+            <h2 className="text-[1.65rem]">
+              {m.beratenTitle}
+              <span className="pl-2 text-xl font-medium text-muted-foreground tabular-nums">{o.beratenCount}</span>
+            </h2>
+            {o.beraten.length ? <ListRows items={o.beraten} by="date" /> : <p className="text-muted-foreground">{m.empty}</p>}
+            <div className="flex flex-col">
               {o.beratenCount > o.beraten.length ? (
-                <button type="button" onClick={() => openAll("politik")} className="min-h-11 shrink-0 text-sm text-muted-foreground underline-offset-4 hover:underline">
+                <button type="button" onClick={() => openAll("politik")} className={TEXT_LINK}>
                   {m.showAll(o.beratenCount)}
                 </button>
               ) : null}
+              <button type="button" onClick={() => openAll("all")} className={TEXT_LINK}>
+                {m.allItems(o.allCount)}
+              </button>
             </div>
-            {o.beraten.length ? <ListRows items={o.beraten} /> : <p className="text-sm text-muted-foreground">{m.empty}</p>}
-
-            <button type="button" onClick={() => openAll("all")} className="min-h-11 self-start text-sm text-muted-foreground underline-offset-4 hover:underline">
-              {m.allWithFilters(o.allCount)}
-            </button>
           </section>
-
-          {o.bauCount ? (
-            <section className="flex flex-col gap-2.5">
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 className="flex items-center gap-2 text-xl">
-                  <HardHat aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
-                  {m.bauTitle}
-                </h2>
-                <Link href="/baustellen" className="flex min-h-11 shrink-0 items-center text-sm text-muted-foreground underline-offset-4 hover:underline">
-                  {m.bauMap(o.bauCount)}
-                </Link>
-              </div>
-              <HomeMap pins={o.bauPins} home={{ lat: a.lat, lon: a.lon }} label={m.bauMap(o.bauCount)} showHome={!isDistrictOnly(a)} zoom={isDistrictOnly(a) ? 11.5 : undefined} />
-            </section>
-          ) : null}
 
           {o.nextUp.length ? (
             <Section title={m.nextTitle}>
-              <ul className="flex flex-col">
+              <ul className="border-t">
                 {o.nextUp.map((n) => {
                   const it = o.nextUpItems.find((i) => i.id === n.ref)
                   return (
-                    <li key={n.ref + n.date}>
-                      <button
-                        type="button"
-                        className="flex min-h-11 w-full items-start gap-2 py-1.5 text-left text-sm underline-offset-4 hover:underline"
-                        onClick={() => it && open(it)}
-                      >
-                        <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    <li key={n.ref + n.date} className="border-b">
+                      <button type="button" className="min-h-12 w-full py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring" onClick={() => it && open(it)}>
                         {t(n.text)}
                       </button>
                     </li>
@@ -251,23 +236,24 @@ export function ProjekteScreen() {
       ) : null}
 
       {showAll ? (
-        <>
-          <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => { setShowAll(false); setKind("all") }}>
-            <ArrowLeft aria-hidden />
+        <div className="-mt-5 flex flex-col gap-6">
+          <button type="button" className={TEXT_LINK} onClick={() => { setShowAll(false); setKind("all"); window.scrollTo(0, 0) }}>
+            <ArrowLeft aria-hidden className="size-4" />
             {m.backOverview}
-          </Button>
+          </button>
+          {scopes}
           {data ? (
             <>
           {kind !== "all" ? (
-            <Button variant="secondary" className="min-h-11 self-start rounded-full" onClick={() => setKind("all")} aria-label={m.kindClear}>
+            <Button variant="secondary" className="min-h-11 self-start" onClick={() => setKind("all")} aria-label={m.kindClear}>
               {kind === "bau" ? m.kindBau : m.kindPolitik}
               <X aria-hidden />
             </Button>
           ) : null}
           {/* Two filters, both visible: what it's about, then where it stands. */}
           <div className="flex flex-col gap-1.5">
-            <p className="text-xs font-semibold text-muted-foreground">{m.topicTitle}</p>
-            <div className="-mx-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+            <p className="font-semibold">{m.topicTitle}</p>
+            <div className={CHIP_ROW}>
               <ToggleGroup
                 type="single"
                 value={topic}
@@ -281,10 +267,8 @@ export function ProjekteScreen() {
                   <span className="tabular-nums opacity-70">{topicCount("all")}</span>
                 </ToggleGroupItem>
                 {topics.map((k) => {
-                  const Icon = TOPIC_ICON[k]
                   return (
                     <ToggleGroupItem key={k} value={k} className={CHIP} aria-label={t(TOPIC_LABEL[k].long)}>
-                      <Icon aria-hidden className="size-4" strokeWidth={1.75} />
                       {t(TOPIC_LABEL[k].short)}
                       <span className="tabular-nums opacity-70">{topicCount(k)}</span>
                     </ToggleGroupItem>
@@ -295,8 +279,8 @@ export function ProjekteScreen() {
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <p className="text-xs font-semibold text-muted-foreground">{m.stepTitle}</p>
-            <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+            <p className="font-semibold">{m.stepTitle}</p>
+            <div className={`flex items-center gap-2 ${CHIP_ROW}`}>
               <ToggleGroup
                 type="single"
                 value={step}
@@ -317,7 +301,7 @@ export function ProjekteScreen() {
               </ToggleGroup>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" className="size-11 shrink-0 rounded-full" aria-label={`${m.timeAria}: ${m.time[period]}`}>
+                  <Button variant="outline" size="icon" className="size-11 shrink-0" aria-label={`${m.timeAria}: ${m.time[period]}`}>
                     <Clock aria-hidden />
                   </Button>
                 </DropdownMenuTrigger>
@@ -336,11 +320,7 @@ export function ProjekteScreen() {
           </div>
 
           {total === 0 ? (
-            <Empty className="border">
-              <EmptyHeader>
-                <EmptyDescription>{m.empty}</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <p className="text-muted-foreground">{m.empty}</p>
           ) : null}
 
           {step === "all"
@@ -350,10 +330,9 @@ export function ProjekteScreen() {
                   <Section key={b} title={m.step[b]} hint={m.stepHint[b]} count={list.length}>
                     <ListRows items={list.slice(0, PREVIEW)} />
                     {list.length > PREVIEW ? (
-                      <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => setStep(b)}>
+                      <button type="button" className={TEXT_LINK} onClick={() => setStep(b)}>
                         {m.showAll(list.length)}
-                        <ChevronRight aria-hidden />
-                      </Button>
+                      </button>
                     ) : null}
                   </Section>
                 ) : null
@@ -363,11 +342,7 @@ export function ProjekteScreen() {
                 {visible.length ? (
                   <InfiniteRows items={visible} />
                 ) : (
-                  <Empty className="border">
-                    <EmptyHeader>
-                      <EmptyDescription>{m.empty}</EmptyDescription>
-                    </EmptyHeader>
-                  </Empty>
+                  <p className="text-muted-foreground">{m.empty}</p>
                 )}
               </Section>
             )}
@@ -375,7 +350,7 @@ export function ProjekteScreen() {
           <Stand iso={data.stand} />
             </>
           ) : null}
-        </>
+        </div>
       ) : null}
     </div>
   )

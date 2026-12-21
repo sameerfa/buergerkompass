@@ -1,5 +1,5 @@
 // Home overview (pure, no server imports, so it can be tested).
-import { addDaysIso, type ListItem, type NextUp, type Scope, type TopicKey } from "@workspace/shared-kernel"
+import { addDaysIso, distanceM, type ListItem, type NextUp, type Scope, type TopicKey } from "@workspace/shared-kernel"
 
 export type Projekte = { items: ListItem[]; nextUp: NextUp[]; papers: ListItem[]; stand: string | null }
 
@@ -29,8 +29,8 @@ export type Overview = {
   beraten: ListItem[]
   beratenCount: number
   bauCount: number
-  /** The nearest places for the small map on the home screen (only coordinates: it is a picture, not a list). */
-  bauPins: { lat: number; lon: number; plan: boolean }[]
+  /** "Vor deiner Tür": what is planned, built or discussed closest to the address (compass and list). Empty without an address. */
+  nearest: ListItem[]
   allCount: number
   topicCounts: Partial<Record<TopicKey, number>>
   nextUp: NextUp[]
@@ -74,7 +74,7 @@ export function slimItem(i: ListItem, scope: Scope): ListItem {
  * The home screen needs a few dozen items, not the whole list (≈2 MB for a big Bezirk).
  * `since`: the day of the last visit (from the phone), or null on a first visit.
  */
-export function overviewOf(d: Projekte, since: string | null, today: string): Overview {
+export function overviewOf(d: Projekte, since: string | null, today: string, home: { lat: number; lon: number } | null = null): Overview {
   const all = [...d.items, ...d.papers]
   const from = since ?? addDaysIso(today, -RECENT_DAYS)
   // Same day: by id. bv-hh publishes in batches with one timestamp, and the database returns ties in any
@@ -103,7 +103,7 @@ export function overviewOf(d: Projekte, since: string | null, today: string): Ov
     beraten: mixed(beraten.filter((i) => !onTop.has(i.id)), RUNNING_MAX),
     beratenCount: beraten.length,
     bauCount: bau.length,
-    bauPins: bauPinsOf(bau),
+    nearest: home ? nearestOf(inPeriod, home, today) : [],
     allCount: inPeriod.length,
     topicCounts,
     nextUp,
@@ -139,17 +139,35 @@ export function mixed(list: ListItem[], n: number): ListItem[] {
   return picked.sort((a, b) => order.get(a.id)! - order.get(b.id)!)
 }
 
-/** The small map on the home screen: the nearest places only, so it never gets crowded. */
-export function bauPinsOf(bau: ListItem[], n = 10): Overview["bauPins"] {
-  return bau
-    .filter((i) => i.point)
-    .sort((a, b) => (a.distanceM ?? Number.POSITIVE_INFINITY) - (b.distanceM ?? Number.POSITIVE_INFINITY))
+export const NEAREST_MAX = 8
+/** Further away than this is not "vor deiner Tür", however little there is nearby. */
+const NEAREST_WITHIN_M = 5000
+/** Answers, updates and decisions stay on the compass this long; open matters as long as they are open. */
+const NEAREST_DAYS = 90
+/** One long street with many papers must not fill the list (they all sit in its middle). */
+const SAME_SPOT_MAX = 2
+
+/** The places closest to the address, nearest first. Finished work, plans in force and traffic orders are left out. */
+export function nearestOf(list: ListItem[], home: { lat: number; lon: number }, today: string, n = NEAREST_MAX): ListItem[] {
+  const recent = addDaysIso(today, -NEAREST_DAYS)
+  const open = (i: ListItem) =>
+    isBau(i) ? i.step === "umsetzung" || i.step === "beratung" : i.step === "gefordert" || i.step === "beratung" || (i.step !== "fertig" && (i.date ?? "") >= recent)
+  const spots = new Map<string, number>()
+  return list
+    .filter((i) => i.point && !isOrder(i) && open(i))
+    .map((i) => ({ ...i, distanceM: i.distanceM ?? distanceM(home, i.point!) }))
+    .filter((i) => i.distanceM <= NEAREST_WITHIN_M)
+    .sort((a, b) => a.distanceM - b.distanceM || (b.date ?? "").localeCompare(a.date ?? "") || (a.id < b.id ? -1 : 1))
+    .filter((i) => {
+      const spot = `${i.point!.lat},${i.point!.lon}`
+      spots.set(spot, (spots.get(spot) ?? 0) + 1)
+      return spots.get(spot)! <= SAME_SPOT_MAX
+    })
     .slice(0, n)
-    .map((i) => ({ lat: i.point!.lat, lon: i.point!.lon, plan: i.id.startsWith("bp:") }))
 }
 
 /** The overview with slim cards: every list in it carries card copies (see slimItem). */
 export function slimOverview(o: Overview, scope: Scope): Overview {
   const slim = (list: ListItem[]) => list.map((i) => slimItem(i, scope))
-  return { ...o, fresh: slim(o.fresh), orders: slim(o.orders), recent: slim(o.recent), beraten: slim(o.beraten), nextUpItems: slim(o.nextUpItems) }
+  return { ...o, nearest: slim(o.nearest), fresh: slim(o.fresh), orders: slim(o.orders), recent: slim(o.recent), beraten: slim(o.beraten), nextUpItems: slim(o.nextUpItems) }
 }

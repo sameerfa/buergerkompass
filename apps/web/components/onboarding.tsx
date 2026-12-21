@@ -3,14 +3,14 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Building2, ChevronDown, Euro, Landmark, Loader2, MapPin, MessageCircle } from "lucide-react"
+import { ChevronDown, Loader2, MapPin } from "lucide-react"
 import { BEZIRKE, districtArea, type AreaInfo } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@workspace/ui/components/command"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@workspace/ui/components/dropdown-menu"
 import { useApp } from "@/components/providers"
+import { streetHint } from "@/lib/street-hint"
 
 type Street = { name: string; label: string | null }
 
@@ -75,32 +75,38 @@ export function Onboarding() {
     }
   }
 
-  const gets = [
-    { icon: Building2, text: m.get1 },
-    { icon: MessageCircle, text: m.get2 },
-    { icon: Euro, text: m.get3 },
-    { icon: Landmark, text: m.get4 },
-  ]
+  const gets = [m.get1, m.get2, m.get3, m.get4]
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <div className="text-sm font-semibold text-muted-foreground">{m.appName}</div>
-        <h1 className="text-2xl font-bold leading-tight">{m.onbTitle}</h1>
-        <p className="text-sm text-muted-foreground">{m.onbSub}</p>
-      </div>
+    <div className="flex flex-col gap-8">
+      <div className="relative -mx-5 flex flex-col gap-6 overflow-hidden bg-asphalt px-5 pt-8 pb-7 text-asphalt-foreground">
+        {/* The compass from the home screen, still without an address: same rings, needle at rest. */}
+        <svg aria-hidden viewBox="0 0 200 200" className="pointer-events-none absolute -top-16 -right-20 size-72">
+          {[38, 66, 96].map((r) => (
+            <circle key={r} cx={100} cy={100} r={r} fill="none" className="stroke-asphalt-line" strokeWidth={0.9} />
+          ))}
+          <g transform="rotate(38 100 100)">
+            <polygon points="100,72 93,100 107,100" className="fill-primary" />
+            <polygon points="100,122 93,100 107,100" className="fill-asphalt-foreground" />
+          </g>
+        </svg>
+        <div className="relative flex flex-col gap-3">
+          <p className="font-heading text-xl font-semibold">{m.appName}</p>
+          <h1 className="mt-20 max-w-80 text-[2.75rem] leading-[1.02] text-balance">{m.onbTitle}</h1>
+          <p className="text-asphalt-muted">{m.onbSub}</p>
+        </div>
 
       <form
-        className="flex flex-col gap-3"
+        className="relative flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault()
           void submit()
         }}
       >
-        <div id="address-label" className="text-sm font-medium">
+        <div id="address-label" className="font-semibold">
           {m.addrLabel}
         </div>
-        <Command shouldFilter={false} className="rounded-xl border">
+        <Command shouldFilter={false} className="[&_[data-slot=command-input-wrapper]]:h-13 [&_[data-slot=command-input-wrapper]]:border-0">
           <CommandInput
             ref={inputRef}
             aria-labelledby="address-label"
@@ -111,7 +117,7 @@ export function Onboarding() {
             }}
             placeholder={m.addrPh}
             autoComplete="street-address"
-            className="h-11 text-base"
+            className="h-13 text-[17px]"
           />
           {offered.length ? (
             <CommandList>
@@ -141,7 +147,7 @@ export function Onboarding() {
                     <MapPin aria-hidden />
                     <span className="flex flex-col">
                       <span>{number ? `${s.name} ${number}` : s.name}</span>
-                      {s.label ? <span className="text-xs text-muted-foreground">{s.label}</span> : null}
+                      {streetHint(s.label) ? <span className="text-sm text-muted-foreground">{streetHint(s.label)}</span> : null}
                     </span>
                   </CommandItem>
                 ))}
@@ -150,26 +156,22 @@ export function Onboarding() {
           ) : null}
         </Command>
         {error ? (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="bg-asphalt-foreground px-3 py-2 font-medium text-asphalt">
             {error}
           </p>
         ) : null}
-        <Button type="submit" className="min-h-11" disabled={busy || value.trim().length < 4}>
+        <Button type="submit" className="min-h-13 text-[17px] font-semibold" disabled={busy || value.trim().length < 4}>
           {busy ? <Loader2 aria-hidden className="animate-spin" /> : null}
           {m.addrGo}
         </Button>
       </form>
+      </div>
 
       {/* Without an address: a whole Bezirk (feedback 21.12.2026). No "near you", no Wahlkreis. */}
       <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span aria-hidden className="h-px flex-1 bg-border" />
-          {m.orDistrict}
-          <span aria-hidden className="h-px flex-1 bg-border" />
-        </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="min-h-11 justify-between">
+            <Button variant="outline" className="min-h-12 justify-between text-base font-semibold">
               {m.districtPick}
               <ChevronDown aria-hidden />
             </Button>
@@ -189,24 +191,19 @@ export function Onboarding() {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <p className="text-xs text-muted-foreground">{m.districtHint}</p>
+        <p className="text-[15px] text-muted-foreground">{m.districtHint}</p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{m.youGet}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="flex flex-col gap-3 text-sm">
-            {gets.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-start gap-3">
-                <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                {text}
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-[1.65rem]">{m.youGet}</h2>
+        <ul className="divide-y border-y">
+          {gets.map((text) => (
+            <li key={text} className="py-3 text-[17px] leading-snug">
+              {text}
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <div className="flex gap-5">
         <Link href="/impressum" className="flex min-h-11 items-center text-sm text-muted-foreground underline">

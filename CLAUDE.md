@@ -29,6 +29,14 @@ When you add a rule here, keep it generic: name roles (the repo owner), never pe
 - The build must work without a database: CI builds with no `DATABASE_URL`. Don't query the DB at
   module load or in static pages.
 
+## Design
+
+- Before changing anything people see, read `docs/DESIGN.md` and follow it. Reuse its building blocks
+  (`ScreenHeader`, `ListRow`, `DaysLeft`, `Section` …) and colour tokens; no hex colours in components, no
+  rounded cards, no shadows, no orange text.
+- `tests/design-system.test.ts` enforces the mechanical part. If it fails, change the component, not the test.
+  Changing a rule means changing `docs/DESIGN.md` in the same PR, with the reason, and the repo owner agrees first.
+
 ## Database
 
 - Two databases (Neon branches): production uses `main`; every preview deploy uses the shared

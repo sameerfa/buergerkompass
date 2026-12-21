@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Was in deiner Gegend in Hamburg passiert, einfach erklärt.",
     start_url: "/projekte",
     display: "standalone",
-    background_color: "#F6F1E7",
-    theme_color: "#F6F1E7",
+    background_color: "#F3F5F6",
+    theme_color: "#F3F5F6",
     lang: "de",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },

@@ -6,14 +6,6 @@ import { useRouter } from "next/navigation"
 import { isDistrictOnly } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@workspace/ui/components/card"
 import { LanguageSwitch } from "@/components/language-switch"
 import { ThemeSwitch } from "@/components/theme-switch"
 import { useApp } from "@/components/providers"
@@ -37,74 +29,47 @@ export function ProfilScreen() {
   ]
 
   return (
-    <div className="flex flex-col gap-4">
-      <ScreenHeader title={m.profileTitle} sub={m.profileSub} />
+    <div className="flex flex-col gap-9">
+      <ScreenHeader title={a.label} sub={districtOnly ? m.districtLabel : [a.postcode, a.stadtteil, a.bezirk].filter(Boolean).join(" · ")}>
+        <Button
+          variant="outline"
+          className="mt-4 min-h-11"
+          onClick={() => {
+            setArea(null)
+            router.replace("/start")
+          }}
+        >
+          {m.change}
+        </Button>
+      </ScreenHeader>
 
       <Followed />
 
-      <Card>
-        <CardHeader>
-          <CardDescription>
-            {districtOnly ? m.districtLabel : m.addressLabel}
-          </CardDescription>
-          <CardTitle>{a.label}</CardTitle>
-          {districtOnly ? null : (
-            <CardDescription>
-              {[a.postcode, a.stadtteil, a.bezirk].filter(Boolean).join(" · ")}
-            </CardDescription>
-          )}
-          <CardAction>
-            <Button
-              variant="outline"
-              className="min-h-11"
-              onClick={() => {
-                setArea(null)
-                router.replace("/start")
-              }}
-            >
-              {m.change}
-            </Button>
-          </CardAction>
-        </CardHeader>
-      </Card>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-[1.65rem]">{m.placeTitle}</h2>
+        {districtOnly ? (
+          <p className="text-muted-foreground">{m.districtPlaces}</p>
+        ) : (
+          <dl className="divide-y border-y">
+            {places.map(([k, v]) => (
+              <div key={k} className="flex items-baseline justify-between gap-4 py-2.5">
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="text-right font-semibold">{v || "–"}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{m.placeTitle}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {districtOnly ? (
-            <p className="text-sm text-muted-foreground">{m.districtPlaces}</p>
-          ) : (
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
-              {places.map(([k, v]) => (
-                <div key={k}>
-                  <dt className="text-xs text-muted-foreground">{k}</dt>
-                  <dd className="font-semibold">{v || "–"}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </CardContent>
-      </Card>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-[1.65rem]">{m.language}</h2>
+        <LanguageSwitch lang={lang} label={m.language} />
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{m.language}</CardTitle>
-          <CardAction>
-            <LanguageSwitch lang={lang} label={m.language} />
-          </CardAction>
-        </CardHeader>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{m.appearance}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ThemeSwitch labels={m.theme} />
-        </CardContent>
-      </Card>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-[1.65rem]">{m.appearance}</h2>
+        <ThemeSwitch labels={m.theme} />
+      </section>
 
       <ContactCard />
 

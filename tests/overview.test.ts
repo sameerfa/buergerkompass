@@ -5,7 +5,7 @@ import { test } from "node:test"
 
 import type { ListItem } from "@workspace/shared-kernel"
 
-import { bauPinsOf, overviewOf } from "../apps/web/lib/overview"
+import { nearestOf, overviewOf } from "../apps/web/lib/overview"
 import { nextVisit, VISIT_GAP_MS } from "../apps/web/lib/visit"
 
 const item = (id: string, o: Partial<ListItem> = {}): ListItem =>
@@ -69,11 +69,29 @@ test("politics first: construction as one line, traffic orders bundled", () => {
   assert.equal(o.bauCount, 2)
 })
 
-test("home map: only the nearest placed items, plans marked", () => {
-  const pt = { lat: 53.6, lon: 10 }
-  const bau = [item("bs:far", { point: pt, distanceM: 900 }), item("bs:none", { distanceM: 10 }), item("bp:near", { point: pt, distanceM: 100 })]
-  assert.deepEqual(bauPinsOf(bau), [{ ...pt, plan: true }, { ...pt, plan: false }])
-  assert.equal(bauPinsOf(bau, 1).length, 1)
+test("at your door: open matters nearest first, papers measured to their street, finished work left out", () => {
+  const home = { lat: 53.5558, lon: 9.9436 }
+  const at = (lat: number) => ({ lat, lon: home.lon })
+  const list = [
+    item("bs:far", { step: "umsetzung", point: at(53.565), distanceM: 1000 }),
+    item("bv/motion", { step: "gefordert", date: "2026-03-01", point: at(53.5603) }),
+    item("bp:near", { step: "beratung", ongoing: true, point: at(53.557), distanceM: 100 }),
+    item("bs:done", { step: "fertig", point: at(53.556), distanceM: 20 }),
+    item("bp:inforce", { step: "entschieden", point: at(53.556), distanceM: 20 }),
+    item("bv/old-answer", { step: "fragen", date: "2026-03-01", point: at(53.556) }),
+    item("bv/no-place", { step: "beratung" }),
+    item("bs:other-end-of-town", { step: "umsetzung", point: at(53.65), distanceM: 9600 }),
+  ]
+  const o = nearestOf(list, home, "2026-12-21")
+  assert.deepEqual(o.map((i) => i.id), ["bp:near", "bv/motion", "bs:far"])
+  assert.ok(Math.abs(o[1]!.distanceM! - 500) < 10)
+})
+
+test("at your door: one long street doesn't fill the list; without an address there is none", () => {
+  const point = { lat: 53.557, lon: 9.9436 }
+  const list = ["a", "b", "c"].map((id) => item(id, { step: "beratung", date: "2026-12-01", point }))
+  assert.equal(nearestOf(list, { lat: 53.5558, lon: 9.9436 }, "2026-12-21").length, 2)
+  assert.deepEqual(overviewOf({ items: list, papers: [], nextUp: [], stand: null }, null, "2026-12-21").nearest, [])
 })
 
 test("visits are counted for the one-time feedback card", () => {

@@ -2,12 +2,11 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { Check, ChevronRight, CircleHelp, X } from "lucide-react"
+import { Check, ChevronRight, X } from "lucide-react"
 import { TOPIC_LABEL } from "@workspace/shared-kernel"
 import { estimate, parseSalary } from "@workspace/budget"
 
 import { Button } from "@workspace/ui/components/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { useApp } from "@/components/providers"
 import type { Guess } from "@/lib/guess"
 import { readJson } from "@/lib/use-since"
@@ -56,17 +55,16 @@ export function GuessCard({ guess }: { guess: Guess }) {
   const topic = guess.kind === "motions" ? t(TOPIC_LABEL[guess.topic].short) : ""
 
   return (
-    <Card className="gap-3 py-4">
-      <CardHeader className="px-4">
-        <CardDescription className="flex items-center gap-1.5">
-          <CircleHelp aria-hidden className="size-4" />
+    <section aria-labelledby="guess-title" className="-mx-5 flex flex-col gap-4 border-b bg-card px-5 py-6">
+      <div className="flex flex-col gap-3">
+        <p className="font-heading text-[17px] font-medium text-muted-foreground">
           {m.guessTitle} · {m.guessWeek(String(Number(weekNo)))}
-        </CardDescription>
-        <CardTitle className="leading-snug">{grant ? m.guessQ(guess.year) : m.guessMotionsQ(topic)}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 px-4">
+        </p>
+        <h2 id="guess-title" className="text-[1.8rem] text-balance hyphens-auto">{grant ? m.guessQ(guess.year) : m.guessMotionsQ(topic)}</h2>
+      </div>
+      <div className="flex flex-col gap-4">
         {/* Only what it's about before the guess: the list row and the sheet show the sum. */}
-        <p className="rounded-lg bg-muted px-3 py-2 text-sm">
+        <p className="text-[17px] font-medium">
           {guess.kind === "grant" ? t(guess.item.short) || guess.item.view.title : m.guessMotionsWhere(guess.bezirk)}
         </p>
         <div className="flex flex-col gap-2" role="group" aria-label={m.guessTitle}>
@@ -77,7 +75,7 @@ export function GuessCard({ guess }: { guess: Guess }) {
               <Button
                 key={i}
                 variant={isAnswer ? "default" : "outline"}
-                className="min-h-11 justify-between"
+                className="min-h-12 justify-between text-[17px]"
                 aria-pressed={picked === i}
                 disabled={picked !== null && !isAnswer && !isWrongPick}
                 onClick={() => picked === null && pick(i)}
@@ -89,31 +87,31 @@ export function GuessCard({ guess }: { guess: Guess }) {
           })}
         </div>
         {picked !== null ? (
-          <div className="flex flex-col gap-2 text-sm" aria-live="polite">
+          <div className="flex flex-col gap-2" aria-live="polite">
             <p>
               <span className="font-semibold">{right ? m.guessRight : m.guessWrong}</span> {m.guessReal(fmt(guess.amount))}
             </p>
             {people ? <p className="text-muted-foreground">{m.guessCompare(people.toLocaleString(locale), fmt(salary))}</p> : null}
             {guess.kind === "motions" ? <p className="text-muted-foreground">{m.guessMotionsNote}</p> : null}
             {guess.kind === "grant" ? (
-              <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => openSheet(guess.item.view)}>
+              <Button variant="link" className="min-h-11 self-start px-0" onClick={() => openSheet(guess.item.view)}>
                 {m.guessDetails}
                 <ChevronRight aria-hidden />
               </Button>
             ) : (
-              <Button asChild variant="ghost" className="min-h-11 self-start px-2">
+              <Button asChild variant="link" className="min-h-11 self-start px-0">
                 <Link href={`/projekte?thema=${guess.topic}`}>
                   {m.guessMotionsOpen(topic)}
                   <ChevronRight aria-hidden />
                 </Link>
               </Button>
             )}
-            <p className="text-xs text-muted-foreground">{m.guessNext}</p>
+            <p className="text-sm text-muted-foreground">{m.guessNext}</p>
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">{grant ? m.guessAbout : m.guessMotionsAbout}</p>
+          <p className="text-sm text-muted-foreground">{grant ? m.guessAbout : m.guessMotionsAbout}</p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   )
 }

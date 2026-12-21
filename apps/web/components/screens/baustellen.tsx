@@ -5,17 +5,14 @@ import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { isDistrictOnly } from "@workspace/shared-kernel"
 
-import { Empty, EmptyDescription, EmptyHeader } from "@workspace/ui/components/empty"
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
 import { AreaMap } from "@/components/area-map"
+import { CHIP, TEXT_LINK } from "@/components/chip"
 import { ListRows } from "@/components/list-row"
 import { useApp } from "@/components/providers"
 import { ScreenError, ScreenHeader, ScreenSkeleton, StaleNote, Stand } from "@/components/screen-state"
 import { MAP_PINS, pinsOf, type Baustellen } from "@/lib/baustellen"
 import { areaQuery, useScreen } from "@/lib/use-screen"
-
-const CHIP =
-  "h-10 min-h-11 flex-none gap-1.5 rounded-full border bg-card px-3.5 text-sm data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
 
 /**
  * Baustellen und Bebauungspläne (agreed 19.12.2026): the one place where a map helps, because the
@@ -30,12 +27,14 @@ export function BaustellenScreen() {
   const pins = pinsOf(list)
 
   return (
-    <div className="flex flex-col gap-4">
-      <Link href="/projekte" className="-ml-1 flex min-h-11 items-center gap-1.5 self-start px-1 text-sm text-muted-foreground">
-        <ArrowLeft aria-hidden className="size-4" />
-        {m.tabs.projekte}
-      </Link>
-      <ScreenHeader title={m.bauTitle} sub={m.bauSub} />
+    <div className="flex flex-col gap-5">
+      <div>
+        <ScreenHeader title={m.bauTitle} sub={m.bauSub} />
+        <Link href="/projekte" className={`${TEXT_LINK} mt-2`}>
+          <ArrowLeft aria-hidden className="size-4" />
+          {m.tabs.projekte}
+        </Link>
+      </div>
       {stale ? <StaleNote /> : null}
       {error && !data ? <ScreenError onRetry={reload} /> : null}
       {loading && !data ? <ScreenSkeleton /> : null}
@@ -54,15 +53,11 @@ export function BaustellenScreen() {
           {list.length ? (
             <>
               {pins.length ? <AreaMap items={pins} home={{ lat: a.lat, lon: a.lon }} showHome={!isDistrictOnly(a)} zoom={isDistrictOnly(a) ? 11.5 : undefined} /> : null}
-              {list.filter((i) => i.point).length > MAP_PINS ? <p className="-mt-2 text-xs text-muted-foreground">{m.bauMapNearest(MAP_PINS)}</p> : null}
+              {list.filter((i) => i.point).length > MAP_PINS ? <p className="-mt-2 text-sm text-muted-foreground">{m.bauMapNearest(MAP_PINS)}</p> : null}
               <ListRows items={list} />
             </>
           ) : (
-            <Empty className="border">
-              <EmptyHeader>
-                <EmptyDescription>{tab === "works" ? m.bauNoWorks : m.bauNoPlans}</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <p className="text-muted-foreground">{tab === "works" ? m.bauNoWorks : m.bauNoPlans}</p>
           )}
           <Stand iso={data.stand} />
         </>

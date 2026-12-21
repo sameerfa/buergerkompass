@@ -32,7 +32,7 @@ export default async function Page() {
         ))}
       </>
     ) : (
-      <p className="rounded-xl border border-dashed p-3 text-muted-foreground">
+      <p className="border border-dashed p-3 text-muted-foreground">
         Angaben folgen. / Details to follow.
       </p>
     )
@@ -68,7 +68,7 @@ export default async function Page() {
   )
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-md flex-col gap-4 px-4 py-6 text-[15px] leading-relaxed">
+    <main className="mx-auto flex min-h-svh max-w-md flex-col gap-4 px-5 py-6 leading-relaxed">
       <Button asChild variant="outline" className="min-h-11 self-start">
         <Link href="/">
           <ArrowLeft aria-hidden />
@@ -77,14 +77,14 @@ export default async function Page() {
       </Button>
 
       <article lang="de" className="flex flex-col gap-3">
-        <h1 className="text-2xl">Impressum</h1>
-        <h2 className="mt-2 text-lg">Angaben gemäß § 5 DDG</h2>
+        <h1 className="text-[2.375rem]">Impressum</h1>
+        <h2 className="mt-4 text-2xl">Angaben gemäß § 5 DDG</h2>
         <Provider />
-        <h2 className="mt-2 text-lg">Kontakt</h2>
+        <h2 className="mt-4 text-2xl">Kontakt</h2>
         <Contact mail="E-Mail" phone="Telefon" />
-        <h2 className="mt-2 text-lg">Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
+        <h2 className="mt-4 text-2xl">Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
         <Editors lang="de" missing="Angaben folgen." />
-        <h2 className="mt-2 text-lg">Über die Inhalte</h2>
+        <h2 className="mt-4 text-2xl">Über die Inhalte</h2>
         <p>
           Der Bürgerkompass ist ein unabhängiges, nicht kommerzielles Projekt in der Testphase. Er ist kein Angebot der Freien und Hansestadt Hamburg und
           keiner Partei. Die Inhalte stammen aus öffentlichen Quellen, etwa der Bürgerschaft, den Bezirksversammlungen und den offenen Daten der Stadt.
@@ -94,12 +94,12 @@ export default async function Page() {
           Kurzfassungen, die als „automatisch zusammengefasst“ markiert sind, schreibt eine KI aus den Originaltexten. Sie können Fehler enthalten.
           Wenn dir einer auffällt, schreib uns bitte.
         </p>
-        <h2 className="mt-2 text-lg">Haftung für Links</h2>
+        <h2 className="mt-4 text-2xl">Haftung für Links</h2>
         <p>
           Wir verlinken auf Seiten Dritter, auf deren Inhalte wir keinen Einfluss haben. Für sie ist der jeweilige Anbieter verantwortlich. Wird uns
           ein rechtswidriger Inhalt bekannt, entfernen wir den Link.
         </p>
-        <h2 className="mt-2 text-lg">Datenschutz</h2>
+        <h2 className="mt-4 text-2xl">Datenschutz</h2>
         <p>
           Was die App mit Daten macht, steht in der{" "}
           <Link href="/datenschutz" className="underline underline-offset-2">
@@ -112,15 +112,15 @@ export default async function Page() {
       <hr className="my-4" />
 
       <article lang="en" className="flex flex-col gap-3">
-        <h1 className="text-2xl">Legal notice</h1>
+        <h1 className="text-[2.375rem]">Legal notice</h1>
         <p className="text-sm text-muted-foreground">English translation for convenience. The German version is legally binding.</p>
-        <h2 className="mt-2 text-lg">Information pursuant to § 5 DDG</h2>
+        <h2 className="mt-4 text-2xl">Information pursuant to § 5 DDG</h2>
         <Provider />
-        <h2 className="mt-2 text-lg">Contact</h2>
+        <h2 className="mt-4 text-2xl">Contact</h2>
         <Contact mail="Email" phone="Phone" />
-        <h2 className="mt-2 text-lg">Responsible for content pursuant to § 18 (2) MStV</h2>
+        <h2 className="mt-4 text-2xl">Responsible for content pursuant to § 18 (2) MStV</h2>
         <Editors lang="en" missing="Details to follow." />
-        <h2 className="mt-2 text-lg">About the content</h2>
+        <h2 className="mt-4 text-2xl">About the content</h2>
         <p>
           Bürgerkompass is an independent, non-commercial project in its test phase. It is not a service of the Free and Hanseatic City of Hamburg or of
           any party. The content comes from public sources such as the Hamburg Parliament, the district councils and the city’s open data. Every item
@@ -130,12 +130,12 @@ export default async function Page() {
           Summaries marked “automatically summarised” are written by AI from the original texts. They may contain errors. If you spot one, please
           write to us.
         </p>
-        <h2 className="mt-2 text-lg">Liability for links</h2>
+        <h2 className="mt-4 text-2xl">Liability for links</h2>
         <p>
           We link to third-party pages whose content we do not control; their providers are responsible for it. If we learn of unlawful content, we
           remove the link.
         </p>
-        <h2 className="mt-2 text-lg">Privacy</h2>
+        <h2 className="mt-4 text-2xl">Privacy</h2>
         <p>
           What the app does with data is described in the{" "}
           <Link href="/datenschutz" className="underline underline-offset-2">

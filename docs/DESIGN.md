@@ -1,0 +1,86 @@
+# Design system
+
+How Bürgerkompass looks and why. Read this before you touch anything people see. `tests/design-system.test.ts`
+checks the mechanical rules on every PR; the rest is on you.
+
+## The idea
+
+**A compass and road signs.** The app answers one question: what is going on at my door? So the thing that
+matters most is always a big figure (how far, how many days, how much money), and the look comes from the street:
+asphalt, white, roadwork orange, condensed sign lettering. It is flat, square and direct.
+
+It must never look like a generic AI-made page again. That means: no cream backgrounds, no serif headlines, no
+rounded cards with an icon tile in a pastel box, no pills, no shadows, no gradients.
+
+It must also never look like a party. Red, green, blue, yellow, black-and-gold and purple all belong to someone in
+Hamburg. Orange belongs to nobody in this app. Parties never get their colour, a bar or a rank; they get a figure.
+
+## Colour
+
+Defined once in `packages/ui/src/styles/globals.css`, light and dark. Use the Tailwind token, never a hex value.
+
+- `background`, `card`, `foreground`, `muted-foreground`, `border`: cool greys, white, near-black.
+- `asphalt` (with `asphalt-foreground`, `-muted`, `-line`): the dark field. Same in both modes. For "around you":
+  home header with the compass, start screen, quiz, "what it means for you" in the sheet.
+- `primary`: roadwork orange, `#ff6b1a`. Only as a **fill with dark text on it** (`text-primary-foreground`).
+  Never as a text or link colour: it has 2.9:1 on white. It means "this one" or "act now": the needle and its place,
+  the first deadline, the open budget block, the one main button, a "new" mark. If a screen has three orange things, two are wrong.
+- `stack-1` … `stack-5`: only for the blocks on Steuergeld.
+- `stage-*-dot`: only for map markers. Planned is a square, so colour is never the only signal.
+
+## Type
+
+Barlow for text (`font-sans`), Barlow Condensed 600 for headings, figures, chips and tabs (`font-heading`).
+Files are in `apps/web/app/fonts`, loaded with `next/font/local`.
+
+- Screen title 38 px (`text-[2.375rem]`, from `ScreenHeader`), section title 26 px (`text-[1.65rem]`).
+- Lead figure 27 px, days left 56 px. Figures use `tabular-nums`.
+- Row title 17 px semibold, line under it 15 px, body 16 to 17 px. Nothing under 14 px.
+- German words are long: titles get `hyphens-auto`, headings `text-balance`.
+- Sentence case. No all-caps labels, no letter-spacing.
+
+## Shape and space
+
+- Corners are square (`--radius` is 2 px, for controls). `rounded-full` only for real circles: map markers, timeline dots.
+- No shadows. Things are separated by a hairline (`border-b`) or by a full-width field of colour, not by a box.
+- Page padding is 20 px (`px-5`). Rows, fields and chip rows run to the screen edge with `-mx-5` and pad themselves with `px-5`.
+- 36 px between sections (`gap-9`), 12 px inside one (`gap-3`).
+- Everything you tap is at least 44 px high (`min-h-11`).
+
+## Building blocks
+
+Use these before you write anything new. All in `apps/web/components`.
+
+- `ScreenHeader`: top of every screen. `field="asphalt"` for what is around you, `field="orange"` for what you can act on, else plain.
+- `ListRow`, `ListRows`, `MoreRows`, `InfiniteRows`: every list. The lead figure on the left comes from `lib/lead.ts`:
+  distance, amount, party or date. What the figure says is not repeated in the line below. Rows have no icon and no chevron.
+- `Section`: a titled block; longer explanations go in `hint`.
+- `DaysLeft`: anything with a deadline. Lists of these are sorted with `soonestFirst` (`lib/days-left.ts`).
+- `Compass`: the one drawing of our own. Direction and distance are real, and worked out on the phone. Don't use it as decoration
+  (the start screen shows it without an address, on purpose).
+- `BudgetStack`: block height is the share of the money.
+- `TEXT_LINK`, `CHIP`, `CHIP_ROW` in `chip.ts`: underlined text actions and filter chips.
+- `StatusBadge`: rare. `tone="act"` only for something new.
+- `MapGuard`: around every map. Without WebGL a map throws; the screen has to survive that.
+- Buttons, inputs, drawer, menus: the shadcn components in `packages/ui`, styled by the tokens. Don't handwrite controls.
+  One filled button per view; everything else is `outline` or a text link.
+
+Icons are for controls (close, back, menu, external link), not for decorating rows, headings or topics.
+
+## Order and words
+
+- Sort by what matters to the reader: nearest first, soonest deadline first, their own share before the city's total.
+- Titles in plain words, never only a file number or plan code when there is a plain title.
+- All text lives in `lib/messages.ts`, German and English, du-form, short.
+
+## Accessibility
+
+- Text contrast at least 4.5:1, controls 3:1. Check both modes.
+- Colour is never the only signal.
+- Visible focus: `focus-visible:ring-[3px]`, inside full-width rows with `ring-inset`.
+- Motion only explains something (the needle turning) and stops with `prefers-reduced-motion`.
+
+## Before you open a PR
+
+Look at the screen at 320, 390 and 1280 px wide, in light and dark, in German and English, with an address and with
+only a Bezirk picked. If you change a rule here, change this file in the same PR and say why.
