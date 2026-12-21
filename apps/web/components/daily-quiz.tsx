@@ -74,28 +74,28 @@ export function DailyQuiz() {
   const right = questions.filter((x) => p.picks[x.id] === x.correct).length
 
   return (
-    <section aria-labelledby="quiz-title" className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+    <section aria-labelledby="quiz-title" className="-mx-5 flex flex-col gap-4 bg-asphalt px-5 py-6 text-asphalt-foreground">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-semibold tracking-wider text-primary uppercase">
+        <span className="font-heading text-[17px] font-medium text-asphalt-muted">
           {done ? m.quizTitle : m.quizProgress(p.at + 1, questions.length)}
         </span>
         <span aria-hidden className="flex gap-1">
           {questions.map((x, i) => (
-            <span key={x.id} className={cn("size-2 rounded-full", i < p.at || (i === p.at && answered) ? "bg-foreground" : "bg-border")} />
+            <span key={x.id} className={cn("h-1.5 w-5", i < p.at || (i === p.at && answered) ? "bg-primary" : "bg-asphalt-line")} />
           ))}
         </span>
       </div>
 
       {done ? (
         <>
-          <h2 id="quiz-title" className="text-xl leading-snug">
+          <h2 id="quiz-title" className="text-[1.8rem] text-balance hyphens-auto">
             {m.quizDone(right, questions.length)}
           </h2>
-          <p className="text-sm text-muted-foreground">{m.quizTomorrow}</p>
+          <p className="text-asphalt-muted">{m.quizTomorrow}</p>
         </>
       ) : (
         <>
-          <h2 id="quiz-title" className="text-xl leading-snug">
+          <h2 id="quiz-title" className="text-[1.8rem] text-balance hyphens-auto">
             {q.q}
           </h2>
           <div className="flex flex-col gap-2">
@@ -110,10 +110,10 @@ export function DailyQuiz() {
                   aria-pressed={isPicked}
                   onClick={() => answer(q.id, i)}
                   className={cn(
-                    "min-h-12 rounded-xl border px-3.5 py-2.5 text-left text-[15px] transition-colors disabled:cursor-default",
-                    !answered && "hover:bg-secondary",
-                    answered && isRight && "border-foreground bg-foreground font-semibold text-background",
-                    answered && isPicked && !isRight && "border-primary text-primary line-through"
+                    "min-h-12 border border-asphalt-line px-4 py-3 text-left text-[17px] font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-asphalt-foreground disabled:cursor-default",
+                    !answered && "hover:border-asphalt-foreground",
+                    answered && isRight && "border-asphalt-foreground bg-asphalt-foreground font-semibold text-asphalt",
+                    answered && isPicked && !isRight && "text-asphalt-muted line-through"
                   )}
                 >
                   {o}
@@ -125,32 +125,32 @@ export function DailyQuiz() {
           {answered ? (
             <div aria-live="polite" className="flex flex-col gap-2">
               {typeof pct[q.id] === "number" ? (
-                <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground">
-                  <span aria-hidden className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-border">
-                    <span className="rounded-full bg-foreground" style={{ width: `${pct[q.id]}%` }} />
+                <div className="flex items-center gap-2.5 text-[15px] text-asphalt-muted">
+                  <span aria-hidden className="flex h-1.5 flex-1 bg-asphalt-line">
+                    <span className="bg-asphalt-foreground" style={{ width: `${pct[q.id]}%` }} />
                   </span>
                   {m.quizShare(pct[q.id] as number)}
                 </div>
               ) : null}
-              <p className="text-sm leading-relaxed">
+              <p className="leading-relaxed">
                 <strong>{picked === q.correct ? m.quizRight : m.quizWrong}</strong> {q.explain}
               </p>
               <div className="flex items-center justify-between gap-3">
                 <button
                   type="button"
                   onClick={() => openSource({ domain: "participation", id: `quiz:${q.id}` }, q.source.label)}
-                  className="flex min-h-11 items-center gap-1 text-left text-sm text-muted-foreground underline"
+                  className="flex min-h-11 items-center gap-1 text-left text-[15px] text-asphalt-muted underline"
                 >
                   {m.quizMore(q.source.label)}
                   <FileText aria-hidden className="size-3.5" />
                 </button>
-                <Button className="min-h-11 rounded-full" onClick={() => save({ ...p, at: p.at + 1 })}>
+                <Button className="min-h-11" onClick={() => save({ ...p, at: p.at + 1 })}>
                   {p.at + 1 < questions.length ? m.quizNext : m.quizFinish}
                 </Button>
               </div>
             </div>
           ) : null}
-          {!q.reviewed ? <p className="text-xs text-muted-foreground">{m.quizUnreviewed}</p> : null}
+          {!q.reviewed ? <p className="text-sm text-asphalt-muted">{m.quizUnreviewed}</p> : null}
         </>
       )}
     </section>

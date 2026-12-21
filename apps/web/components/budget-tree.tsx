@@ -27,6 +27,72 @@ function useFmt(): Fmt {
   )
 }
 
+/** Blocks with their own height; the other areas share the last one. */
+const BLOCKS = 5
+/** The whole stack, and the least a block needs to be tapped (px). */
+const STACK_H = 620
+const BLOCK_MIN = 52
+const BLOCK_CLASS = [
+  "bg-stack-1 text-stack-1-foreground",
+  "bg-stack-2 text-stack-2-foreground",
+  "bg-stack-3 text-stack-3-foreground",
+  "bg-stack-4 text-stack-4-foreground",
+  "bg-stack-5 text-stack-5-foreground",
+]
+
+/**
+ * Your money as one stack: each block is as high as its share. The opened block (at first the biggest) is orange;
+ * a tap unfolds what is inside, down to the Produktgruppe. `notes` adds a line to a block, by group id.
+ */
+export function BudgetStack({ nodes, perMio, notes = {} }: { nodes: BudgetNode[]; perMio: number; notes?: Record<string, string> }) {
+  const { m, t } = useApp()
+  const f = useFmt()
+  const [open, setOpen] = React.useState<string | null>(null)
+  const total = nodes.reduce((s, n) => s + n.net, 0) || 1
+  const top = nodes.slice(0, BLOCKS)
+  const rest = nodes.slice(BLOCKS)
+  const restNet = rest.reduce((s, n) => s + n.net, 0)
+  const blocks = [
+    ...top.map((n) => ({ id: n.id, name: t(n.name), net: n.net, node: n as BudgetNode | null })),
+    ...(rest.length ? [{ id: "rest", name: m.moreAreas(rest.length), net: restNet, node: null }] : []),
+  ]
+  const lit = open ?? blocks[0]?.id
+  // The lit block is orange; the others keep dark to light, so neighbours always differ.
+  let shade = 0
+
+  return (
+    <ul className="-mx-5">
+      {blocks.map((b) => {
+        const on = b.id === lit
+        const cls = on ? "bg-primary text-primary-foreground" : BLOCK_CLASS[Math.min(shade++, BLOCK_CLASS.length - 1)]!
+        return (
+          <li key={b.id}>
+            <Collapsible open={open === b.id} onOpenChange={(o) => setOpen(o ? b.id : null)}>
+              <CollapsibleTrigger
+                style={{ minHeight: Math.max(BLOCK_MIN, Math.round((b.net / total) * STACK_H)) }}
+                className={`flex w-full items-start justify-between gap-4 px-5 py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-current focus-visible:ring-inset ${cls}`}
+              >
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-[17px] leading-snug font-medium hyphens-auto">{b.name}</span>
+                  {notes[b.id] ? <span className="mt-0.5 text-[15px] leading-snug">{notes[b.id]}</span> : null}
+                </span>
+                <span className="shrink-0 font-heading text-[1.7rem] leading-none font-semibold tabular-nums">{f.eur(b.net * perMio)}</span>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="border-b bg-card px-5 py-3">
+                <p className="pb-1 text-[15px] text-muted-foreground">
+                  {m.cityTotal(f.mio(b.net))}
+                  {b.node && b.node.income >= 0.5 ? ` · ${m.hhCalc(f.mio(b.node.costs), f.mio(b.node.income), f.mio(b.node.net))}` : ""}
+                </p>
+                {open === b.id ? <BudgetTree nodes={b.node ? (b.node.children ?? []) : rest} perMio={perMio} /> : null}
+              </CollapsibleContent>
+            </Collapsible>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 /**
  * Net budget, one level at a time: tap a row to open the next level, down to the Produktgruppe.
  * `perMio` turns Mio. € into "your share" in € (Hamburg's part of your income tax / total net budget).
@@ -51,22 +117,22 @@ function BudgetRow({ node, max, perMio }: { node: BudgetNode; max: number; perMi
   return (
     <li className="border-b last:border-b-0">
       <Collapsible open={open} onOpenChange={setOpen}>
-        <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 py-2.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 py-2.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
           <ChevronRight aria-hidden className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} />
-          <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-sm leading-snug">{name}</span>
-            <Progress value={Math.max(1, (node.net / max) * 100)} aria-label={name} className="h-1" />
+          <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <span className="leading-snug hyphens-auto">{name}</span>
+            <Progress value={Math.max(1, (node.net / max) * 100)} aria-label={name} className="h-1 rounded-none bg-border [&>*]:bg-foreground" />
           </span>
-          <span className="flex shrink-0 flex-col items-end text-sm tabular-nums">
-            <span className="font-semibold">{f.mio(node.net)}</span>
-            <span className="text-xs text-muted-foreground">{f.eur(node.net * perMio)}</span>
+          <span className="flex shrink-0 flex-col items-end tabular-nums">
+            <span className="font-heading text-xl leading-none font-semibold">{f.eur(node.net * perMio)}</span>
+            <span className="text-sm text-muted-foreground">{f.mio(node.net)}</span>
           </span>
         </CollapsibleTrigger>
         <CollapsibleContent className="pb-2 pl-6">
           {node.income >= 0.5 ? (
-            <p className="mb-1 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">{m.hhCalc(f.mio(node.costs), f.mio(node.income), f.mio(node.net))}</p>
+            <p className="mb-1 text-sm text-muted-foreground">{m.hhCalc(f.mio(node.costs), f.mio(node.income), f.mio(node.net))}</p>
           ) : !node.children ? (
-            <p className="mb-1 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">{m.hhAllTax}</p>
+            <p className="mb-1 text-sm text-muted-foreground">{m.hhAllTax}</p>
           ) : null}
           {open && node.children ? <BudgetTree nodes={node.children} perMio={perMio} /> : null}
         </CollapsibleContent>
@@ -84,22 +150,22 @@ export function BudgetSurplus({ items }: { items: SurplusItem[] }) {
   const sum = items.reduce((s, x) => s + x.income - x.costs, 0)
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="rounded-xl border px-3">
+    <Collapsible open={open} onOpenChange={setOpen} className="border-y">
       <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 py-2.5 text-left">
         <ChevronRight aria-hidden className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm font-semibold">{m.hhSurplus}</span>
-          <span className="text-xs text-muted-foreground">{m.hhSurplusSub(items.length)}</span>
+          <span className="font-semibold">{m.hhSurplus}</span>
+          <span className="text-sm text-muted-foreground">{m.hhSurplusSub(items.length)}</span>
         </span>
-        <span className="text-sm font-semibold tabular-nums">+{f.mio(sum)}</span>
+        <span className="font-heading text-xl font-semibold tabular-nums">+{f.mio(sum)}</span>
       </CollapsibleTrigger>
       <CollapsibleContent>
         <ul className="flex flex-col pb-2">
           {items.map((x) => (
-            <li key={`${x.name}-${x.costs}`} className="flex items-start justify-between gap-3 border-t py-2 text-sm">
+            <li key={`${x.name}-${x.costs}`} className="flex items-start justify-between gap-3 border-t py-2 text-[15px]">
               <span className="min-w-0">
                 {x.name}
-                <span className="block text-xs text-muted-foreground">
+                <span className="block text-sm text-muted-foreground">
                   {t(x.area)} · {m.hhCostsIncome(f.mio(x.costs), f.mio(x.income))}
                 </span>
               </span>

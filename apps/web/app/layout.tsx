@@ -8,33 +8,27 @@ import { AppProviders } from "@/components/providers"
 import { ThemeProvider } from "@/components/theme-provider"
 import { getLang } from "@/lib/i18n"
 
-// Theme fonts (design E): Fraunces for headings, IBM Plex Sans for text, Plex Mono for file numbers and amounts.
+// Barlow for text, Barlow Condensed for headings, figures and labels: the lettering of road signs (docs/DESIGN.md).
 // The files live in ./fonts (latin subset from Fontsource, OFL). Not next/font/google: that downloads
 // from Google at build time, and when the download fails the whole deploy fails (it did, twice).
 const display = localFont({
   src: [
-    { path: "./fonts/fraunces-latin-500-normal.woff2", weight: "500", style: "normal" },
-    { path: "./fonts/fraunces-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/barlow-condensed-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/barlow-condensed-latin-600-normal.woff2", weight: "600", style: "normal" },
   ],
   variable: "--font-display",
   display: "swap",
-  fallback: ["Georgia", "serif"],
+  fallback: ["Arial Narrow", "system-ui", "sans-serif"],
 })
 const sans = localFont({
   src: [
-    { path: "./fonts/ibm-plex-sans-latin-400-normal.woff2", weight: "400", style: "normal" },
-    { path: "./fonts/ibm-plex-sans-latin-500-normal.woff2", weight: "500", style: "normal" },
-    { path: "./fonts/ibm-plex-sans-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/barlow-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/barlow-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/barlow-latin-600-normal.woff2", weight: "600", style: "normal" },
   ],
   variable: "--font-body",
   display: "swap",
   fallback: ["system-ui", "sans-serif"],
-})
-const mono = localFont({
-  src: [{ path: "./fonts/ibm-plex-mono-latin-500-normal.woff2", weight: "500", style: "normal" }],
-  variable: "--font-code",
-  display: "swap",
-  fallback: ["ui-monospace", "monospace"],
 })
 
 export const metadata: Metadata = {
@@ -46,8 +40,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f1e7" },
-    { media: "(prefers-color-scheme: dark)", color: "#1a1713" },
+    { media: "(prefers-color-scheme: light)", color: "#f3f5f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#14181b" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -61,7 +55,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html
       lang={lang}
       suppressHydrationWarning
-      className={`${display.variable} ${sans.variable} ${mono.variable} font-sans antialiased`}
+      className={`${display.variable} ${sans.variable} font-sans antialiased`}
     >
       <body>
         <ThemeProvider>

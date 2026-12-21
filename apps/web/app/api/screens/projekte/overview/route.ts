@@ -16,6 +16,6 @@ export async function GET(req: Request) {
     const since = raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null
     const a = readArea(url)
     const d = await loadProjekteShared(a)
-    return cached(slimOverview(overviewOf(d, since, todayIso()), a.scope), d.stand ? undefined : 0)
+    return cached(slimOverview(overviewOf(d, since, todayIso(), a.street ? a : null), a.scope), d.stand ? undefined : 0)
   })
 }

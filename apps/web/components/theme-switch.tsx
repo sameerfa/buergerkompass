@@ -5,6 +5,7 @@ import { Monitor, Moon, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
+import { CHIP } from "@/components/chip"
 
 export function ThemeSwitch({ labels }: { labels: { light: string; dark: string; system: string; title: string } }) {
   const { theme, setTheme } = useTheme()
@@ -26,7 +27,7 @@ export function ThemeSwitch({ labels }: { labels: { light: string; dark: string;
       onValueChange={(v) => v && setTheme(v)}
     >
       {options.map(({ value, icon: Icon, label }) => (
-        <ToggleGroupItem key={value} value={value} className="min-h-11 gap-1.5 px-3">
+        <ToggleGroupItem key={value} value={value} className={CHIP}>
           <Icon aria-hidden />
           {label}
         </ToggleGroupItem>

@@ -295,7 +295,7 @@ export default async function Page() {
 
   const Section = ({ b }: { b: Block }) => (
     <section className="flex flex-col gap-2">
-      <h2 className="mt-3 text-lg">{b.h}</h2>
+      <h2 className="mt-4 text-2xl">{b.h}</h2>
       {b.p.map((t) => (
         <p key={t.slice(0, 48)}>{t}</p>
       ))}
@@ -304,11 +304,11 @@ export default async function Page() {
 
   const Lang = ({ lang }: { lang: Lang }) => (
     <article lang={lang} className="flex flex-col gap-3">
-      <h1 className="text-2xl">{lang === "de" ? "Datenschutzerklärung" : "Privacy policy"}</h1>
+      <h1 className="text-[2.375rem]">{lang === "de" ? "Datenschutzerklärung" : "Privacy policy"}</h1>
       {lang === "en" ? <p className="text-sm text-muted-foreground">English translation for convenience. The German version is legally binding.</p> : null}
 
       <section className="flex flex-col gap-2">
-        <h2 className="mt-3 text-lg">{lang === "de" ? "1. Verantwortliche" : "1. Controllers"}</h2>
+        <h2 className="mt-4 text-2xl">{lang === "de" ? "1. Verantwortliche" : "1. Controllers"}</h2>
         <p>{lang === "de" ? "Verantwortlich für die Datenverarbeitung im Sinne von Art. 4 Nr. 7 DSGVO sind:" : "The controllers within the meaning of Art. 4(7) GDPR are:"}</p>
         {done ? (
           IMPRINT.providers.map((p) => (
@@ -336,10 +336,10 @@ export default async function Page() {
         <Section key={b.h} b={b} />
       ))}
 
-      <h2 className="mt-3 text-lg">{lang === "de" ? "3. Verarbeitungen im Einzelnen" : "3. Processing in detail"}</h2>
+      <h2 className="mt-4 text-2xl">{lang === "de" ? "3. Verarbeitungen im Einzelnen" : "3. Processing in detail"}</h2>
       {ACTIVITIES[lang].map((a) => (
         <section key={a.h} className="flex flex-col gap-2">
-          <h3 className="mt-1 text-base font-semibold">{a.h}</h3>
+          <h3 className="mt-2 text-xl">{a.h}</h3>
           <dl className="flex flex-col gap-2">
             {a.rows.map(([k, v]) => (
               <div key={k}>
@@ -360,7 +360,7 @@ export default async function Page() {
   )
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-md flex-col gap-4 px-4 py-6 text-[15px] leading-relaxed">
+    <main className="mx-auto flex min-h-svh max-w-md flex-col gap-4 px-5 py-6 leading-relaxed">
       <Button asChild variant="outline" className="min-h-11 self-start">
         <Link href="/">
           <ArrowLeft aria-hidden />

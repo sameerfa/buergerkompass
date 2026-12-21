@@ -1,14 +1,12 @@
 "use client"
 
 import * as React from "react"
-import { Bug, CircleHelp, Handshake, Lightbulb, X } from "lucide-react"
+import { Bug, Lightbulb, X } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 import { useApp } from "@/components/providers"
 import { CONTACT_EMAIL, FEEDBACK_CARD_VISIT, mailto, type ContactKind } from "@/lib/contact"
 import { readJson } from "@/lib/use-since"
-
-const ICON: Record<ContactKind, typeof Bug> = { frage: CircleHelp, idee: Lightbulb, fehler: Bug, kooperation: Handshake }
 
 /** Profil: "Feedback und Kontakt", four ways in, each a ready e-mail. */
 export function ContactCard() {
@@ -17,27 +15,23 @@ export function ContactCard() {
   const page = typeof window === "undefined" ? null : `Seite: ${window.location.pathname}`
   const kinds: ContactKind[] = ["frage", "idee", "fehler", "kooperation"]
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+    <section className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl">{m.contactTitle}</h2>
-        <p className="text-sm text-muted-foreground">{m.contactSub}</p>
+        <h2 className="text-[1.65rem]">{m.contactTitle}</h2>
+        <p className="text-muted-foreground">{m.contactSub}</p>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        {kinds.map((k) => {
-          const Icon = ICON[k]
-          return (
+      <div className="-mx-5 border-t">
+        {kinds.map((k) => (
             <a
               key={k}
               href={mailto(k, k === "fehler" ? [where, page] : [])}
-              className="flex min-h-14 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="flex min-h-13 items-center gap-3 border-b px-5 py-3 text-[17px] font-semibold outline-none hover:bg-card focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset"
             >
-              <Icon aria-hidden className="size-5 shrink-0 text-primary" strokeWidth={1.75} />
               {m.contactKind[k]}
             </a>
-          )
-        })}
+        ))}
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-[15px] text-muted-foreground">
         {m.contactMail} <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-2">{CONTACT_EMAIL}</a>
       </p>
     </section>
@@ -74,13 +68,13 @@ export function FeedbackCard({ visit }: { visit: number }) {
     setClosed(true)
   }
   return (
-    <section className="relative flex flex-col gap-2 rounded-2xl border border-foreground/80 p-4 pr-12">
-      <Button variant="ghost" size="icon" className="absolute top-1.5 right-1.5 size-11 rounded-full" aria-label={m.sheetClose} onClick={close}>
+    <section className="relative -mx-5 flex flex-col gap-2 bg-secondary px-5 py-5 pr-14">
+      <Button variant="ghost" size="icon" className="absolute top-1.5 right-1.5 size-11" aria-label={m.sheetClose} onClick={close}>
         <X aria-hidden />
       </Button>
-      <h2 className="font-heading text-lg leading-snug">{m.feedbackCardTitle}</h2>
-      <p className="text-sm text-muted-foreground">{m.feedbackCardText}</p>
-      <Button asChild className="mt-1 min-h-11 self-start rounded-full" onClick={close}>
+      <h2 className="text-[1.65rem] text-balance">{m.feedbackCardTitle}</h2>
+      <p>{m.feedbackCardText}</p>
+      <Button asChild className="mt-1 min-h-11 self-start" onClick={close}>
         <a href={mailto("idee")}>
           <Lightbulb aria-hidden />
           {m.feedbackCardButton}

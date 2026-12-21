@@ -1,87 +1,83 @@
 "use client"
 
 import * as React from "react"
-import { ChevronRight, Info, MapPinOff } from "lucide-react"
-import type { ListItem } from "@workspace/shared-kernel"
+import { Info } from "lucide-react"
+import { todayIso, type ListItem } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@workspace/ui/components/item"
-import { ItemIcon } from "@/components/item-icon"
+import { cn } from "@workspace/ui/lib/utils"
 import { useApp } from "@/components/providers"
-import { StatusBadge } from "@/components/status-badge"
+import { TEXT_LINK } from "@/components/chip"
+import { leadOf, type Lead } from "@/lib/lead"
 
-function initials(name: string): string {
-  const parts = name.replace(/^((Dr|Prof)\.\s+)+/, "").split(/\s+/).filter(Boolean)
-  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "")).toUpperCase()
-}
-
-/**
- * One row, scannable at a glance: stage icon, short title, one line of facts, status.
- * The plain-language summary lives in the bottom sheet, one tap away.
- * `mapTag`: on screens with a map, rows without a location say so, so a missing pin is never a mystery.
- */
-export function ListRow({ item, mapTag = false }: { item: ListItem; mapTag?: boolean }) {
-  const { t, m, openSheet } = useApp()
-  const v = item.view
-  const offMap = mapTag && !item.point
-
+/** The big figure in front of a row: "400 m", "18. Dez.", "SPD". Long ones step down a size so they stay in the column. */
+export function LeadFigure({ lead }: { lead: Lead | null }) {
+  if (!lead) return <span />
   return (
-    <Item asChild variant="outline" size="sm" className="bg-card">
-      <button
-        type="button"
-        className="min-h-14 w-full text-left"
-        onClick={() => openSheet({ ...v, stage: v.stage ?? item.stage, topics: v.topics ?? item.topics, step: v.step ?? item.step })}
-      >
-        <ItemMedia>
-          {v.ref.domain === "representation" ? (
-            // People get initials, never a photo.
-            <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground">
-              {initials(v.title)}
-            </span>
-          ) : (
-            <ItemIcon topic={item.topics?.[0]} stage={item.stage} domain={v.ref.domain} />
-          )}
-        </ItemMedia>
-        <ItemContent className="min-w-0 gap-1">
-          <ItemTitle className="line-clamp-2 w-auto leading-snug">{t(item.short) || v.title}</ItemTitle>
-          {item.sub ? <ItemDescription className="line-clamp-1">{t(item.sub)}</ItemDescription> : null}
-          {/* Papers say who and what in the sub-line already; their type badge would repeat it. */}
-          {(v.status && !["decisions", "parliament"].includes(v.ref.domain)) || v.badges?.length || offMap ? (
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {v.status && !["decisions", "parliament"].includes(v.ref.domain) ? (
-                <StatusBadge tone={item.stage && item.stage !== "underway" ? item.stage : v.status.tone}>{t(v.status.label)}</StatusBadge>
-              ) : null}
-              {v.badges?.includes("near") ? <StatusBadge tone="near">{m.nearBadge}</StatusBadge> : null}
-              {v.badges?.includes("grant") ? <StatusBadge tone="grant">{m.grantBadge}</StatusBadge> : null}
-              {offMap ? (
-                <StatusBadge tone="near">
-                  <MapPinOff aria-hidden className="size-3" />
-                  {m.offMapBadge}
-                </StatusBadge>
-              ) : null}
-            </div>
-          ) : null}
-        </ItemContent>
-        <ItemActions className="self-center">
-          <ChevronRight aria-hidden className="text-muted-foreground" />
-        </ItemActions>
-      </button>
-    </Item>
+    <span className="font-heading leading-none font-semibold tabular-nums">
+      <span className={lead.big.length > 6 ? "text-xl" : "text-[1.7rem]"}>{lead.big}</span>
+      {lead.small ? <>
+          {" "}
+          <span className="text-[17px] font-medium whitespace-nowrap text-muted-foreground">{lead.small}</span>
+        </> : null}
+    </span>
   )
 }
 
-export function ListRows({ items, mapTag = false }: { items: ListItem[]; mapTag?: boolean }) {
+/**
+ * One row of any list: the figure that matters, the title, one or two quiet lines. No icon, no card, no badge.
+ * The plain-language summary lives in the bottom sheet, one tap away.
+ */
+export function ListRow({ item, by, active = false, id }: { item: ListItem; by?: "auto" | "date"; active?: boolean; id?: string }) {
+  const { t, m, lang, openSheet } = useApp()
+  const v = item.view
+  const { lead, sub } = leadOf(item, lang, todayIso(), by)
+  const domain = v.ref.domain
+  const near = v.badges?.includes("near") && item.distanceM === undefined && domain !== "representation"
+  const line = [
+    // Projects say where they stand; papers, people and surveys already have it in their own line.
+    v.status && (domain === "projects" || domain === "funding") ? t(v.status.label) : null,
+    sub,
+    near ? m.nearBadge : null,
+    v.badges?.includes("grant") && domain !== "funding" ? m.grantBadge : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+
   return (
-    <ItemGroup className="gap-2">
+    <li id={id}>
+      <button
+        type="button"
+        className={cn(
+          "grid min-h-14 w-full items-start gap-3 border-b px-5 py-3.5 text-left outline-none hover:bg-card focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset",
+          lead ? "grid-cols-[76px_1fr]" : "grid-cols-1",
+          active && "bg-card"
+        )}
+        onClick={() => openSheet({ ...v, stage: v.stage ?? item.stage, topics: v.topics ?? item.topics, step: v.step ?? item.step })}
+      >
+        {lead ? <LeadFigure lead={lead} /> : null}
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="line-clamp-3 text-[17px] leading-[1.25] font-semibold hyphens-auto">{t(item.short) || v.title}</span>
+          {line ? <span className="line-clamp-2 text-[15px] leading-snug text-muted-foreground">{line}</span> : null}
+        </span>
+      </button>
+    </li>
+  )
+}
+
+/** Rows run to the screen edge, split by hairlines. */
+export function ListRows({ items, by }: { items: ListItem[]; by?: "auto" | "date" }) {
+  return (
+    <ul className="-mx-5 border-t">
       {items.map((it) => (
-        <ListRow key={it.id} item={it} mapTag={mapTag} />
+        <ListRow key={it.id} item={it} by={by} />
       ))}
-    </ItemGroup>
+    </ul>
   )
 }
 
 /** Renders `page` items at a time and loads the next page when the end scrolls into view. */
-export function InfiniteRows({ items, page = 15, mapTag = false }: { items: ListItem[]; page?: number; mapTag?: boolean }) {
+export function InfiniteRows({ items, page = 15 }: { items: ListItem[]; page?: number }) {
   const { m } = useApp()
   const [count, setCount] = React.useState(page)
   const sentinel = React.useRef<HTMLDivElement>(null)
@@ -99,11 +95,27 @@ export function InfiniteRows({ items, page = 15, mapTag = false }: { items: List
 
   return (
     <>
-      <ListRows items={items.slice(0, count)} mapTag={mapTag} />
+      <ListRows items={items.slice(0, count)} />
       {count < items.length ? (
-        <div ref={sentinel} className="py-3 text-center text-sm text-muted-foreground">
+        <div ref={sentinel} className="py-3 text-muted-foreground">
           {m.loadingMore}
         </div>
+      ) : null}
+    </>
+  )
+}
+
+/** The first few rows; the rest unfold in place. */
+export function MoreRows({ items, first = 5, by }: { items: ListItem[]; first?: number; by?: "auto" | "date" }) {
+  const { m } = useApp()
+  const [open, setOpen] = React.useState(false)
+  return (
+    <>
+      <ListRows items={open ? items : items.slice(0, first)} by={by} />
+      {!open && items.length > first ? (
+        <button type="button" className={TEXT_LINK} onClick={() => setOpen(true)}>
+          {m.showAll(items.length)}
+        </button>
       ) : null}
     </>
   )
@@ -134,16 +146,16 @@ export function Section({
   const hintId = React.useId()
 
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          {count !== undefined ? <span className="pl-1 text-sm text-muted-foreground tabular-nums">{count}</span> : null}
+          <h2 className="text-[1.65rem] hyphens-auto">{title}</h2>
+          {count !== undefined ? <span className="pl-1 font-heading text-xl font-medium text-muted-foreground tabular-nums">{count}</span> : null}
           {hint ? (
             <Button
               variant="ghost"
               size="icon"
-              className="size-11 text-muted-foreground"
+              className="-my-2 size-11 shrink-0 text-muted-foreground"
               aria-label={m.infoAria}
               aria-expanded={showHint}
               aria-controls={hintId}
@@ -155,9 +167,9 @@ export function Section({
         </div>
         {action}
       </div>
-      {sub ? <p className="-mt-2 text-sm text-muted-foreground">{sub}</p> : null}
+      {sub ? <p className="-mt-2 text-muted-foreground">{sub}</p> : null}
       {hint && showHint ? (
-        <p id={hintId} className="-mt-1 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+        <p id={hintId} className="-mt-1 bg-secondary px-3 py-2.5 text-[15px]">
           {hint}
         </p>
       ) : null}

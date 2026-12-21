@@ -39,12 +39,11 @@ import {
   DrawerTitle,
 } from "@workspace/ui/components/drawer"
 import { ReportLink } from "@/components/feedback"
-import { barOf } from "@/components/home-cards"
-import { TOPIC_ICON } from "@/components/item-icon"
 import { StatusBadge } from "@/components/status-badge"
 import { VoteChip } from "@/components/vote-chips"
 import { useApp } from "@/components/providers"
 import { forYouOf } from "@/lib/for-you"
+import { barOf } from "@/lib/step-bar"
 import { showSheetInUrl, trackOut, trackView } from "@/lib/track"
 import { InAppLink } from "@/components/in-app-link"
 import { useWatchList } from "@/lib/watch"
@@ -66,27 +65,6 @@ type SourceView = {
   verbatimOnly: boolean
 }
 
-/** Icons for the fact tiles, keyed by the German label the domains use. Facts without one still show, just without an icon. */
-const FACT_ICON: Record<string, LucideIcon> = {
-  "Wann?": CalendarDays,
-  "Wie lange?": Clock,
-  "Für welchen Zeitraum?": Clock,
-  "Wie weit weg?": Navigation,
-  "Wo?": MapPin,
-  "Wahlkreis": MapPin,
-  "Bus und Bahn?": Bus,
-  "Wer macht das?": Building,
-  "Wer zahlt?": Building,
-  "Wer bekommt es?": Building,
-  "Welcher Bezirk?": Building,
-  "Wie viel Geld?": Euro,
-  "Art": FileText,
-  "Wie viele machen mit?": Users,
-  "Partei": Landmark,
-  "Wer hat's eingebracht?": Users,
-  "Wer entscheidet?": Landmark,
-  "Wer antwortet?": Landmark,
-}
 /** Facts that belong in "Alle Details" even when short: references and explanations, not things to see at a glance. */
 const DETAIL_ONLY = new Set([
   "Offizieller Titel",
@@ -101,17 +79,6 @@ const DETAIL_ONLY = new Set([
 const MAX_TILES = 4
 const TILE_MAX_CHARS = 40
 
-function TopicTag({ topic }: { topic: keyof typeof TOPIC_ICON }) {
-  const { t } = useApp()
-  const Icon = TOPIC_ICON[topic]
-  return (
-    <span className="flex items-center gap-1.5 self-start rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
-      <Icon aria-hidden className="size-3.5" strokeWidth={1.75} />
-      {t(TOPIC_LABEL[topic].long)}
-    </span>
-  )
-}
-
 /** Where the matter stands, on the same four steps as the cards on the home screen. */
 function StandBar({ filled }: { filled: number }) {
   const { m } = useApp()
@@ -120,10 +87,10 @@ function StandBar({ filled }: { filled: number }) {
     <section role="img" aria-label={m.standAria(labels[filled - 1]!, filled)} className="flex flex-col gap-2">
       <div className="grid grid-cols-4 gap-1">
         {labels.map((l, i) => (
-          <span key={l} className={i < filled ? "h-1.5 rounded-full bg-foreground" : "h-1.5 rounded-full bg-border"} />
+          <span key={l} className={i < filled ? "h-2 bg-foreground" : "h-2 bg-border"} />
         ))}
       </div>
-      <div className="grid grid-cols-4 gap-1 text-xs text-muted-foreground">
+      <div className="grid grid-cols-4 gap-1 text-sm text-muted-foreground">
         {labels.map((l, i) => (
           <span key={l} className={i === filled - 1 ? "font-semibold text-foreground" : undefined}>
             {l}
@@ -138,7 +105,7 @@ function StandBar({ filled }: { filled: number }) {
 function NextMeeting({ next, onOpen }: { next: NonNullable<NonNullable<ContactBlock["council"]>["next"]>; onOpen: (url: string, label?: string) => void }) {
   const { m, t } = useApp()
   return (
-    <InAppLink href={next.url} label={next.body} onOpen={onOpen} className="flex items-center gap-3 rounded-2xl border bg-card p-3.5">
+    <InAppLink href={next.url} label={next.body} onOpen={onOpen} className="flex items-center gap-3 border-y py-3.5">
       <CalendarDays aria-hidden className="size-6 shrink-0" strokeWidth={1.75} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="font-semibold">
@@ -162,13 +129,13 @@ function Votes({ votes }: { votes: NonNullable<DetailView["votes"]> }) {
   return (
     <section className="flex flex-col gap-2">
       <div>
-        <h3 className="font-semibold">{m.votesTitle}</h3>
+        <h3 className="text-[1.65rem]">{m.votesTitle}</h3>
         <p className="text-muted-foreground">{t(votes.result)}</p>
       </div>
       {votes.parts.map((p, i) => (
-        <div key={i} className={votes.parts.length > 1 ? "flex flex-col gap-1.5 rounded-xl border p-3" : "flex flex-col gap-1.5"}>
+        <div key={i} className={votes.parts.length > 1 ? "flex flex-col gap-1.5 border-t pt-3" : "flex flex-col gap-1.5"}>
           {p.label ? <p className="leading-snug">{t(p.label)}</p> : votes.parts.length > 1 ? <p className="leading-snug">{m.votesPart(i + 1)}</p> : null}
-          {votes.parts.length > 1 ? <p className="text-xs text-muted-foreground">{t(p.result)}</p> : null}
+          {votes.parts.length > 1 ? <p className="text-sm text-muted-foreground">{t(p.result)}</p> : null}
           <div className="flex flex-wrap gap-1.5">
             {p.votes.map((v) => (
               <VoteChip key={v.name} name={v.name} vote={v.vote} />
@@ -177,7 +144,7 @@ function Votes({ votes }: { votes: NonNullable<DetailView["votes"]> }) {
         </div>
       ))}
       {votes.members ? <p className="text-muted-foreground">{t(votes.members)}</p> : null}
-      <p className="text-xs text-muted-foreground">{m.votesNote}</p>
+      <p className="text-sm text-muted-foreground">{m.votesNote}</p>
     </section>
   )
 }
@@ -186,18 +153,18 @@ function Timeline({ steps, onOpen }: { steps: TimelineStep[]; onOpen: (s: Timeli
   const { m, t } = useApp()
   return (
     <section className="flex flex-col">
-      <h3 className="mb-2 font-semibold">{m.timelineTitle}</h3>
+      <h3 className="mb-3 text-[1.65rem]">{m.timelineTitle}</h3>
       <ol className="flex flex-col">
         {steps.map((s, i) => (
           <li key={i} className="flex min-h-12 gap-3">
             <div className="flex w-5 shrink-0 flex-col items-center">
               {s.state === "done" ? (
-                <span aria-hidden className="flex size-5 items-center justify-center rounded-full bg-stage-underway text-background">
+                <span aria-hidden className="flex size-5 items-center justify-center rounded-full bg-foreground text-background">
                   <Check className="size-3" strokeWidth={3} />
                 </span>
               ) : s.state === "now" ? (
-                <span aria-hidden className="flex size-5 items-center justify-center rounded-full border-[3px] border-stage-underway bg-card">
-                  <span className="size-1.5 rounded-full bg-stage-underway" />
+                <span aria-hidden className="flex size-5 items-center justify-center rounded-full border-[3px] border-foreground bg-card">
+                  <span className="size-1.5 rounded-full bg-foreground" />
                 </span>
               ) : (
                 <span aria-hidden className="size-5 rounded-full border-2 border-border bg-background" />
@@ -221,7 +188,7 @@ function Timeline({ steps, onOpen }: { steps: TimelineStep[]; onOpen: (s: Timeli
                   <span className={s.state === "later" ? "font-semibold text-muted-foreground" : "font-semibold"}>{t(s.label)}</span>
                 )}
                 {s.state === "now" ? (
-                  <span className="rounded-full bg-stage-underway-bg px-2 py-0.5 text-xs font-semibold text-stage-underway">{m.timelineNow}</span>
+                  <span className="bg-primary px-2 py-0.5 text-sm font-semibold text-primary-foreground">{m.timelineNow}</span>
                 ) : null}
               </div>
               {s.text ? <span className="text-muted-foreground">{t(s.text)}</span> : null}
@@ -229,7 +196,7 @@ function Timeline({ steps, onOpen }: { steps: TimelineStep[]; onOpen: (s: Timeli
           </li>
         ))}
       </ol>
-      <p className="flex gap-1.5 text-xs text-muted-foreground">
+      <p className="flex gap-1.5 text-sm text-muted-foreground">
         <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
         {m.timelineNote}
       </p>
@@ -268,24 +235,21 @@ function Contacts({ c, onOpen }: { c: ContactBlock; onOpen: (url: string, label?
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border p-3">
-      <h3 className="flex items-center gap-2 font-semibold">
-        <MessagesSquare aria-hidden className="size-4" />
-        {m.askTitle}
-      </h3>
+    <section className="flex flex-col gap-3 bg-secondary p-4">
+      <h3 className="text-[1.65rem]">{m.askTitle}</h3>
       {c.decides ? (
         <div>
-          <p className="text-xs text-muted-foreground">{m.askDecides}</p>
+          <p className="text-sm text-muted-foreground">{m.askDecides}</p>
           <p className="font-medium">{t(c.decides.who)}</p>
-          {c.decides.note ? <p className="text-xs text-muted-foreground">{t(c.decides.note)}</p> : null}
+          {c.decides.note ? <p className="text-sm text-muted-foreground">{t(c.decides.note)}</p> : null}
         </div>
       ) : null}
       {c.council ? (
         <div className="flex flex-col gap-1 border-t pt-3">
-          <p className="text-xs text-muted-foreground">{m.askCouncil}</p>
+          <p className="text-sm text-muted-foreground">{m.askCouncil}</p>
           <p className="font-medium">{c.council.committee ?? c.council.name}</p>
-          {c.council.last ? <p className="text-xs text-muted-foreground">{`${m.askLast} ${t(formatDate(c.council.last))}`}</p> : null}
-          <p className="text-xs text-muted-foreground">{m.askQuestionTime}</p>
+          {c.council.last ? <p className="text-sm text-muted-foreground">{`${m.askLast} ${t(formatDate(c.council.last))}`}</p> : null}
+          <p className="text-sm text-muted-foreground">{m.askQuestionTime}</p>
           <Button asChild variant="outline" className="mt-1 min-h-11 justify-between">
             <InAppLink href={c.council.next?.url ?? c.council.calendar} label={c.council.committee ?? c.council.name} onOpen={onOpen}>
               {c.council.next ? m.askAgenda : m.askCalendar}
@@ -296,7 +260,7 @@ function Contacts({ c, onOpen }: { c: ContactBlock; onOpen: (url: string, label?
       ) : null}
       {c.askMps ? (
         <div className="flex flex-col gap-1 border-t pt-3">
-          <p className="text-xs text-muted-foreground">{m.askMpsLabel}</p>
+          <p className="text-sm text-muted-foreground">{m.askMpsLabel}</p>
           {!wkBu ? (
             <p className="text-sm">{m.askMpsNoArea}</p>
           ) : mps === null ? (
@@ -309,7 +273,7 @@ function Contacts({ c, onOpen }: { c: ContactBlock; onOpen: (url: string, label?
           ) : (
             <p className="text-sm">{m.askMpsNone}</p>
           )}
-          <p className="text-xs text-muted-foreground">{m.askMpsNote}</p>
+          <p className="text-sm text-muted-foreground">{m.askMpsNote}</p>
           <Button asChild variant="outline" className="mt-1 min-h-11 justify-between">
             {/* A way out on purpose: you ask your question on that site. */}
             <a href="https://www.abgeordnetenwatch.de/hamburg" target="_blank" rel="noreferrer" onClick={() => trackOut("https://www.abgeordnetenwatch.de/hamburg")}>
@@ -320,9 +284,9 @@ function Contacts({ c, onOpen }: { c: ContactBlock; onOpen: (url: string, label?
         </div>
       ) : null}
       <div className="flex flex-col gap-1 border-t pt-3">
-        <p className="text-xs text-muted-foreground">{m.askReference}</p>
-        <pre className="whitespace-pre-wrap rounded-lg bg-muted p-2 font-mono text-xs leading-relaxed">{c.reference}</pre>
-        <Button variant="secondary" className="min-h-11" onClick={copy}>
+        <p className="text-sm text-muted-foreground">{m.askReference}</p>
+        <pre className="whitespace-pre-wrap bg-background p-3 font-sans text-[15px]">{c.reference}</pre>
+        <Button variant="outline" className="min-h-11" onClick={copy}>
           {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
           {copied ? m.askCopied : m.askCopy}
         </Button>
@@ -338,7 +302,7 @@ function FollowButton({ view }: { view: DetailView }) {
   if (!view.follow) return null
   const on = isWatched(view.ref.id)
   return (
-    <Button variant={on ? "secondary" : "default"} className="min-h-12 flex-1 rounded-full" onClick={() => toggle(view.ref.id, view.title, view.follow!.count)} aria-pressed={on}>
+    <Button variant={on ? "secondary" : "default"} className="min-h-12 flex-1" onClick={() => toggle(view.ref.id, view.title, view.follow!.count)} aria-pressed={on}>
       {on ? <BellRing aria-hidden /> : <Bell aria-hidden />}
       {on ? m.followOn : m.followOff}
     </Button>
@@ -414,10 +378,10 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
 
   return (
     <Drawer open={Boolean(view || standalone)} onOpenChange={(open) => !open && onClose()}>
-      <DrawerContent className="mx-auto max-w-md">
+      <DrawerContent className="mx-auto max-w-md bg-card">
         {doc && source ? (
           <>
-            <DrawerHeader className="text-left!">
+            <DrawerHeader className="px-5 text-left!">
               {view ? (
                 <Button variant="ghost" className="min-h-11 self-start px-2" onClick={backToSheet}>
                   <ArrowLeft aria-hidden />
@@ -429,7 +393,7 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
                 {typeof source === "object" && source.title ? source.title : (doc.title ?? view?.title ?? m.source)}
               </DrawerTitle>
             </DrawerHeader>
-            <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto px-4 pb-2 text-sm">
+            <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto px-5 pb-4">
               {source === "loading" ? (
                 <p className="flex items-center gap-2 text-muted-foreground">
                   <Loader2 aria-hidden className="size-4 animate-spin" />
@@ -445,10 +409,10 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
               ) : (
                 <>
                   {source.summary ? (
-                    <section className="rounded-lg bg-act-bg p-3">
-                      <h3 className="mb-1 font-semibold text-act">{m.sourceShort}</h3>
+                    <section className="bg-secondary p-4">
+                      <h3 className="mb-1 text-xl">{m.sourceShort}</h3>
                       <p className="leading-relaxed">{t(source.summary)}</p>
-                      <p className="mt-2 flex gap-2 text-xs text-muted-foreground">
+                      <p className="mt-2 flex gap-2 text-sm text-muted-foreground">
                         <Sparkles aria-hidden className="mt-0.5 size-3.5 shrink-0" />
                         {m.aiDraft}
                       </p>
@@ -462,7 +426,7 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
                         </Button>
                       </CollapsibleTrigger>
                       <CollapsibleContent className="flex flex-col gap-2 leading-relaxed">
-                        {source.verbatimOnly ? <p className="text-xs text-muted-foreground">{m.sourceVerbatim}</p> : null}
+                        {source.verbatimOnly ? <p className="text-sm text-muted-foreground">{m.sourceVerbatim}</p> : null}
                         {source.text.split("\n").map((line, i) =>
                           line.startsWith("## ") ? (
                             <h4 key={i} className="pt-2 font-semibold">
@@ -487,20 +451,20 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
           </>
         ) : view ? (
           <>
-            <DrawerHeader className="relative gap-2 pr-14 text-left!">
-              <Button variant="ghost" size="icon" aria-label={m.sheetClose} onClick={onClose} className="absolute top-2 right-2 size-11 rounded-full">
+            <DrawerHeader className="relative gap-2 px-5 pr-14 text-left!">
+              <Button variant="ghost" size="icon" aria-label={m.sheetClose} onClick={onClose} className="absolute top-2 right-2 size-11">
                 <X aria-hidden />
               </Button>
-              {view.status ? <p className="text-[13px] font-semibold text-primary">{t(view.status.label)}</p> : null}
-              <DrawerTitle className="text-[1.6rem] leading-tight">{view.title}</DrawerTitle>
+              {view.status ? <p className="font-semibold text-muted-foreground">{t(view.status.label)}</p> : null}
+              <DrawerTitle className="text-[2rem] text-balance hyphens-auto">{view.title}</DrawerTitle>
               <DrawerDescription>
                 {t(view.kind)}
                 {view.topics?.[0] ? ` · ${t(TOPIC_LABEL[view.topics[0]].long)}` : ""}
               </DrawerDescription>
-              {view.badges?.includes("grant") ? <StatusBadge tone="grant">{m.grantBadge}</StatusBadge> : null}
+              {view.badges?.includes("grant") ? <StatusBadge>{m.grantBadge}</StatusBadge> : null}
             </DrawerHeader>
 
-            <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto px-4 pb-2 text-sm">
+            <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto px-5 pb-4">
               {view.partial ? (
                 <p className="flex items-center gap-2 text-muted-foreground" aria-live="polite">
                   {failed ? null : <Loader2 aria-hidden className="size-4 animate-spin" />}
@@ -517,8 +481,8 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
 
               {view.about ? (
                 <section className="flex flex-col gap-1">
-                  <h3 className="text-lg">{m.sheetAbout}</h3>
-                  <p className="text-base leading-relaxed">{t(view.about)}</p>
+                  <h3 className="text-[1.65rem]">{m.sheetAbout}</h3>
+                  <p className="text-[17px] leading-relaxed">{t(view.about)}</p>
                   {view.more ? (
                     <details className="group mt-1">
                       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
@@ -526,21 +490,19 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
                         <span className="group-open:hidden">{m.moreOpen}</span>
                         <span className="hidden group-open:inline">{m.moreClose}</span>
                       </summary>
-                      <p className="text-base leading-relaxed text-foreground/85">{t(view.more)}</p>
+                      <p className="text-[17px] leading-relaxed text-foreground/85">{t(view.more)}</p>
                     </details>
                   ) : null}
                 </section>
               ) : null}
 
               {tiles.length ? (
-                <dl className="grid grid-cols-2 gap-2">
+                <dl className="grid grid-cols-2 gap-x-5 gap-y-4 border-y py-4">
                   {tiles.map((f, i) => {
-                    const Icon = FACT_ICON[f.label.de]
-                    return (
-                      <div key={i} className="flex flex-col gap-1 rounded-xl border bg-card p-3">
-                        {Icon ? <Icon aria-hidden className="size-5 text-stage-underway" strokeWidth={1.75} /> : null}
-                        <dt className="text-xs text-muted-foreground">{t(f.label)}</dt>
-                        <dd className="font-semibold">{t(f.value)}</dd>
+                                      return (
+                      <div key={i} className="flex flex-col gap-0.5">
+                        <dt className="text-[15px] text-muted-foreground">{t(f.label)}</dt>
+                        <dd className="font-heading text-xl leading-tight font-semibold">{t(f.value)}</dd>
                       </div>
                     )
                   })}
@@ -548,9 +510,9 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
               ) : null}
 
               {forYou ? (
-                <section className="rounded-2xl border bg-card p-4">
-                  <h3 className="mb-1 text-lg text-primary">{t(forYou.label)}</h3>
-                  <p className={forYou.fallback ? "text-base leading-relaxed text-muted-foreground" : "text-base leading-relaxed"}>{t(forYou.text)}</p>
+                <section className="-mx-5 bg-asphalt px-5 py-5 text-asphalt-foreground">
+                  <h3 className="mb-2 text-[1.65rem]">{t(forYou.label)}</h3>
+                  <p className={forYou.fallback ? "text-[17px] leading-relaxed text-asphalt-muted" : "text-[17px] leading-relaxed"}>{t(forYou.text)}</p>
                 </section>
               ) : null}
 
@@ -562,8 +524,8 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
 
               {view.next ? (
                 <section>
-                  <h3 className="mb-0.5 font-semibold">{m.sheetNext}</h3>
-                  <p className="text-base leading-relaxed">{t(view.next)}</p>
+                  <h3 className="mb-1 text-[1.65rem]">{m.sheetNext}</h3>
+                  <p className="text-[17px] leading-relaxed">{t(view.next)}</p>
                 </section>
               ) : null}
 
@@ -592,12 +554,12 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
                   ) : null}
                   {!link ? <p className="text-muted-foreground">{m.sheetNoLink}</p> : null}
                   {view.topics?.length ? (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-sm text-muted-foreground">
                       {view.topics.map((k) => t(TOPIC_LABEL[k].long)).join(" · ")}: {m.topicAuto}
                     </p>
                   ) : null}
                   {view.sources[0]?.licence ? (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-sm text-muted-foreground">
                       {m.source}: {view.sources.map((s) => s.licence).filter(Boolean).join("; ")}
                     </p>
                   ) : null}
@@ -605,7 +567,7 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
               </Collapsible>
 
               {view.aiDraft ? (
-                <p className="flex gap-2 text-xs text-muted-foreground">
+                <p className="flex gap-2 text-sm text-muted-foreground">
                   <Sparkles aria-hidden className="mt-0.5 size-3.5 shrink-0" />
                   {m.aiDraft}
                 </p>
@@ -618,7 +580,7 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
                 <FollowButton view={view} />
                 {/* PDFs too: the reader shows their text; the browser is one more tap, at the bottom of the reader. */}
                 {link ? (
-                  <Button variant={view.follow ? "outline" : "default"} className={view.follow ? "min-h-12 rounded-full" : "min-h-12 flex-1 rounded-full"} onClick={() => void showDoc({ ref: view.ref, title: view.title })}>
+                  <Button variant={view.follow ? "outline" : "default"} className={view.follow ? "min-h-12" : "min-h-12 flex-1"} onClick={() => void showDoc({ ref: view.ref, title: view.title })}>
                     {m.sheetSource}
                   </Button>
                 ) : null}
