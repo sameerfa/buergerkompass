@@ -16,24 +16,29 @@
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
   },
   "devDependencies": {
+    "@workspace/area": "workspace:*",
+    "@workspace/db": "workspace:*",
+    "@workspace/decisions": "workspace:*",
     "@workspace/eslint-config": "workspace:*",
+    "@workspace/funding": "workspace:*",
+    "@workspace/participation": "workspace:*",
+    "@workspace/projects": "workspace:*",
+    "@workspace/representation": "workspace:*",
     "@workspace/typescript-config": "workspace:*",
     "prettier": "^3.8.1",
     "prettier-plugin-tailwindcss": "^0.7.2",
     "tsx": "^4.23.15",
     "turbo": "^2.8.8",
     "typescript": "5.9.3",
-    "@workspace/db": "workspace:*",
-    "@workspace/area": "workspace:*",
-    "@workspace/projects": "workspace:*",
-    "@workspace/decisions": "workspace:*",
-    "@workspace/funding": "workspace:*",
-    "@workspace/participation": "workspace:*",
-    "@workspace/representation": "workspace:*",
-    "xlsx": "^0.18.5"
+    "write-excel-file": "^4.1.21"
   },
   "packageManager": "pnpm@9.0.6",
   "engines": {
     "node": ">=20"
+  },
+  "pnpm": {
+    "overrides": {
+      "@esbuild-kit/core-utils>esbuild": "^0.25.4"
+    }
   }
 }

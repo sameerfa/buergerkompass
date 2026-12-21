@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import * as XLSX from "xlsx"
+import { readSheet } from "read-excel-file/node"
 import { db } from "@workspace/db"
 import { fetchJson, fetchWithRetry } from "@workspace/db/http"
 import { isStale, track } from "@workspace/db/ops"
@@ -33,10 +33,8 @@ export function isPublicRecipient(name: string | null): boolean {
 /** Excel serial dates and "dd.mm.yyyy" strings → ISO date. */
 export function toIso(v: unknown): string | null {
   if (v == null || v === "") return null
-  if (typeof v === "number") {
-    const d = XLSX.SSF.parse_date_code(v)
-    return d ? `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}` : null
-  }
+  // A date cell the reader didn't recognise as one: Excel counts days from 30.12.1899 (1900 system).
+  if (typeof v === "number") return v > 0 && v < 2958466 ? new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 864e5).toISOString().slice(0, 10) : null
   if (v instanceof Date) return v.toISOString().slice(0, 10)
   const m = String(v).match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/)
   if (m) return `${m[3]}-${m[2]!.padStart(2, "0")}-${m[1]!.padStart(2, "0")}`
@@ -60,11 +58,17 @@ function col(headers: string[], ...words: string[]): string | undefined {
 
 export type GrantRow = typeof grants.$inferInsert
 
-/** Parses the workbook and keeps the latest decision per grant. */
-export function parseGrants(buf: ArrayBuffer): GrantRow[] {
-  const wb = XLSX.read(buf, { type: "array" })
-  const sheet = wb.Sheets[wb.SheetNames[0]!]!
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: null })
+/** The first sheet as objects keyed by its header row (empty cells null), like a CSV with a header. */
+async function sheetRows(buf: ArrayBuffer): Promise<Record<string, unknown>[]> {
+  const [head, ...body] = await readSheet(buf)
+  if (!head) return []
+  const keys = head.map((v) => (v == null ? "" : String(v).trim()))
+  return body.map((cells) => Object.fromEntries(keys.flatMap((k, i) => (k ? [[k, cells[i] ?? null]] : []))))
+}
+
+/** Parses the workbook (.xlsx, first sheet) and keeps the latest decision per grant. */
+export async function parseGrants(buf: ArrayBuffer): Promise<GrantRow[]> {
+  const rows = await sheetRows(buf)
   if (!rows.length) return []
   const h = Object.keys(rows[0]!)
   const c = {
@@ -116,7 +120,7 @@ export async function ingestGrants(force = false) {
     const url = await findGrantsFile()
     const res = await fetchWithRetry(url, {}, 3, 120_000)
     if (!res.ok) throw new Error(`${res.status} for ${url}`)
-    const rows = parseGrants(await res.arrayBuffer())
+    const rows = await parseGrants(await res.arrayBuffer())
     for (let i = 0; i < rows.length; i += 1000) {
       await db()
         .insert(grants)

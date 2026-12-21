@@ -2,7 +2,7 @@
 //   pnpm test
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import * as XLSX from "xlsx"
+import writeExcelFile from "write-excel-file/node"
 
 import { parseAddress } from "../packages/domains/area/src/index"
 import { parseSalary, estimate } from "../packages/domains/budget/src/index"
@@ -88,18 +88,18 @@ test("switching sources: a paper stored from bv-hh is matched by Bezirk + number
   assert.equal(reuseStoredIds([bv("23-1344", "Sitzbänke für die Carl-Petersen-Straße", "9")], stored)[0]?.id, "https://bv-hh.de/hamburg-mitte/documents/9")
 })
 
-test("grants: latest decision per INEZ wins, recoveries drop out", () => {
+test("grants: latest decision per INEZ wins, recoveries drop out", async () => {
+  // The city's file has real date cells; older exports had "dd.mm.yyyy" text. Both must read the same.
+  const date = { value: new Date(Date.UTC(2025, 5, 1)), type: Date, format: "dd.mm.yyyy" }
   const rows = [
     ["INEZ-Nummer", "Bescheiddatum", "Bescheidart", "Zuwendungsempfänger", "Behörde", "Zuwendungszweck", "Zuwendungssumme"],
     ["A1", "01.02.2025", "Zuwendungsbescheid", "Kulturladen e.V.", "Bezirksamt Hamburg-Mitte", "Kulturarbeit", 1000],
-    ["A1", "01.06.2025", "Änderungsbescheid", "Kulturladen e.V.", "Bezirksamt Hamburg-Mitte", "Kulturarbeit", 1500],
+    ["A1", date, "Änderungsbescheid", "Kulturladen e.V.", "Bezirksamt Hamburg-Mitte", "Kulturarbeit", 1500],
     ["B2", "01.02.2025", "Zuwendungsbescheid", "Max Mustermann", "Behörde für Kultur und Medien", "Stipendium", 500],
     ["B2", "01.09.2025", "Rückforderungsbescheid", "Max Mustermann", "Behörde für Kultur und Medien", "Stipendium", 500],
   ]
-  const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Daten")
-  const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer
-  const out = parseGrants(buf)
+  const file = await writeExcelFile(rows as Parameters<typeof writeExcelFile>[0]).toBuffer()
+  const out = await parseGrants(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer)
   assert.equal(out.length, 1)
   assert.equal(out[0]?.amount, 1500)
   assert.equal(out[0]?.decidedOn, "2025-06-01")
