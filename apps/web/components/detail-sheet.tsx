@@ -529,14 +529,6 @@ export function DetailSheet({ view, failed = false, onClose }: { view: DetailVie
                       ))}
                     </dl>
                   ) : null}
-                  {link && !link.pdf ? (
-                    <Button className="min-h-11 w-full justify-between" variant="secondary" onClick={() => openSource(view)}>
-                      <span>
-                        {m.sourceOpen} · {m.link[link.owner]}
-                      </span>
-                      <FileText aria-hidden />
-                    </Button>
-                  ) : null}
                   {!link ? <p className="text-muted-foreground">{m.sheetNoLink}</p> : null}
                   {view.topics?.length ? (
                     <p className="text-xs text-muted-foreground">

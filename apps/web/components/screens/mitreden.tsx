@@ -24,7 +24,8 @@ export function MitredenScreen() {
 
       {data ? (
         <>
-          <Section title={m.joinNow}>
+          {/* No heading of its own: the screen title already says "Mitreden" (feedback 21.12.2026). */}
+          <section className="flex flex-col gap-2.5">
             {data.live.length ? (
               <div className="flex flex-col gap-3">
                 {data.live.map((s) => (
@@ -55,7 +56,7 @@ export function MitredenScreen() {
                 </EmptyHeader>
               </Empty>
             )}
-          </Section>
+          </section>
 
           {data.guide?.length ? (
             <Section title={m.guideTitle} hint={m.guideHint}>
