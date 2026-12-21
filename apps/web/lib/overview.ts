@@ -98,7 +98,7 @@ export function overviewOf(d: Projekte, since: string | null, today: string): Ov
     orders: orders.slice(0, FRESH_MAX),
     ordersCount: orders.length,
     recent,
-    beraten: beraten.filter((i) => !onTop.has(i.id)).slice(0, RUNNING_MAX),
+    beraten: mixed(beraten.filter((i) => !onTop.has(i.id)), RUNNING_MAX),
     beratenCount: beraten.length,
     bauCount: bau.length,
     bauPins: bauPinsOf(bau),
@@ -108,6 +108,33 @@ export function overviewOf(d: Projekte, since: string | null, today: string): Ov
     nextUpItems: d.items.filter((i) => refs.has(i.id)),
     stand: d.stand,
   }
+}
+
+/**
+ * "Wird gerade beraten" as a mix (feedback 21.12.2026): one item per topic before any topic gets a second,
+ * and both steps (asked for, in consultation) when both exist. Newest first within each topic; the picks are
+ * shown newest first. Items without a topic share one bucket. `list` must be sorted newest first.
+ */
+export function mixed(list: ListItem[], n: number): ListItem[] {
+  const buckets = new Map<string, ListItem[]>()
+  for (const i of list) {
+    const k = i.topics?.[0] ?? ""
+    buckets.set(k, [...(buckets.get(k) ?? []), i])
+  }
+  // Round-robin over the topics, the topic with the newest item first.
+  const picked: ListItem[] = []
+  for (let round = 0; picked.length < n && picked.length < list.length; round++) {
+    for (const b of buckets.values()) {
+      if (picked.length >= n) break
+      if (b[round]) picked.push(b[round]!)
+    }
+  }
+  // Only one step picked though the other exists: its newest item takes the last place.
+  const steps = new Set(picked.map((i) => i.step))
+  const other = steps.size === 1 ? list.find((i) => i.step !== picked[0]?.step && !picked.includes(i)) : undefined
+  if (other && picked.length >= 2) picked[picked.length - 1] = other
+  const order = new Map(list.map((i, idx) => [i.id, idx]))
+  return picked.sort((a, b) => order.get(a.id)! - order.get(b.id)!)
 }
 
 /** The small map on the home screen: the nearest places only, so it never gets crowded. */
