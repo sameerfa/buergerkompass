@@ -56,7 +56,8 @@ Use these before you write anything new. All in `apps/web/components`.
   distance, amount, party or date. What the figure says is not repeated in the line below. Rows have no icon and no chevron.
 - `Section`: a titled block; longer explanations go in `hint`.
 - `DaysLeft`: anything with a deadline. Lists of these are sorted with `soonestFirst` (`lib/days-left.ts`).
-- `Compass`: the one drawing of our own. Direction and distance are real, and worked out on the phone. Don't use it as decoration
+- `Compass`: the one drawing of our own. Direction and distance are real, and worked out on the phone. Papers appear only if their
+  title names the street. Don't use it as decoration
   (the start screen shows it without an address, on purpose).
 - `BudgetStack`: block height is the share of the money.
 - `TEXT_LINK`, `CHIP`, `CHIP_ROW` in `chip.ts`: underlined text actions and filter chips.

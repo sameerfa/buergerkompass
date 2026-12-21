@@ -35,11 +35,13 @@ export function bearing(a: LatLon, b: LatLon): number {
 const STREET =
   /(?:\p{Lu}[\p{L}-]*er\s)?\p{Lu}[\p{L}-]*(?:[Ss]tra(?:ß|ss)e|[Ss]tr\.|[Ww]eg|[Pp]latz|[Aa]llee|[Bb]rücke|[Dd]amm|[Cc]haussee|[Uu]fer|[Mm]arkt|[Pp]ark|[Ss]tieg|[Tt]wiete|[Rr]ing|[Kk]amp|[Rr]edder|[Tt]errassen)(?!\p{L})(?:\s\d+\s?[a-z]?(?!\p{L}|\d))?/gu
 
+/** The street or place a title names, or null. The last one counts: "Bauwagenplatz in der Gaußstraße" is in the Gaußstraße. */
+export const placeIn = (title: string): string | null => title.match(STREET)?.at(-1) ?? null
+
 /** A few words that fit next to a dot: the street or place if the title names one, else its first words. */
 export function shortPlace(title: string, max = 19): string {
   const plain = title.replace(/^(Bebauungsplan|Development plan)\s+/i, "")
-  // The last one: "Bauwagenplatz in der Gaußstraße" is in the Gaußstraße.
-  const hit = plain.match(STREET)?.at(-1)
+  const hit = placeIn(plain)
   const text = (hit ?? plain.split(/[:–(]/)[0] ?? plain).replace(/stra(?:ß|ss)e(?!\p{L})/iu, (s) => (s[0] === "S" ? "Str." : "str.")).trim()
   if (text.length <= max) return text
   let out = ""

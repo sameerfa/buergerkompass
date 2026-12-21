@@ -160,7 +160,7 @@ export function Onboarding() {
             {error}
           </p>
         ) : null}
-        <Button type="submit" className="min-h-13 text-[17px] font-semibold" disabled={busy || value.trim().length < 4}>
+        <Button type="submit" className="min-h-13 text-[17px] font-semibold disabled:bg-asphalt-line disabled:text-asphalt-foreground disabled:opacity-100" disabled={busy || value.trim().length < 4}>
           {busy ? <Loader2 aria-hidden className="animate-spin" /> : null}
           {m.addrGo}
         </Button>
