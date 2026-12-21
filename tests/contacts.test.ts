@@ -52,6 +52,20 @@ test("a traffic sign asked for, no reply yet: the police orders it, the council 
   assert.equal(isTrafficOrder("Kopfsteinpflaster glätten"), false)
 })
 
+test("an invitation about Tempo 30 orders no sign: the council decides, not the police", () => {
+  // 22-2899 Hamburg-Nord (Dec. 2026): the committee invites the fire brigade to report. Was shown as "Polizei entscheidet".
+  const g = [
+    row({ id: "a", number: "22-2899", title: "Schnell am Einsatzort, sicher auf der Straße - Was sagt die Feuerwehr zu Tempo 30, Fahrradstraßen und Rettungswegen? Antrag der GRÜNE-Fraktion", kind: "Antrag", publishedAt: new Date("2026-12-02") }),
+    row({ id: "b", number: "22-2899.1", title: "Schnell am Einsatzort, sicher auf der Straße - Was sagt die Feuerwehr zu Tempo 30, Fahrradstraßen und Rettungswegen? Beschlussempfehlung des KUM", kind: "Beschlussempfehlung", publishedAt: new Date("2026-12-11") }),
+  ]
+  const c = contactsOf(g, { title: "Feuerwehr zu Tempo 30 und Rettungswegen hören" })
+  assert.equal(c.decides?.who.de, "Bezirksversammlung Hamburg-Nord")
+  assert.equal(c.askMps, false)
+  assert.equal(isTrafficOrder("Referierendeneinladung: Vorstellung der neuen Richtlinien für Fußgängerüberwege"), false)
+  // A question about a crossing asks, it doesn't order.
+  assert.equal(contactsOf([row({ number: "22-3001", title: "Zebrastreifen am Mühlenkamp", kind: "Anfrage gem. § 24 BezVG" })], { title: "x" }).askMps, false)
+})
+
 test("helpers", () => {
   assert.equal(isBezirkOffice("Bezirksamt"), true)
   assert.equal(isBezirkOffice("Behörde für Verkehr und Mobilitätswende"), false)

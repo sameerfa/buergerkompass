@@ -44,6 +44,7 @@ import { TOPIC_ICON } from "@/components/item-icon"
 import { StatusBadge } from "@/components/status-badge"
 import { VoteChip } from "@/components/vote-chips"
 import { useApp } from "@/components/providers"
+import { forYouOf } from "@/lib/for-you"
 import { trackView } from "@/lib/track"
 import { useWatchList } from "@/lib/watch"
 
@@ -385,6 +386,8 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
   const bar = view ? barOf(view.step, view.stage) : null
   const tiles = facts.filter((f) => !DETAIL_ONLY.has(f.label.de) && t(f.value).length <= TILE_MAX_CHARS).slice(0, MAX_TILES)
   const rest = facts.filter((f) => !tiles.includes(f))
+  // Always there on a matter's page; while the full view still loads, only a real text, never the fallback.
+  const forYou = view && !(view.partial && !view.forYou) ? forYouOf(view) : null
   // The sheet's own source: its official link, labelled by owner. Any other document: the URL the server returned.
   const ownDoc = Boolean(view && doc && sameRef(doc.ref, view.ref))
   const docUrl = typeof source === "object" && source ? source.url : ownDoc ? link?.url : undefined
@@ -536,10 +539,10 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
                 </dl>
               ) : null}
 
-              {view.forYou ? (
+              {forYou ? (
                 <section className="rounded-2xl border bg-card p-4">
-                  <h3 className="mb-1 text-lg text-primary">{view.forYouLabel ? t(view.forYouLabel) : m.sheetForYou}</h3>
-                  <p className="text-base leading-relaxed">{t(view.forYou)}</p>
+                  <h3 className="mb-1 text-lg text-primary">{t(forYou.label)}</h3>
+                  <p className={forYou.fallback ? "text-base leading-relaxed text-muted-foreground" : "text-base leading-relaxed"}>{t(forYou.text)}</p>
                 </section>
               ) : null}
 

@@ -44,7 +44,7 @@ function sentences(s: string): number {
  * Problems per field, in German words the model can act on in its second try.
  * `step` is the matter's step: "gefordert"/"beratung" need the conditional in forYou.
  */
-export function checkMatter(t: MatterTexts, step?: string): Partial<Record<MatterField, string[]>> {
+export function checkMatter(t: MatterTexts, step?: string, bezirk?: string | null): Partial<Record<MatterField, string[]>> {
   const out: Partial<Record<MatterField, string[]>> = {}
   const add = (f: MatterField, why: string) => (out[f] ??= []).push(why)
   const all: [MatterField, string | null][] = [["title", t.title], ["badge", t.badge], ["about", t.about], ["forYou", t.forYou], ["next", t.next], ["more", t.more ?? null]]
@@ -61,6 +61,14 @@ export function checkMatter(t: MatterTexts, step?: string): Partial<Record<Matte
   if (PARTIES.test(t.title)) add("title", "Partei im Titel")
   if (repeatsBadge(t.title, t.badge)) add("title", "wiederholt das Abzeichen: der Titel sagt, worum es geht (welcher Ausschuss, welche Person, welcher Ort), das Abzeichen, wo es steht")
   if ((step === "gefordert" || step === "beratung") && /(?<!\p{L})beschlossen(?!\p{L})/iu.test(t.title)) add("title", "„beschlossen“ im Titel, obwohl noch nichts entschieden ist")
+  if ((step === "gefordert" || step === "beratung") && /(?<!\p{L})soll(en)?(?!\p{L})/iu.test(t.title)) add("title", "„soll“ im Titel, obwohl noch nichts entschieden ist: beschreib das Gewollte („Feuerwehr zu Tempo 30 befragen“)")
+  // The reader lives in this Bezirk: "in Hamburg-Nord" tells them nothing. Name the street, the Stadtteil or the topic.
+  if (bezirk) {
+    const own = new RegExp(`(?<!\\p{L})(in |im Bezirk )?${bezirk.replace(/[-]/g, "[- ]")}(?!\\p{L})`, "iu")
+    for (const [f, v] of [["title", t.title], ["about", t.about]] as const) {
+      if (own.test(v)) add(f, `„${bezirk}“ sagt nichts, die Leute wohnen dort: nenn Straße, Stadtteil oder das Thema`)
+    }
+  }
   if (t.badge.length > 40) add("badge", `zu lang (${t.badge.length} Zeichen, höchstens 40)`)
   if (/folgt der empfehlung|stimmt der empfehlung zu|info an die politik|^stellungnahme/i.test(t.badge)) add("badge", "nur Verfahren: sag, was entschieden oder geantwortet wurde")
   for (const [f, v] of [["title", t.title], ["badge", t.badge], ["about", t.about], ["forYou", t.forYou]] as const) {

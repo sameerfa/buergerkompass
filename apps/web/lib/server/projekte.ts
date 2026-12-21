@@ -19,7 +19,7 @@ export { overviewOf, slimOverview, type Overview, type Projekte } from "@/lib/ov
 const SLOW_MS = 500
 
 export async function loadProjekte(a: ReturnType<typeof readArea>): Promise<Projekte> {
-  refreshInBackground(SOURCES.bezirke, SOURCES.baustellen, SOURCES.bplaene, SOURCES.projectDrafts, SOURCES.paperDrafts)
+  refreshInBackground(SOURCES.bezirke, SOURCES.baustellen, SOURCES.verkehr, SOURCES.bplaene, SOURCES.projectDrafts, SOURCES.paperDrafts)
   refreshInBackground(meetingsSource(a.bezirk))
   // Everything starts at once; only the papers wait for the street register, and the plan hearings for the projects.
   // Optional: without the street register, papers simply get no pin.

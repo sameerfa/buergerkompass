@@ -225,7 +225,8 @@ export function mergeVorgang<R extends VorgangRow>(group: R[], items: ListItem[]
         ? {
             title: d.title!.de,
             about: d.about!,
-            forYou: d.forYou && forYouLabel ? d.forYou : undefined,
+            // Every matter draft has one since prompt version 7 ("Direkt ändert sich für dich nichts." where nothing changes).
+            forYou: d.forYou ?? undefined,
             forYouLabel: d.forYou ? forYouLabel : undefined,
             next: d.next ?? undefined,
             more: d.more ?? undefined,

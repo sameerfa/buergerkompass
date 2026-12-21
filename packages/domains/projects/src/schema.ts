@@ -14,7 +14,8 @@ export const items = projects.table(
   "items",
   {
     id: text("id").primaryKey(),
-    source: text("source", { enum: ["baustelle", "bplan"] }).notNull(),
+    /** "verkehr": roadworks from the police traffic reports (wfs_verkehrsinformation), id "vm:<report>". */
+    source: text("source", { enum: ["baustelle", "bplan", "verkehr"] }).notNull(),
     stage: text("stage", { enum: ["planned", "underway", "done"] }).notNull(),
     title: text("title").notNull(),
     org: text("org"),

@@ -1,10 +1,11 @@
 import { and, asc, eq, isNull, lt, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
-import { fetchWithRetry, HH_API, ogcFeatures } from "@workspace/db/http"
+import { fetchJson, fetchWithRetry, HH_API, ogcFeatures, type Feature } from "@workspace/db/http"
 import { track } from "@workspace/db/ops"
 import { draftPlan, draftProject, hasDrafts, PLAN_DRAFT_VERSION, textHash } from "@workspace/drafts"
 
 import { items } from "./schema"
+import { hamburgDate, isRoadworks, type MeldungProps, parseMeldung, reportKey, roadworksTexts, VERKEHR_WFS } from "./verkehr"
 
 type BaustelleProps = {
   titel?: string
@@ -111,6 +112,82 @@ export async function ingestBaustellen() {
       .update(items)
       .set({ goneAt: runStart, stage: "done" })
       .where(and(eq(items.source, "baustelle"), lt(items.lastSeen, runStart), isNull(items.goneAt)))
+    await fillBezirk()
+    return n
+  })
+}
+
+/**
+ * Roadworks from the police traffic reports (current reports only, a few hundred citywide). Bauweiser has
+ * only the larger coordinated sites; these are the short closures and narrowings in side streets. Several
+ * report parts (…/58.1, …/58.2) are one site. Texts come from the report itself, no AI. Sites that leave
+ * the current reports are over: they are marked done and no longer shown (no "Schon da" for a 3-day closure).
+ */
+export async function ingestVerkehrsBaustellen() {
+  return track("projects:verkehr", async () => {
+    const runStart = new Date()
+    const today = runStart.toISOString().slice(0, 10)
+    const url = `${VERKEHR_WFS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=de.hh.up:hauptmeldungen_aktuell&outputFormat=${encodeURIComponent("application/geo+json")}&count=5000`
+    const fc = await fetchJson<{ features?: Feature<MeldungProps>[] }>(url)
+    const all = fc.features ?? []
+    if (!all.length) throw new Error("no traffic reports returned")
+    const seen = new Set<string>()
+    let n = 0
+    for (const f of all) {
+      const p = f.properties
+      const key = reportKey(p.id)
+      if (!f.geometry || !key || seen.has(key) || !isRoadworks(p)) continue
+      const endsOn = hamburgDate(p.end)
+      if (endsOn && endsOn < today) continue
+      seen.add(key)
+      const m = parseMeldung(p.description!)
+      const texts = roadworksTexts(m)
+      const gj = JSON.stringify(f.geometry)
+      // The service sends ETRS89 / UTM 32N (EPSG:25832).
+      const geom = sql`ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(${gj}), 25832), 4326)`
+      const pt = sql`ST_PointOnSurface(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(${gj}), 25832), 4326))`
+      const row = {
+        stage: "underway" as const,
+        title: texts.title.de,
+        org: "Polizei Hamburg",
+        startsOn: hamburgDate(p.start),
+        endsOn,
+        short: texts.title,
+        about: texts.about,
+        forYou: texts.forYou,
+        props: { ...p, road: m.road, section: m.section } as Record<string, unknown>,
+      }
+      await db()
+        .insert(items)
+        .values({
+          id: `vm:${key}`,
+          source: "verkehr",
+          ...row,
+          link: null,
+          lat: sql`ST_Y(${pt})` as unknown as number,
+          lon: sql`ST_X(${pt})` as unknown as number,
+          geom: geom as unknown as string,
+          // Taken word for word from the report: nothing to review.
+          reviewed: true,
+          lastSeen: runStart,
+        })
+        .onConflictDoUpdate({
+          target: items.id,
+          set: {
+            ...row,
+            lat: sql`excluded.lat`,
+            lon: sql`excluded.lon`,
+            geom: sql`excluded.geom`,
+            lastSeen: runStart,
+            goneAt: null,
+          },
+        })
+      n++
+    }
+    await db()
+      .update(items)
+      .set({ goneAt: runStart, stage: "done" })
+      .where(and(eq(items.source, "verkehr"), lt(items.lastSeen, runStart), isNull(items.goneAt)))
     await fillBezirk()
     return n
   })
