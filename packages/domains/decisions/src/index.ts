@@ -193,7 +193,8 @@ export async function papersFor(opts: {
   later?: (run: () => Promise<unknown>) => void
 }): Promise<ListItem[]> {
   // Scopes build on each other: Bezirk = nearby + whole Bezirk, Hamburg = all of that + every Bezirk.
-  const keys: FeedKey[] = [{ kind: "street", value: opts.street }]
+  // No street when only a Bezirk was picked: then only the Bezirk feed.
+  const keys: FeedKey[] = opts.street ? [{ kind: "street", value: opts.street }] : []
   if (opts.stadtteil) keys.push({ kind: "quarter", value: opts.stadtteil })
   if (opts.scope === "bezirk") keys.push({ kind: "bezirk", value: opts.bezirk })
   if (opts.scope === "city") for (const b of BEZIRKE) keys.push({ kind: "bezirk", value: b })

@@ -95,7 +95,10 @@ function timelineOf(r: Row): TimelineStep[] {
 
 export function toDetailView(r: Row, today = todayIso()): ListItem {
   const topics = topicsOf(r.short?.de, r.title, r.about?.de, typeof (r.props as Record<string, unknown>)?.anlass === "string" ? ((r.props as Record<string, string>).anlass) : null)
-  const dist = formatDistance(r.dist)
+  // No distance without an address (only a Bezirk picked): no "Wie weit weg?", nothing marked as near.
+  const known = Number.isFinite(r.dist)
+  const dist = known ? formatDistance(r.dist) : null
+  const distFact = dist ? [{ label: { de: "Wie weit weg?", en: "How far away?" }, value: dist }] : []
   const draft = Boolean(r.about) && !r.reviewed
   if (r.source === "bplan") {
     const done = r.stage === "done"
@@ -121,7 +124,7 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
         { label: { de: "Name des Plans", en: "Plan name" }, value: same(r.title) },
         ...(done && r.endsOn ? [{ label: { de: "Gilt seit", en: "In force since" }, value: formatDate(r.endsOn) }] : []),
         ...(r.bezirk ? [{ label: { de: "Welcher Bezirk?", en: "Which district?" }, value: same(r.bezirk) }] : []),
-        { label: { de: "Wie weit weg?", en: "How far away?" }, value: dist },
+        ...distFact,
       ],
       officialLink: r.link ? { url: r.link, owner: "city", pdf: /\.pdf($|\?)/i.test(r.link) || r.link.includes("/file/") } : undefined,
       sources: [BPLAN_SRC],
@@ -138,10 +141,10 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
       // With a plain title ("Schulen und Büros am Rübenkamp") the plan's name moves to the line below.
       sub:
         !done && r.short
-          ? { de: `Bebauungsplan ${r.title} · ${dist.de}`, en: `Development plan ${r.title} · ${dist.en}` }
-          : { de: `${dist.de}${r.bezirk ? ` · ${r.bezirk}` : ""}`, en: `${dist.en}${r.bezirk ? ` · ${r.bezirk}` : ""}` },
+          ? { de: [`Bebauungsplan ${r.title}`, dist?.de].filter(Boolean).join(" · "), en: [`Development plan ${r.title}`, dist?.en].filter(Boolean).join(" · ") }
+          : { de: [dist?.de, r.bezirk].filter(Boolean).join(" · "), en: [dist?.en, r.bezirk].filter(Boolean).join(" · ") },
       point: { lat: r.lat, lon: r.lon },
-      distanceM: r.dist,
+      distanceM: known ? r.dist : undefined,
       scope: scopeOf(r),
       date: r.endsOn ?? r.firstSeen.toISOString().slice(0, 10),
       ongoing: r.stage === "planned",
@@ -167,7 +170,7 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
       value: p.istoepnveingeschraenkt ? { de: "Ja, betroffen", en: "Yes, affected" } : { de: "Nein", en: "No" },
     })
   }
-  facts.push({ label: { de: "Wie weit weg?", en: "How far away?" }, value: dist })
+  facts.push(...distFact)
   if (typeof p.mehrwert === "string" && p.mehrwert) facts.push({ label: { de: "Gut zu wissen", en: "Good to know" }, value: same(p.mehrwert) })
   if (r.title !== (r.short?.de ?? r.title)) facts.push({ label: { de: "Offizieller Name", en: "Official name" }, value: same(r.title) })
 
@@ -197,9 +200,9 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
     step: stepOf(r),
     topics,
     short: r.short ?? same(r.title),
-    sub: { de: [dist.de, org?.de].filter(Boolean).join(" · "), en: [dist.en, org?.en].filter(Boolean).join(" · ") },
+    sub: { de: [dist?.de, org?.de].filter(Boolean).join(" · "), en: [dist?.en, org?.en].filter(Boolean).join(" · ") },
     point: { lat: r.lat, lon: r.lon },
-    distanceM: r.dist,
+    distanceM: known ? r.dist : undefined,
     scope: scopeOf(r),
     date: r.endsOn ?? r.startsOn ?? undefined,
     ongoing: r.stage === "underway",
@@ -207,7 +210,7 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
 }
 
 function scopeOf(r: Row): Scope {
-  if (r.dist <= NEAR_RADIUS_M) return "near"
+  if (r.dist <= NEAR_RADIUS_M) return "near" // false for NaN: no address, nothing is near
   if (r.inBezirk) return "bezirk"
   return "city"
 }
@@ -222,13 +225,16 @@ export async function projectsFor(opts: {
   lon: number
   scope: Scope
   bezirk: string | null
+  /** False when only a Bezirk was picked: the point is the Bezirksamt, not a home, so nothing counts as near. */
+  exact?: boolean
 }): Promise<{ items: ListItem[]; nextUp: NextUp[] }> {
+  const exact = opts.exact ?? true
   const pt = sql`ST_SetSRID(ST_MakePoint(${opts.lon}, ${opts.lat}), 4326)::geography`
   const dist = sql<number>`ST_Distance(${items.geom}::geography, ${pt})`
   const inBezirk = sql<boolean>`coalesce(${items.bezirk} = ${opts.bezirk ?? ""}, false)`
-  const near = sql`ST_DWithin(${items.geom}::geography, ${pt}, ${NEAR_RADIUS_M})`
+  const near = exact ? sql`ST_DWithin(${items.geom}::geography, ${pt}, ${NEAR_RADIUS_M})` : sql`false`
   const where =
-    opts.scope === "near" ? near : opts.scope === "bezirk" ? sql`(${near} or ${inBezirk})` : sql`true`
+    opts.scope === "near" ? (exact ? near : inBezirk) : opts.scope === "bezirk" ? sql`(${near} or ${inBezirk})` : sql`true`
   const rows = await db()
     .select({ item: items, dist, inBezirk })
     .from(items)
@@ -242,10 +248,10 @@ export async function projectsFor(opts: {
   const list: ListItem[] = []
   const nextUp: NextUp[] = []
   for (const r of rows) {
-    const row: Row = { ...r.item, dist: Number(r.dist), inBezirk: Boolean(r.inBezirk) }
+    const row: Row = { ...r.item, dist: exact ? Number(r.dist) : Number.NaN, inBezirk: Boolean(r.inBezirk) }
     const li = toDetailView(row, today)
     list.push(li)
-    if (row.source !== "baustelle" || row.dist > NEAR_RADIUS_M || row.goneAt) continue
+    if (row.source !== "baustelle" || !(row.dist <= NEAR_RADIUS_M) || row.goneAt) continue
     const name = li.short ?? same(li.view.title)
     if (row.startsOn && row.startsOn > today && row.startsOn <= horizon) {
       const d = formatDate(row.startsOn, "dayShort")

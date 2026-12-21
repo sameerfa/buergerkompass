@@ -3,12 +3,13 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Building2, Euro, Landmark, Loader2, MapPin, MessageCircle } from "lucide-react"
-import type { AreaInfo } from "@workspace/shared-kernel"
+import { Building2, ChevronDown, Euro, Landmark, Loader2, MapPin, MessageCircle } from "lucide-react"
+import { BEZIRKE, districtArea, type AreaInfo } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@workspace/ui/components/command"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@workspace/ui/components/dropdown-menu"
 import { useApp } from "@/components/providers"
 
 type Street = { name: string; label: string | null }
@@ -158,6 +159,38 @@ export function Onboarding() {
           {m.addrGo}
         </Button>
       </form>
+
+      {/* Without an address: a whole Bezirk (feedback 21.12.2026). No "near you", no Wahlkreis. */}
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <span aria-hidden className="h-px flex-1 bg-border" />
+          {m.orDistrict}
+          <span aria-hidden className="h-px flex-1 bg-border" />
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" className="min-h-11 justify-between">
+              {m.districtPick}
+              <ChevronDown aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width)">
+            {BEZIRKE.map((b) => (
+              <DropdownMenuItem
+                key={b}
+                className="min-h-11"
+                onSelect={() => {
+                  setArea(districtArea(b))
+                  router.replace("/projekte")
+                }}
+              >
+                {b}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <p className="text-xs text-muted-foreground">{m.districtHint}</p>
+      </div>
 
       <Card>
         <CardHeader>

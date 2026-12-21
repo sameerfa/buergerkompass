@@ -17,7 +17,7 @@ export async function GET(req: Request) {
       hearingsFor({ lat: a.lat, lon: a.lon, bezirk: a.bezirk }),
       volkFor().catch(() => ({ live: [], other: [] })),
       surveysFor({ lat: a.lat, lon: a.lon, bezirk: a.bezirk }),
-      projectsFor({ lat: a.lat, lon: a.lon, scope: "near", bezirk: a.bezirk }),
+      projectsFor({ lat: a.lat, lon: a.lon, scope: "near", bezirk: a.bezirk, exact: Boolean(a.street) }),
       standOf("participation:"),
     ])
     // A plan whose draft is open for comments shows once, as a deadline, not again under "Pläne in Arbeit".

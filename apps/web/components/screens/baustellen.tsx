@@ -3,6 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
+import { isDistrictOnly } from "@workspace/shared-kernel"
 
 import { Empty, EmptyDescription, EmptyHeader } from "@workspace/ui/components/empty"
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
@@ -52,7 +53,7 @@ export function BaustellenScreen() {
           </ToggleGroup>
           {list.length ? (
             <>
-              {pins.length ? <AreaMap items={pins} home={{ lat: a.lat, lon: a.lon }} /> : null}
+              {pins.length ? <AreaMap items={pins} home={{ lat: a.lat, lon: a.lon }} showHome={!isDistrictOnly(a)} zoom={isDistrictOnly(a) ? 11.5 : undefined} /> : null}
               {list.filter((i) => i.point).length > MAP_PINS ? <p className="-mt-2 text-xs text-muted-foreground">{m.bauMapNearest(MAP_PINS)}</p> : null}
               <ListRows items={list} />
             </>

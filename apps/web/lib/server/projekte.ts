@@ -27,7 +27,8 @@ export async function loadProjekte(a: ReturnType<typeof readArea>): Promise<Proj
   const ms: Record<string, number> = {}
   const timed = <T,>(name: string, p: Promise<T>): Promise<T> => p.finally(() => (ms[name] = Date.now() - t0))
   const locating = timed("streets", streetIndex().catch(() => undefined))
-  const projecting = timed("projects", projectsFor({ lat: a.lat, lon: a.lon, scope: a.scope, bezirk: a.bezirk }))
+  // Without a street (only a Bezirk picked) the point is the Bezirksamt: no distances, nothing "near".
+  const projecting = timed("projects", projectsFor({ lat: a.lat, lon: a.lon, scope: a.scope, bezirk: a.bezirk, exact: Boolean(a.street) }))
   const [projects, known, papers, parliament, stand, locate] = await Promise.all([
     projecting,
     // "Kann ich mitreden?" on plans in progress. Optional: without it the plan shows as before.
@@ -38,11 +39,10 @@ export async function loadProjekte(a: ReturnType<typeof readArea>): Promise<Proj
         return new Map()
       })
     }),
+    // Without a street only the Bezirk feed (papersFor skips the street key).
     timed(
       "papers",
-      a.street
-        ? locating.then((locate) => papersFor({ scope: a.scope, bezirk: a.bezirk, stadtteil: a.stadtteil, street: a.street, locate, later: after }))
-        : Promise.resolve([])
+      locating.then((locate) => papersFor({ scope: a.scope, bezirk: a.bezirk, stadtteil: a.stadtteil, street: a.street, locate, later: after }))
     ),
     // Optional: the Bürgerschaft decisions only add to the screen.
     timed(

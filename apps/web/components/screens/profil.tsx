@@ -3,8 +3,17 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
+import { isDistrictOnly } from "@workspace/shared-kernel"
+
 import { Button } from "@workspace/ui/components/button"
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card"
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui/components/card"
 import { LanguageSwitch } from "@/components/language-switch"
 import { ThemeSwitch } from "@/components/theme-switch"
 import { useApp } from "@/components/providers"
@@ -16,6 +25,7 @@ export function ProfilScreen() {
   const { area, m, lang, setArea } = useApp()
   const router = useRouter()
   const a = area!
+  const districtOnly = isDistrictOnly(a)
 
   const places: [string, string | null][] = [
     [m.bu, a.wkBu && `${m.wk} ${a.wkBu}`],
@@ -34,9 +44,15 @@ export function ProfilScreen() {
 
       <Card>
         <CardHeader>
-          <CardDescription>{m.addressLabel}</CardDescription>
+          <CardDescription>
+            {districtOnly ? m.districtLabel : m.addressLabel}
+          </CardDescription>
           <CardTitle>{a.label}</CardTitle>
-          <CardDescription>{[a.postcode, a.stadtteil, a.bezirk].filter(Boolean).join(" · ")}</CardDescription>
+          {districtOnly ? null : (
+            <CardDescription>
+              {[a.postcode, a.stadtteil, a.bezirk].filter(Boolean).join(" · ")}
+            </CardDescription>
+          )}
           <CardAction>
             <Button
               variant="outline"
@@ -57,14 +73,18 @@ export function ProfilScreen() {
           <CardTitle>{m.placeTitle}</CardTitle>
         </CardHeader>
         <CardContent>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
-            {places.map(([k, v]) => (
-              <div key={k}>
-                <dt className="text-xs text-muted-foreground">{k}</dt>
-                <dd className="font-semibold">{v || "–"}</dd>
-              </div>
-            ))}
-          </dl>
+          {districtOnly ? (
+            <p className="text-sm text-muted-foreground">{m.districtPlaces}</p>
+          ) : (
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+              {places.map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-xs text-muted-foreground">{k}</dt>
+                  <dd className="font-semibold">{v || "–"}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </CardContent>
       </Card>
 
