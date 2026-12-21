@@ -5,202 +5,357 @@ import { Button } from "@workspace/ui/components/button"
 import { getMessages } from "@/lib/i18n"
 import { IMPRINT, imprintComplete } from "@/lib/imprint"
 
-type Part = { h: string; p: string[] }
-type Section = { de: Part; en: Part }
+type Lang = "de" | "en"
+/** One processing activity, in the usual pattern: description, purpose, legal basis, storage period, recipients. */
+type Activity = { h: string; rows: [label: string, text: string][] }
+type Block = { h: string; p: string[] }
+
+const STAND = { de: "Stand: 21. Dezember 2026", en: "Last updated: 21 December 2026" }
+
+const LABEL: Record<Lang, Record<"what" | "why" | "basis" | "keep" | "to", string>> = {
+  de: { what: "Beschreibung", why: "Zweck", basis: "Rechtsgrundlage", keep: "Speicherdauer", to: "Empfänger und Drittlandübermittlung" },
+  en: { what: "Description", why: "Purpose", basis: "Legal basis", keep: "Storage period", to: "Recipients and transfers to third countries" },
+}
+
+const VERCEL = "Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, USA"
+const DPF = {
+  de: "Da es sich um ein Unternehmen mit Sitz in den USA handelt, stützt sich ein möglicher Zugriff aus den USA auf den Angemessenheitsbeschluss der EU-Kommission zum EU-US Data Privacy Framework.",
+  en: "As the provider is based in the USA, any access from the USA is based on the European Commission’s adequacy decision for the EU-US Data Privacy Framework.",
+}
 
 /**
- * Datenschutzerklärung in German (binding) and English. Written from what the code actually does
- * (21.12.2026): no account, one language cookie, the address stays on the device. When the app starts sending
- * or storing something new, this page has to change with it.
+ * Datenschutzerklärung (German, binding) and Privacy Policy (English). Formal, numbered, one pattern per
+ * processing activity (as FragDenStaat and similar projects do it). Written from what the code actually
+ * does (21.12.2026). When the app starts sending or storing something new, this page has to change with it.
  */
-const SECTIONS: Section[] = [
-  {
-    de: {
-      h: "Kurz gesagt",
+const INTRO: Record<Lang, Block[]> = {
+  de: [
+    {
+      h: "2. Allgemeine Hinweise",
       p: [
-        "Du brauchst kein Konto. Ein Cookie setzen wir nur, wenn du die Sprache umstellst. Deine Adresse bleibt auf deinem Gerät. Unser Server erfährt nur einen auf etwa 100 Meter gerundeten Punkt, deinen Straßennamen (ohne Hausnummer) und deinen Bezirk, damit er dir zeigen kann, was in deiner Nähe passiert. Wir verkaufen keine Daten und zeigen keine Werbung.",
+        "Diese Datenschutzerklärung informiert Sie nach Art. 13 der Datenschutz-Grundverordnung (DSGVO) darüber, welche personenbezogenen Daten bei der Nutzung des Bürgerkompass verarbeitet werden.",
+        "Der Bürgerkompass kann ohne Registrierung genutzt werden. Es gibt keine Nutzerkonten. Ein Cookie wird nur gesetzt, wenn Sie die Sprache umstellen (siehe 3.3). Daten werden nicht zu Werbezwecken verarbeitet oder weitergegeben. Eine automatisierte Entscheidungsfindung einschließlich Profiling (Art. 22 DSGVO) findet nicht statt.",
+        "Ein Datenschutzbeauftragter ist nicht benannt, da hierzu keine gesetzliche Pflicht besteht.",
       ],
     },
-    en: {
-      h: "In short",
+  ],
+  en: [
+    {
+      h: "2. General information",
       p: [
-        "You don’t need an account. We only set a cookie if you switch the language. Your address stays on your device. Our server only learns a point rounded to about 100 metres, your street name (without house number) and your district, so it can show you what is happening near you. We don’t sell data and show no ads.",
+        "This privacy policy informs you under Art. 13 of the General Data Protection Regulation (GDPR) about which personal data are processed when you use Bürgerkompass.",
+        "Bürgerkompass can be used without registration. There are no user accounts. A cookie is only set if you switch the language (see 3.3). No data are processed or passed on for advertising. There is no automated decision-making, including profiling (Art. 22 GDPR).",
+        "No data protection officer has been appointed, as there is no legal obligation to do so.",
       ],
     },
-  },
-  {
-    de: {
-      h: "Hosting und Server-Protokolle",
-      p: [
-        "Die App läuft bei Vercel Inc. (USA), unser Server-Code in Vercels Rechenzentrum in Frankfurt. Bei jedem Aufruf verarbeitet Vercel technisch nötige Daten wie IP-Adresse, Zeitpunkt, Browser und die aufgerufene Seite oder Schnittstelle samt ihren Parametern (bei uns etwa Straßenname, gerundeter Punkt oder die Kennungen beobachteter Vorgänge), um die App auszuliefern und vor Missbrauch zu schützen. Die Datenbank liegt bei Neon (Databricks, USA), ebenfalls in Frankfurt. Sie enthält öffentliche Daten der Stadt und die Zähler des Tagesquiz, nichts über dich. Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO). Weil beide Anbieter US-Unternehmen sind, stützt sich ein möglicher Zugriff aus den USA auf das EU-US Data Privacy Framework.",
+  ],
+}
+
+const ACTIVITIES: Record<Lang, Activity[]> = {
+  de: [
+    {
+      h: "3.1 Bereitstellung der App und Server-Protokolle",
+      rows: [
+        ["what", "Bei jedem Aufruf der App verarbeitet unser Hosting-Anbieter technisch erforderliche Daten: IP-Adresse, Datum und Uhrzeit, Browser und Betriebssystem sowie die aufgerufene Seite oder Schnittstelle samt ihren Parametern (bei uns etwa Straßenname, gerundeter Punkt oder die Kennungen beobachteter Vorgänge). Unser Server-Code läuft im Rechenzentrum des Anbieters in Frankfurt am Main. Die Datenbank liegt bei Neon (Databricks, Inc., USA), ebenfalls in Frankfurt am Main. Sie enthält öffentliche Daten der Stadt und die Zähler des Tagesquiz, keine Daten über Sie."],
+        ["why", "Auslieferung der App, Gewährleistung von Stabilität und Sicherheit, Abwehr von Missbrauch."],
+        ["basis", "Art. 6 Abs. 1 lit. f DSGVO. Unser berechtigtes Interesse liegt im sicheren und störungsfreien Betrieb."],
+        ["keep", "Die Protokolle werden vom Hosting-Anbieter nach höchstens einem Tag gelöscht. Wir werten sie nicht personenbezogen aus."],
+        ["to", `${VERCEL}; Neon (Databricks, Inc., USA) als Datenbank-Anbieter. ${DPF.de}`],
       ],
     },
-    en: {
-      h: "Hosting and server logs",
-      p: [
-        "The app runs on Vercel Inc. (USA), our server code in Vercel’s data centre in Frankfurt. With every request Vercel processes technically necessary data such as IP address, time, browser and the page or interface called including its parameters (for us e.g. street name, rounded point or the identifiers of followed items), to deliver the app and protect it from abuse. The database is hosted by Neon (Databricks, USA), also in Frankfurt. It holds public city data and the daily quiz counters, nothing about you. Legal basis: our legitimate interest in secure operation (Art. 6(1)(f) GDPR). Because both providers are US companies, any access from the USA is based on the EU-US Data Privacy Framework.",
+    {
+      h: "3.2 Zuordnung Ihrer Adresse",
+      rows: [
+        ["what", "Wenn Sie Ihre Adresse eingeben, werden Straße und Hausnummer einmalig an unseren Server übermittelt, im Inhalt der Anfrage, nie in der Internetadresse. Dieser ermittelt anhand unserer Kopie der amtlichen Hauskoordinaten Bezirk, Stadtteil, Wahlkreise und Koordinaten. Ist eine Adresse in unserem Verzeichnis noch nicht enthalten, fragt der Server sie beim Landesbetrieb Geoinformation und Vermessung ab und übernimmt die amtlichen Daten dieser Adresse in das Verzeichnis, ohne Bezug zu Ihnen. Bei den Vorschlägen während der Eingabe wird nur der Straßenname übermittelt. Statt einer Adresse können Sie auch nur einen Bezirk wählen; dann werden weder Straße noch Hausnummer verarbeitet."],
+        ["why", "Anzeige der Vorgänge, Beteiligungsmöglichkeiten und Abgeordneten in Ihrer Umgebung."],
+        ["basis", "Art. 6 Abs. 1 lit. b und f DSGVO."],
+        ["keep", "Wer eine Adresse gesucht hat, wird nicht gespeichert, auch nicht in den Protokollen. Das Ergebnis wird ausschließlich auf Ihrem Endgerät gespeichert (siehe 3.3). Spätere Anfragen enthalten nur einen auf etwa 100 Meter gerundeten Punkt, den Straßennamen sowie die Kennungen von Bezirk, Stadtteil und Wahlkreis, nie die Hausnummer."],
+        ["to", "Landesbetrieb Geoinformation und Vermessung (LGV), Neuenfelder Straße 19, 21109 Hamburg, über api.hamburg.de. Keine Übermittlung in Drittländer außer über das Hosting (3.1)."],
       ],
     },
-  },
-  {
-    de: {
-      h: "Deine Adresse",
-      p: [
-        "Wenn du deine Adresse eingibst, schicken wir Straße und Hausnummer einmal an unseren Server, im Inhalt der Anfrage, nie in der Internetadresse. Er sucht sie in unserer Kopie der amtlichen Adressdaten der Stadt Hamburg (Landesbetrieb Geoinformation und Vermessung) und gibt Bezirk, Stadtteil, Wahlkreise und Koordinaten zurück. Fehlt die Adresse in unserer Kopie, fragt der Server einmal bei der Stadt nach (api.hamburg.de). Dabei erfährt die Stadt Straße und Hausnummer, aber nichts über dich, und wir übernehmen den amtlichen Hauseintrag in unsere Kopie. Wer gesucht hat, wird nicht gespeichert, auch nicht in unseren Protokollen. Bei den Straßenvorschlägen während des Tippens geht nur der Straßenname an den Server, keine Hausnummer.",
-        "Das Ergebnis speichern wir nur auf deinem Gerät. Spätere Anfragen enthalten nur den gerundeten Punkt, den Straßennamen und die Kennungen von Bezirk, Stadtteil und Wahlkreis, nie die Hausnummer. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b und f DSGVO: Ohne Ort kann die App nicht zeigen, was bei dir passiert.",
+    {
+      h: "3.3 Speicherung auf Ihrem Endgerät",
+      rows: [
+        ["what", "Im lokalen Speicher Ihres Browsers (localStorage) werden gespeichert: Ihr Ort (Ergebnis aus 3.2), die von Ihnen beobachteten Vorgänge, Datum und Anzahl Ihrer Besuche, Ihre Antworten im Tagesquiz des jeweiligen Tages, Ihre Eingaben im Steuerrechner und bei „Schätz mal“ geschlossene Hinweise sowie die zuletzt geladenen Inhalte, damit die App schneller startet. Stellen Sie die Sprache um, wird Ihre Wahl in einem Cookie („lang“, Gültigkeit ein Jahr) gespeichert. Diese Daten verlassen Ihr Gerät nur, soweit unter 3.2, 3.4 und 3.5 beschrieben."],
+        ["why", "Bereitstellung der von Ihnen genutzten Funktionen."],
+        ["basis", "§ 25 Abs. 2 Nr. 2 TDDDG (unbedingt erforderlich für den von Ihnen gewünschten Dienst) und Art. 6 Abs. 1 lit. f DSGVO."],
+        ["keep", "Bis Sie die Website-Daten in Ihrem Browser löschen; das Cookie „lang“ höchstens ein Jahr. Ändern Sie im Profil Ihren Ort, wird der bisherige Ort ersetzt."],
+        ["to", "Keine."],
       ],
     },
-    en: {
-      h: "Your address",
-      p: [
-        "When you enter your address, we send street and house number to our server once, in the body of the request, never in the web address. It looks them up in our copy of the City of Hamburg’s official address data (Landesbetrieb Geoinformation und Vermessung) and returns district, neighbourhood, constituencies and coordinates. If the address is missing from our copy, the server asks the city once (api.hamburg.de). The city then learns street and house number but nothing about you, and we add the official house entry to our copy. Who searched is not stored, not even in our logs. While you type, only the street name is sent for suggestions, never the house number.",
-        "We store the result on your device only. Later requests contain only the rounded point, the street name and the identifiers of your district, neighbourhood and constituency, never the house number. Legal basis: Art. 6(1)(b) and (f) GDPR; without a location the app can’t show what is happening near you.",
+    {
+      h: "3.4 Beobachten von Vorgängen",
+      rows: [
+        ["what", "Um anzuzeigen, ob es zu beobachteten Vorgängen Neuigkeiten gibt, übermittelt die App deren Kennungen an unseren Server."],
+        ["why", "Benachrichtigung in der App über neue Schritte."],
+        ["basis", "Art. 6 Abs. 1 lit. b und f DSGVO."],
+        ["keep", "Die Kennungen werden auf dem Server nicht gespeichert. Ein Konto oder Profil entsteht nicht."],
+        ["to", "Hosting (3.1)."],
       ],
     },
-  },
-  {
-    de: {
-      h: "Was auf deinem Gerät gespeichert wird",
-      p: [
-        "Im Speicher deines Browsers (localStorage) liegen: dein Ort, die Vorgänge, die du beobachtest, der Tag deines letzten Besuchs und die Zahl deiner Besuche, deine Quiz-Antworten des Tages, deine Eingaben im Steuerrechner und bei „Schätz mal“, Hinweise, die du geschlossen hast, und die zuletzt geladenen Inhalte, damit die App schneller startet. Stellst du die Sprache um, merken wir uns deine Wahl in einem Cookie („lang“, ein Jahr gültig). Das alles dient nur dazu, dass die App so funktioniert, wie du sie nutzt (§ 25 Abs. 2 Nr. 2 TDDDG).",
-        "Du löschst alles, indem du die Website-Daten in deinem Browser löschst. Änderst du im Profil den Ort, wird der alte Ort ersetzt.",
+    {
+      h: "3.5 Tagesquiz",
+      rows: [
+        ["what", "Beantworten Sie eine Quizfrage, übermittelt die App Ihre Antwort. Gespeichert wird je Frage nur, wie viele Antworten insgesamt und wie viele richtige Antworten eingegangen sind."],
+        ["why", "Anzeige, wie viel Prozent der Nutzenden eine Frage richtig beantwortet haben."],
+        ["basis", "Art. 6 Abs. 1 lit. f DSGVO."],
+        ["keep", "Die Zählung enthält keine personenbezogenen Daten und wird unbefristet gespeichert."],
+        ["to", "Hosting (3.1)."],
       ],
     },
-    en: {
-      h: "What is stored on your device",
-      p: [
-        "Your browser’s storage (localStorage) holds: your location, the items you follow, the day of your last visit and how many visits you made, today’s quiz answers, your entries in the tax calculator and in “Guess”, hints you have closed, and the content loaded last, so the app starts faster. If you switch the language, we remember your choice in a cookie (“lang”, valid for one year). All of this only serves to make the app work the way you use it (§ 25(2) no. 2 TDDDG).",
-        "You delete all of it by clearing this website’s data in your browser. Changing your location in the profile replaces the old one.",
+    {
+      h: "3.6 Reichweitenmessung",
+      rows: [
+        ["what", "Wir nutzen Vercel Web Analytics. Übermittelt wird nur der Pfad der aufgerufenen Seite ohne Zusätze, also nie eine Adresse oder Straße, sowie Angaben zu Gerätetyp, Browser und Herkunftsland. Geöffnete Detailansichten und Quellen werden als eigene Seiten gezählt, mit der Kennung des öffentlichen Vorgangs (etwa „/blatt/decisions/hamburg-mitte-123“). Es werden keine Cookies gesetzt. Wiederholte Aufrufe am selben Tag werden über einen aus der Anfrage berechneten Wert erkannt, der nach 24 Stunden verworfen wird."],
+        ["why", "Statistische Auswertung der Nutzung zur Verbesserung der App."],
+        ["basis", "Art. 6 Abs. 1 lit. f DSGVO. Unser berechtigtes Interesse liegt in der Verbesserung des Angebots."],
+        ["keep", "Ausgewertet werden nur zusammengefasste Zahlen. Eine Wiedererkennung ist nur innerhalb von 24 Stunden möglich."],
+        ["to", `${VERCEL}. ${DPF.de}`],
       ],
     },
-  },
-  {
-    de: {
-      h: "Beobachten und Tagesquiz",
-      p: [
-        "Damit „Beobachten“ zeigen kann, ob es Neues gibt, schickt die App die Kennungen der beobachteten Vorgänge an den Server. Ein Konto oder Profil entsteht dabei nicht.",
-        "Beim Tagesquiz schickt die App deine Antwort, damit wir zeigen können, wie viel Prozent die Antwort wussten. Wir zählen je Frage nur, wie viele geantwortet haben und wie viele richtig lagen, ohne irgendetwas über dich.",
+    {
+      h: "3.7 Kartendarstellung",
+      rows: [
+        ["what", "Auf Seiten mit Karte (Baustellen und Bebauungspläne) lädt Ihr Browser Kartenbilder von CARTO und einen Teil des Kartenprogramms von unpkg.com. Dabei erhalten diese Anbieter Ihre IP-Adresse und technische Angaben zur Anfrage. Ohne Kartenanzeige findet keine Übermittlung statt."],
+        ["why", "Darstellung von Baustellen und Planungen auf einer Karte."],
+        ["basis", "Art. 6 Abs. 1 lit. f DSGVO. Unser berechtigtes Interesse liegt in einer verständlichen räumlichen Darstellung."],
+        ["keep", "Wir speichern keine Daten. Die Anbieter verarbeiten die Daten in eigener Verantwortung."],
+        ["to", "CartoDB Inc. (CARTO), 307 Fifth Avenue, Floor 9, New York, NY 10016, USA; unpkg.com (Auslieferung von Open-Source-Software). Dabei kann eine Übermittlung in die USA stattfinden."],
       ],
     },
-    en: {
-      h: "Following and daily quiz",
-      p: [
-        "So that “Follow” can show whether there is news, the app sends the identifiers of the items you follow to the server. No account or profile is created.",
-        "In the daily quiz the app sends your answer so we can show what percentage knew it. Per question we only count how many answered and how many were right, nothing about you.",
+    {
+      h: "3.8 Automatische Zusammenfassungen",
+      rows: [
+        ["what", "Kurzfassungen von Anträgen, Beschlüssen und Plänen werden mit einem KI-Dienst von OpenAI erstellt. Dafür werden ausschließlich öffentliche Dokumente der Stadt und der Parlamente übermittelt."],
+        ["why", "Verständliche Darstellung öffentlicher Vorgänge."],
+        ["basis", "Es werden keine personenbezogenen Daten der Nutzenden verarbeitet."],
+        ["keep", "Entfällt."],
+        ["to", "Keine Daten der Nutzenden."],
       ],
     },
-  },
-  {
-    de: {
-      h: "Statistik",
-      p: [
-        "Wir nutzen Vercel Web Analytics, um zu zählen, wie viele Menschen die App nutzen und welche Seiten sie aufrufen. Es werden keine Cookies gesetzt. Übertragen wird nur der Pfad der Seite, ohne Zusätze, also nie eine Adresse oder Straße. Wiederholte Aufrufe am selben Tag erkennt Vercel über einen Wert, der aus der Anfrage berechnet und nach 24 Stunden verworfen wird. Rechtsgrundlage ist unser berechtigtes Interesse, die App zu verbessern (Art. 6 Abs. 1 lit. f DSGVO).",
+    {
+      h: "3.9 Kontakt per E-Mail",
+      rows: [
+        ["what", "Wenn Sie uns eine E-Mail schreiben, etwa über „Feedback und Kontakt“ oder „Stimmt hier was nicht?“, verarbeiten wir Ihre E-Mail-Adresse, Ihren Namen, sofern angegeben, und den Inhalt Ihrer Nachricht."],
+        ["why", "Bearbeitung und Beantwortung Ihrer Anfrage sowie Verbesserung der App."],
+        ["basis", "Art. 6 Abs. 1 lit. f DSGVO, bei Anfragen zur Zusammenarbeit Art. 6 Abs. 1 lit. b DSGVO."],
+        ["keep", "Bis Ihre Anfrage abschließend bearbeitet ist, sofern keine gesetzlichen Aufbewahrungspflichten entgegenstehen."],
+        ["to", "Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland (Gmail). Dabei kann eine Übermittlung an Google LLC in die USA stattfinden; diese stützt sich auf das EU-US Data Privacy Framework."],
       ],
     },
-    en: {
-      h: "Statistics",
-      p: [
-        "We use Vercel Web Analytics to count how many people use the app and which pages they open. No cookies are set. Only the page path is sent, without anything else, so never an address or street. Vercel recognises repeat visits on the same day by a value computed from the request and discarded after 24 hours. Legal basis: our legitimate interest in improving the app (Art. 6(1)(f) GDPR).",
+  ],
+  en: [
+    {
+      h: "3.1 Providing the app and server logs",
+      rows: [
+        ["what", "With every request, our hosting provider processes technically necessary data: IP address, date and time, browser and operating system, and the page or interface requested including its parameters (for us e.g. street name, rounded point or the identifiers of followed matters). Our server code runs in the provider’s data centre in Frankfurt am Main. The database is hosted by Neon (Databricks, Inc., USA), also in Frankfurt am Main. It holds public city data and the daily quiz counters, no data about you."],
+        ["why", "Delivering the app, ensuring stability and security, preventing abuse."],
+        ["basis", "Art. 6(1)(f) GDPR. Our legitimate interest lies in secure and reliable operation."],
+        ["keep", "The hosting provider deletes the logs after one day at the latest. We do not evaluate them in relation to individuals."],
+        ["to", `${VERCEL}; Neon (Databricks, Inc., USA) as database provider. ${DPF.en}`],
       ],
     },
-  },
-  {
-    de: {
-      h: "Karten",
-      p: [
-        "Wo die App eine Karte zeigt (bei Baustellen und Bebauungsplänen), lädt dein Gerät die Kartenbilder von CARTO (basemaps.cartocdn.com) und einen Teil des Kartenprogramms von unpkg.com. Dabei erhalten diese Anbieter deine IP-Adresse, wie bei jedem Abruf im Internet. Ohne Karte findet dieser Abruf nicht statt.",
+    {
+      h: "3.2 Matching your address",
+      rows: [
+        ["what", "When you enter your address, street and house number are sent once to our server, in the body of the request, never in the web address. It determines district, neighbourhood, constituencies and coordinates from our copy of the official house coordinates. If an address is not yet in our directory, the server queries it from the Landesbetrieb Geoinformation und Vermessung and adds the official data for that address to the directory, without any link to you. While you type, only the street name is sent for suggestions. Instead of an address you can also choose just a district; then neither street nor house number is processed."],
+        ["why", "Showing matters, participation options and representatives near you."],
+        ["basis", "Art. 6(1)(b) and (f) GDPR."],
+        ["keep", "Who searched for an address is not stored, not even in the logs. The result is stored only on your device (see 3.3). Later requests contain only a point rounded to about 100 metres, the street name and the identifiers of district, neighbourhood and constituency, never the house number."],
+        ["to", "Landesbetrieb Geoinformation und Vermessung (LGV), Neuenfelder Straße 19, 21109 Hamburg, via api.hamburg.de. No transfer to third countries other than via hosting (3.1)."],
       ],
     },
-    en: {
-      h: "Maps",
-      p: [
-        "Where the app shows a map (construction sites and development plans), your device loads map images from CARTO (basemaps.cartocdn.com) and part of the map program from unpkg.com. These providers receive your IP address, as with any request on the internet. Without a map there is no such request.",
+    {
+      h: "3.3 Storage on your device",
+      rows: [
+        ["what", "Your browser’s local storage (localStorage) holds: your location (result of 3.2), the matters you follow, date and number of your visits, your answers in the daily quiz for that day, your entries in the tax calculator and in “Guess”, hints you have closed, and the content loaded last, so the app starts faster. If you switch the language, your choice is stored in a cookie (“lang”, valid for one year). These data leave your device only as described in 3.2, 3.4 and 3.5."],
+        ["why", "Providing the features you use."],
+        ["basis", "§ 25(2) no. 2 TDDDG (strictly necessary for the service you request) and Art. 6(1)(f) GDPR."],
+        ["keep", "Until you clear this website’s data in your browser; the “lang” cookie for one year at most. Changing your location in the profile replaces the previous one."],
+        ["to", "None."],
       ],
     },
-  },
-  {
-    de: {
-      h: "Automatische Zusammenfassungen",
-      p: [
-        "Kurzfassungen von Anträgen, Beschlüssen und Plänen schreibt eine KI von OpenAI. Sie bekommt dafür nur öffentliche Dokumente der Stadt und der Parlamente, niemals Daten über dich.",
+    {
+      h: "3.4 Following matters",
+      rows: [
+        ["what", "To show whether there is news on matters you follow, the app sends their identifiers to our server."],
+        ["why", "In-app notice of new steps."],
+        ["basis", "Art. 6(1)(b) and (f) GDPR."],
+        ["keep", "The identifiers are not stored on the server. No account or profile is created."],
+        ["to", "Hosting (3.1)."],
       ],
     },
-    en: {
-      h: "Automatic summaries",
-      p: [
-        "Short versions of motions, decisions and plans are written by an AI from OpenAI. It only receives public documents of the city and the parliaments, never any data about you.",
+    {
+      h: "3.5 Daily quiz",
+      rows: [
+        ["what", "When you answer a quiz question, the app sends your answer. For each question we only store how many answers and how many correct answers were received."],
+        ["why", "Showing what percentage of users answered a question correctly."],
+        ["basis", "Art. 6(1)(f) GDPR."],
+        ["keep", "The count contains no personal data and is kept indefinitely."],
+        ["to", "Hosting (3.1)."],
       ],
     },
-  },
-  {
-    de: {
-      h: "Wenn du uns schreibst",
-      p: [
-        "Schreibst du uns eine E-Mail, etwa über „Feedback und Kontakt“ oder „Stimmt hier was nicht?“, nutzen wir deine Adresse und deine Nachricht nur, um zu antworten und die App zu verbessern. Das Postfach liegt bei Google (Gmail). Wir löschen Nachrichten, wenn sie erledigt sind und keine Pflicht zur Aufbewahrung besteht (Art. 6 Abs. 1 lit. f DSGVO).",
+    {
+      h: "3.6 Audience measurement",
+      rows: [
+        ["what", "We use Vercel Web Analytics. Only the path of the page requested is sent, without anything else, so never an address or street, plus device type, browser and country of origin. Opened detail views and sources are counted as pages of their own, with the identifier of the public matter (e.g. “/blatt/decisions/hamburg-mitte-123”). No cookies are set. Repeat visits on the same day are recognised by a value computed from the request and discarded after 24 hours."],
+        ["why", "Statistical analysis of use to improve the app."],
+        ["basis", "Art. 6(1)(f) GDPR. Our legitimate interest lies in improving the service."],
+        ["keep", "Only aggregated figures are evaluated. Recognition is only possible within 24 hours."],
+        ["to", `${VERCEL}. ${DPF.en}`],
       ],
     },
-    en: {
-      h: "If you write to us",
-      p: [
-        "If you email us, e.g. via “Feedback and contact” or “Something wrong here?”, we use your address and message only to reply and to improve the app. The mailbox is hosted by Google (Gmail). We delete messages once they are dealt with and there is no duty to keep them (Art. 6(1)(f) GDPR).",
+    {
+      h: "3.7 Maps",
+      rows: [
+        ["what", "On pages with a map (construction sites and development plans), your browser loads map images from CARTO and part of the map program from unpkg.com. These providers receive your IP address and technical details of the request. Without a map, no data are transferred."],
+        ["why", "Showing construction sites and plans on a map."],
+        ["basis", "Art. 6(1)(f) GDPR. Our legitimate interest lies in a clear spatial presentation."],
+        ["keep", "We store no data. The providers process the data under their own responsibility."],
+        ["to", "CartoDB Inc. (CARTO), 307 Fifth Avenue, Floor 9, New York, NY 10016, USA; unpkg.com (delivery of open-source software). Data may be transferred to the USA."],
       ],
     },
-  },
-  {
-    de: {
-      h: "Deine Rechte",
-      p: [
-        "Du hast das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung, auf Datenübertragbarkeit und darauf, einer Verarbeitung aus berechtigtem Interesse zu widersprechen (Art. 15 bis 21 DSGVO). Schreib uns dafür einfach. Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, in Hamburg beim Hamburgischen Beauftragten für Datenschutz und Informationsfreiheit.",
+    {
+      h: "3.8 Automatic summaries",
+      rows: [
+        ["what", "Summaries of motions, decisions and plans are created with an AI service by OpenAI. Only public documents of the city and the parliaments are sent for this."],
+        ["why", "Making public matters easy to understand."],
+        ["basis", "No personal data of users are processed."],
+        ["keep", "Not applicable."],
+        ["to", "No user data."],
       ],
     },
-    en: {
-      h: "Your rights",
-      p: [
-        "You have the right of access, rectification, erasure and restriction of processing, to data portability, and to object to processing based on legitimate interest (Art. 15–21 GDPR). Just write to us. You can also complain to a data protection authority; in Hamburg that is the Hamburg Commissioner for Data Protection and Freedom of Information.",
+    {
+      h: "3.9 Contact by email",
+      rows: [
+        ["what", "If you email us, e.g. via “Feedback and contact” or “Something wrong here?”, we process your email address, your name if given, and the content of your message."],
+        ["why", "Handling and answering your enquiry and improving the app."],
+        ["basis", "Art. 6(1)(f) GDPR; for enquiries about cooperation Art. 6(1)(b) GDPR."],
+        ["keep", "Until your enquiry has been fully dealt with, unless statutory retention obligations apply."],
+        ["to", "Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland (Gmail). Data may be transferred to Google LLC in the USA; this is based on the EU-US Data Privacy Framework."],
       ],
     },
-  },
-]
+  ],
+}
+
+const OUTRO: Record<Lang, Block[]> = {
+  de: [
+    { h: "4. Datensicherheit", p: ["Die Übertragung zwischen Ihrem Gerät und der App erfolgt verschlüsselt (TLS)."] },
+    {
+      h: "5. Ihre Rechte",
+      p: [
+        "Sie haben gegenüber uns folgende Rechte hinsichtlich der Sie betreffenden personenbezogenen Daten:",
+        "Recht auf Auskunft (Art. 15 DSGVO) · Recht auf Berichtigung (Art. 16 DSGVO) · Recht auf Löschung (Art. 17 DSGVO) · Recht auf Einschränkung der Verarbeitung (Art. 18 DSGVO) · Recht auf Datenübertragbarkeit (Art. 20 DSGVO).",
+        "Zur Ausübung Ihrer Rechte genügt eine Nachricht an die oben genannte E-Mail-Adresse.",
+      ],
+    },
+    {
+      h: "6. Widerspruchsrecht",
+      p: [
+        "Soweit wir Daten auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO verarbeiten, haben Sie das Recht, aus Gründen, die sich aus Ihrer besonderen Situation ergeben, jederzeit Widerspruch gegen diese Verarbeitung einzulegen (Art. 21 DSGVO). Wir verarbeiten die Daten dann nicht mehr, es sei denn, wir können zwingende schutzwürdige Gründe nachweisen, die Ihre Interessen überwiegen.",
+      ],
+    },
+    {
+      h: "7. Beschwerderecht",
+      p: [
+        "Sie haben das Recht, sich bei einer Datenschutz-Aufsichtsbehörde zu beschweren (Art. 77 DSGVO). Für uns zuständig ist: Der Hamburgische Beauftragte für Datenschutz und Informationsfreiheit, Ludwig-Erhard-Straße 22, 20459 Hamburg, mailbox@datenschutz.hamburg.de.",
+      ],
+    },
+    { h: "8. Änderungen", p: ["Wir passen diese Datenschutzerklärung an, wenn sich die App oder die Rechtslage ändert. Es gilt die jeweils hier veröffentlichte Fassung."] },
+  ],
+  en: [
+    { h: "4. Data security", p: ["Data between your device and the app are transmitted encrypted (TLS)."] },
+    {
+      h: "5. Your rights",
+      p: [
+        "You have the following rights regarding personal data concerning you:",
+        "Right of access (Art. 15 GDPR) · right to rectification (Art. 16 GDPR) · right to erasure (Art. 17 GDPR) · right to restriction of processing (Art. 18 GDPR) · right to data portability (Art. 20 GDPR).",
+        "To exercise your rights, a message to the email address above is sufficient.",
+      ],
+    },
+    {
+      h: "6. Right to object",
+      p: [
+        "Where we process data on the basis of Art. 6(1)(f) GDPR, you have the right to object at any time, on grounds relating to your particular situation (Art. 21 GDPR). We will then no longer process the data unless we can demonstrate compelling legitimate grounds that override your interests.",
+      ],
+    },
+    {
+      h: "7. Right to lodge a complaint",
+      p: [
+        "You have the right to lodge a complaint with a data protection supervisory authority (Art. 77 GDPR). The authority responsible for us is: Der Hamburgische Beauftragte für Datenschutz und Informationsfreiheit, Ludwig-Erhard-Straße 22, 20459 Hamburg, mailbox@datenschutz.hamburg.de.",
+      ],
+    },
+    { h: "8. Changes", p: ["We update this privacy policy when the app or the law changes. The version published here applies."] },
+  ],
+}
 
 export default async function Page() {
   const { m } = await getMessages()
   const done = imprintComplete()
-  const Controller = ({ missing }: { missing: string }) => (
-    <p>
-      {done ? (
-        IMPRINT.providers.map((p) => (
-          <span key={p.name} className="mb-1 block">
-            <span className="block font-semibold">{p.name}</span>
-            {p.address.map((l) => (
-              <span key={l} className="block">
-                {l}
-              </span>
-            ))}
-          </span>
-        ))
-      ) : (
-        <span className="block text-muted-foreground">{missing}</span>
-      )}
-      <a href={`mailto:${IMPRINT.email}`} className="mt-1 block underline underline-offset-2">
-        {IMPRINT.email}
-      </a>
-    </p>
+
+  const Section = ({ b }: { b: Block }) => (
+    <section className="flex flex-col gap-2">
+      <h2 className="mt-3 text-lg">{b.h}</h2>
+      {b.p.map((t) => (
+        <p key={t.slice(0, 48)}>{t}</p>
+      ))}
+    </section>
   )
-  const Lang = ({ lang }: { lang: "de" | "en" }) => (
+
+  const Lang = ({ lang }: { lang: Lang }) => (
     <article lang={lang} className="flex flex-col gap-3">
-      <h1 className="text-2xl">{lang === "de" ? "Datenschutz" : "Privacy"}</h1>
+      <h1 className="text-2xl">{lang === "de" ? "Datenschutzerklärung" : "Privacy policy"}</h1>
       {lang === "en" ? <p className="text-sm text-muted-foreground">English translation for convenience. The German version is legally binding.</p> : null}
-      <h2 className="mt-2 text-lg">{lang === "de" ? "Verantwortlich" : "Controller"}</h2>
-      <Controller missing={lang === "de" ? "Angaben folgen, siehe Impressum." : "Details to follow, see legal notice."} />
-      {SECTIONS.map((s) => (
-        <section key={s.de.h} className="flex flex-col gap-2">
-          <h2 className="mt-2 text-lg">{s[lang].h}</h2>
-          {s[lang].p.map((t) => (
-            <p key={t.slice(0, 40)}>{t}</p>
-          ))}
+
+      <section className="flex flex-col gap-2">
+        <h2 className="mt-3 text-lg">{lang === "de" ? "1. Verantwortliche" : "1. Controllers"}</h2>
+        <p>{lang === "de" ? "Verantwortlich für die Datenverarbeitung im Sinne von Art. 4 Nr. 7 DSGVO sind:" : "The controllers within the meaning of Art. 4(7) GDPR are:"}</p>
+        {done ? (
+          IMPRINT.providers.map((p) => (
+            <p key={p.name}>
+              <span className="block font-semibold">{p.name}</span>
+              {p.address.map((l) => (
+                <span key={l} className="block">
+                  {l}
+                </span>
+              ))}
+            </p>
+          ))
+        ) : (
+          <p className="text-muted-foreground">{lang === "de" ? "Angaben folgen, siehe Impressum." : "Details to follow, see legal notice."}</p>
+        )}
+        <p>
+          {lang === "de" ? "E-Mail" : "Email"}:{" "}
+          <a href={`mailto:${IMPRINT.email}`} className="underline underline-offset-2">
+            {IMPRINT.email}
+          </a>
+        </p>
+      </section>
+
+      {INTRO[lang].map((b) => (
+        <Section key={b.h} b={b} />
+      ))}
+
+      <h2 className="mt-3 text-lg">{lang === "de" ? "3. Verarbeitungen im Einzelnen" : "3. Processing in detail"}</h2>
+      {ACTIVITIES[lang].map((a) => (
+        <section key={a.h} className="flex flex-col gap-2">
+          <h3 className="mt-1 text-base font-semibold">{a.h}</h3>
+          <dl className="flex flex-col gap-2">
+            {a.rows.map(([k, v]) => (
+              <div key={k}>
+                <dt className="text-sm font-semibold text-muted-foreground">{LABEL[lang][k as keyof (typeof LABEL)["de"]]}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
       ))}
-      <p className="text-sm text-muted-foreground">{lang === "de" ? "Stand: Dezember 2026" : "As of December 2026"}</p>
+
+      {OUTRO[lang].map((b) => (
+        <Section key={b.h} b={b} />
+      ))}
+
+      <p className="mt-2 text-sm text-muted-foreground">{STAND[lang]}</p>
     </article>
   )
 
