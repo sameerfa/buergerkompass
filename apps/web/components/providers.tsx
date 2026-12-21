@@ -1,11 +1,13 @@
 "use client"
 
 import * as React from "react"
+import { usePathname } from "next/navigation"
 import type { AreaInfo, DetailView, Lang, Localized, Ref } from "@workspace/shared-kernel"
 
 import { DetailSheet, type Doc } from "@/components/detail-sheet"
 import { messagesFor, type Messages } from "@/lib/messages"
-import { clearStaleUrl, leaveUrl, sheetInUrl } from "@/lib/track"
+import type { Opened } from "@/lib/deep-link"
+import { leaveUrl, sheetInUrl, takeOpenedFromUrl } from "@/lib/track"
 import { areaQuery } from "@/lib/use-screen"
 
 const AREA_KEY = "bk.area.v1"
@@ -84,9 +86,13 @@ export function AppProviders({ lang, children }: { lang: Lang; children: React.R
     setDoc({ url, title: title ?? null })
   }, [])
 
+  // A reloaded or shared link (?blatt=… / ?quelle=…) reopens what it names, once there is an area (see below).
+  const [pending, setPending] = React.useState<Opened | null>(null)
+  const pathname = usePathname()
+
   // Back (button, gesture) closes the sheet: it has its own history entry (?blatt= / ?quelle=, lib/track.ts).
   React.useEffect(() => {
-    clearStaleUrl()
+    setPending(takeOpenedFromUrl())
     const onPop = () => {
       if (sheetInUrl()) return
       closeSheet()
@@ -95,6 +101,38 @@ export function AppProviders({ lang, children }: { lang: Lang; children: React.R
     window.addEventListener("popstate", onPop)
     return () => window.removeEventListener("popstate", onPop)
   }, [closeSheet])
+
+  // Reopen it. Without an area the visitor goes through onboarding first; the link waits and opens right after.
+  // The sheet shows "Lade …" until the item is found: in the visitor's Bezirk, else in all of Hamburg (a link
+  // shared from another Bezirk). Not on the Projekte list at all (a survey, a grant): its source opens instead.
+  React.useEffect(() => {
+    if (!pending || !areaReady || !area || pathname === "/start") return
+    setPending(null)
+    if (pending.url) return openLink(pending.url)
+    const ref = pending.ref!
+    if (pending.kind === "quelle") return openSource(ref)
+    const placeholder: DetailView = { ref, kind: { de: "", en: "" }, title: messagesFor(lang).loading, facts: [], sources: [], partial: "bezirk" }
+    shown.current = placeholder
+    setDoc(null)
+    setSheet(placeholder)
+    setSheetFailed(false)
+    void (async () => {
+      for (const scope of ["bezirk", "city"] as const) {
+        try {
+          const res = await fetch(`/api/screens/projekte/item?${areaQuery(area, { scope, domain: ref.domain, id: ref.id })}`)
+          if (!res.ok) continue
+          const full = (await res.json()) as DetailView
+          if (shown.current !== placeholder) return
+          shown.current = full
+          setSheet(full)
+          return
+        } catch {
+          // offline or a server error: try the next scope, then the source
+        }
+      }
+      if (shown.current === placeholder) openSource(ref)
+    })()
+  }, [pending, areaReady, area, pathname, lang, openLink, openSource])
 
   React.useEffect(() => {
     setAreaState(readArea())

@@ -3,6 +3,8 @@
 import { pageview } from "@vercel/analytics"
 import type { Ref } from "@workspace/shared-kernel"
 
+import { encodeOpened, openedIn, type Opened } from "@/lib/deep-link"
+
 const slug = (s: string) =>
   s
     .toLowerCase()
@@ -40,8 +42,8 @@ export function linkSlug(url: string): { site: string; page: string } {
   }
 }
 
-// What is open is also shown in the address bar (?blatt=… or ?quelle=…), so Back closes it and the link
-// says what you're looking at. One history entry per opened sheet; switching inside it replaces that entry.
+// What is open is also shown in the address bar (?blatt=… or ?quelle=…, lib/deep-link.ts), so Back closes it
+// and a reloaded or shared link reopens it. One history entry per opened sheet; switching inside it replaces that entry.
 const KEYS = ["blatt", "quelle"] as const
 let pushed = false
 
@@ -57,11 +59,17 @@ function showInUrl(key: (typeof KEYS)[number], value: string) {
   }
 }
 
-/** The app closed the sheet (X, swipe): drop its history entry. */
+/** The app closed the sheet (X, swipe): drop its history entry, or the parameter of a sheet opened from a link. */
 export function leaveUrl() {
-  if (!pushed) return
-  pushed = false
-  window.history.back()
+  if (pushed) {
+    pushed = false
+    window.history.back()
+    return
+  }
+  const u = new URL(window.location.href)
+  if (!KEYS.some((k) => u.searchParams.has(k))) return
+  for (const k of KEYS) u.searchParams.delete(k)
+  window.history.replaceState(null, "", u)
 }
 
 /** True while the address bar names an open sheet or source. False after Back: then the sheet should close. */
@@ -72,30 +80,35 @@ export function sheetInUrl(): boolean {
   return false
 }
 
-/** A reload or shared link with ?blatt= opens nothing: drop the stale parameter. */
-export function clearStaleUrl() {
+/**
+ * A reloaded or shared link (?blatt=… / ?quelle=…): what it names, and the parameter taken off the address, so
+ * reopening it pushes its own entry and Back lands on the plain page, as when the sheet was opened by a tap.
+ */
+export function takeOpenedFromUrl(): Opened | null {
   const u = new URL(window.location.href)
-  if (!KEYS.some((k) => u.searchParams.has(k))) return
+  if (!KEYS.some((k) => u.searchParams.has(k))) return null
+  const opened = openedIn(u.search)
   for (const k of KEYS) u.searchParams.delete(k)
   window.history.replaceState(null, "", u)
+  return opened
 }
 
 /**
  * Bottom sheets and the sources opened in them count as pages of their own in Vercel Web Analytics:
  * "/blatt/decisions/hamburg-mitte-123" for a sheet, "/quelle/parliament/23-6017" for a source by ref,
  * "/quelle/link/hamburg-de/<page>" for any other link read in the app. Paths, because Vercel's dashboard
- * only reports paths and routes (our beforeSend also drops every query string). The same path goes into
- * the address bar as ?blatt= / ?quelle=.
+ * only reports paths and routes (our beforeSend also drops every query string). The address bar gets the
+ * readable-back form instead (?blatt=decisions/hamburg-nord/…, lib/deep-link.ts).
  */
 export function trackView(kind: "blatt" | "quelle", target: Ref | string) {
   const { path, route } = pathOf(kind, target)
   pageview({ route, path })
-  showInUrl(kind, path.slice(kind.length + 2))
+  showInUrl(kind, encodeOpened(target))
 }
 
 /** Back from a source to its sheet: the address bar names the sheet again, without counting it twice. */
 export function showSheetInUrl(ref: Ref) {
-  showInUrl("blatt", pathOf("blatt", ref).path.slice("blatt".length + 2))
+  showInUrl("blatt", encodeOpened(ref))
 }
 
 function pathOf(kind: "blatt" | "quelle", target: Ref | string): { path: string; route: string } {
