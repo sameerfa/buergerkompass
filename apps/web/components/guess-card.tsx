@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { Check, ChevronRight, X } from "lucide-react"
-import { TOPIC_LABEL } from "@workspace/shared-kernel"
+import { viewOf, TOPIC_LABEL } from "@workspace/shared-kernel"
 import { estimate, parseSalary } from "@workspace/budget"
 
 import { Button } from "@workspace/ui/components/button"
@@ -94,7 +94,7 @@ export function GuessCard({ guess }: { guess: Guess }) {
             {people ? <p className="text-muted-foreground">{m.guessCompare(people.toLocaleString(locale), fmt(salary))}</p> : null}
             {guess.kind === "motions" ? <p className="text-muted-foreground">{m.guessMotionsNote}</p> : null}
             {guess.kind === "grant" ? (
-              <Button variant="link" className="min-h-11 self-start px-0" onClick={() => openSheet(guess.item.view)}>
+              <Button variant="link" className="min-h-11 self-start px-0" onClick={() => openSheet(viewOf(guess.item))}>
                 {m.guessDetails}
                 <ChevronRight aria-hidden />
               </Button>

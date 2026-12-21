@@ -2,30 +2,48 @@
 
 import * as React from "react"
 import { Info } from "lucide-react"
-import { todayIso, type ListItem } from "@workspace/shared-kernel"
+import { todayIso, TOPIC_LABEL, viewOf, type ListItem } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"
 import { useApp } from "@/components/providers"
 import { TEXT_LINK } from "@/components/chip"
+import { iconOf } from "@/components/item-icon"
 import { leadOf, type Lead } from "@/lib/lead"
 
-/** The big figure in front of a row: "400 m", "18. Dez.", "SPD". Long ones step down a size so they stay in the column. */
-export function LeadFigure({ lead }: { lead: Lead | null }) {
-  if (!lead) return <span />
+/**
+ * The big figure in front of a row: "400 m", "18. Dez.", "SPD". Figure and unit are two lines of their own, and the
+ * column may grow and wrap: browsers that translate the page turn "18. Dez." into "December 18th".
+ */
+export function LeadFigure({ lead }: { lead: Lead }) {
+  // "m", "km", "€" stay next to the figure; words ("Dez.", "Mio. €") go under it.
+  const unit = (lead.small?.length ?? 9) <= 2
   return (
-    <span className="font-heading leading-none font-semibold tabular-nums">
-      <span className={lead.big.length > 6 ? "text-xl" : "text-[1.7rem]"}>{lead.big}</span>
-      {lead.small ? <>
-          {" "}
-          <span className="text-[17px] font-medium whitespace-nowrap text-muted-foreground">{lead.small}</span>
-        </> : null}
+    <span translate="no" className="max-w-24 min-w-19 shrink-0 font-heading leading-none font-semibold wrap-anywhere tabular-nums">
+      <span className={cn(unit ? "inline" : "block", lead.big.length > 6 ? "text-xl" : "text-[1.7rem]")}>{lead.big}</span>
+      {unit ? " " : null}
+      {lead.small ? <span className={cn("text-[17px] leading-tight font-medium text-muted-foreground", !unit && "mt-0.5 block")}>{lead.small}</span> : null}
+    </span>
+  )
+}
+
+/** What a row is about: the topic with its icon; without a topic, what kind of thing it is. */
+function TopicLine({ item }: { item: ListItem }) {
+  const { t } = useApp()
+  const domain = item.view.ref.domain
+  const topic = item.topics?.[0]
+  if (!topic && (domain === "representation" || domain === "participation")) return null
+  const Icon = iconOf(topic, item.stage, domain)
+  return (
+    <span className="mb-0.5 flex items-center gap-1.5 text-[15px] leading-tight font-medium">
+      <Icon aria-hidden className="size-[18px] shrink-0" strokeWidth={2} />
+      {topic ? t(TOPIC_LABEL[topic].short) : t(item.view.kind)}
     </span>
   )
 }
 
 /**
- * One row of any list: the figure that matters, the title, one or two quiet lines. No icon, no card, no badge.
+ * One row of any list: the figure that matters, the topic with its icon, the title, one or two quiet lines. No card, no badge.
  * The plain-language summary lives in the bottom sheet, one tap away.
  */
 export function ListRow({ item, by, active = false, id }: { item: ListItem; by?: "auto" | "date"; active?: boolean; id?: string }) {
@@ -49,14 +67,14 @@ export function ListRow({ item, by, active = false, id }: { item: ListItem; by?:
       <button
         type="button"
         className={cn(
-          "grid min-h-14 w-full items-start gap-3 border-b px-5 py-3.5 text-left outline-none hover:bg-card focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset",
-          lead ? "grid-cols-[76px_1fr]" : "grid-cols-1",
+          "flex min-h-14 w-full items-start gap-3 border-b px-5 py-3.5 text-left outline-none hover:bg-card focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset",
           active && "bg-card"
         )}
-        onClick={() => openSheet({ ...v, stage: v.stage ?? item.stage, topics: v.topics ?? item.topics, step: v.step ?? item.step })}
+        onClick={() => openSheet(viewOf(item))}
       >
         {lead ? <LeadFigure lead={lead} /> : null}
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <TopicLine item={item} />
           <span className="line-clamp-3 text-[17px] leading-[1.25] font-semibold hyphens-auto">{t(item.short) || v.title}</span>
           {line ? <span className="line-clamp-2 text-[15px] leading-snug text-muted-foreground">{line}</span> : null}
         </span>

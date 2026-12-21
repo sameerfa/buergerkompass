@@ -5,10 +5,12 @@ export type LatLon = { lat: number; lon: number }
 export type Place = { id: string; label: string; point: LatLon; distanceM?: number }
 
 /** Drawing area in SVG units; the component scales it to the screen width. */
-export const FACE = { w: 390, h: 344, cx: 195, cy: 172, r: 156 } as const
+export const FACE = { w: 390, h: 344, cx: 195, cy: 172, r: 154 } as const
 /** Needle length; dots never come closer to the middle than this plus a gap. */
 export const NEEDLE = 42
-const DOT_MIN = 52
+const DOT_MIN = 58
+/** Radius of a place on the face: a disc with the topic icon in it. */
+export const DISC = 13
 /** Size of the labels (Barlow Condensed 17 px): a safe average, so labels rather keep more room than touch. */
 const CHAR = 7.7
 const LINE = 18
@@ -85,7 +87,7 @@ export function layout(places: Place[], home: LatLon): Face {
 
   const taken: Box[] = [
     ...rings.map((r) => around(r.x, r.y, 46, 18)),
-    ...dots.map((d) => around(d.x, d.y, 14, 14)),
+    ...dots.map((d) => around(d.x, d.y, DISC * 2, DISC * 2)),
     around(FACE.cx, FACE.cy, NEEDLE * 1.5, NEEDLE * 1.5),
     around(FACE.cx, FACE.cy - FACE.r, 18, 18),
   ]
@@ -93,18 +95,18 @@ export function layout(places: Place[], home: LatLon): Face {
   places.forEach((p, i) => {
     const d = dots[i]!
     // Several papers on one street share its middle: one label is enough.
-    if (spots.some((s) => Math.hypot(s.x - d.x, s.y - d.y) < 6)) return
+    if (spots.some((s) => Math.hypot(s.x - d.x, s.y - d.y) < 10)) return
     spots.push(d)
     const w = p.label.length * CHAR
     const options = [
-      { x: d.x + 12, y: d.y, anchor: "start" as const, left: d.x + 12 },
-      { x: d.x - 12, y: d.y, anchor: "end" as const, left: d.x - 12 - w },
-      { x: d.x, y: d.y + 18, anchor: "middle" as const, left: d.x - w / 2 },
-      { x: d.x, y: d.y - 18, anchor: "middle" as const, left: d.x - w / 2 },
-      { x: d.x - 6, y: d.y + 18, anchor: "start" as const, left: d.x - 6 },
-      { x: d.x + 6, y: d.y + 18, anchor: "end" as const, left: d.x + 6 - w },
-      { x: d.x - 6, y: d.y - 18, anchor: "start" as const, left: d.x - 6 },
-      { x: d.x + 6, y: d.y - 18, anchor: "end" as const, left: d.x + 6 - w },
+      { x: d.x + 18, y: d.y, anchor: "start" as const, left: d.x + 18 },
+      { x: d.x - 18, y: d.y, anchor: "end" as const, left: d.x - 18 - w },
+      { x: d.x, y: d.y + 24, anchor: "middle" as const, left: d.x - w / 2 },
+      { x: d.x, y: d.y - 24, anchor: "middle" as const, left: d.x - w / 2 },
+      { x: d.x - 6, y: d.y + 24, anchor: "start" as const, left: d.x - 6 },
+      { x: d.x + 6, y: d.y + 24, anchor: "end" as const, left: d.x + 6 - w },
+      { x: d.x - 6, y: d.y - 24, anchor: "start" as const, left: d.x - 6 },
+      { x: d.x + 6, y: d.y - 24, anchor: "end" as const, left: d.x + 6 - w },
     ]
     for (const o of options) {
       const box = { x: o.left, y: o.y - LINE / 2, w, h: LINE }

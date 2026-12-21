@@ -296,6 +296,8 @@ export const messages = {
     pdf: "PDF",
     source: "Quelle",
 
+    mainNav: "Hauptnavigation",
+    topicHome: "Was interessiert dich?",
     nearNote: "Entfernungen sind ungefähr. Was nur eine Straße nennt, steht in deren Mitte.",
     nearNone: "Im Umkreis von 5 km ist gerade nichts geplant oder im Bau.",
     nearMap: (n: number) => `Alle ${n} Baustellen und Pläne auf der Karte`,
@@ -626,6 +628,8 @@ export const messages = {
     pdf: "PDF",
     source: "Source",
 
+    mainNav: "Main navigation",
+    topicHome: "What are you interested in?",
     nearNote: "Distances are approximate. Anything that only names a street sits in the middle of it.",
     nearNone: "Nothing is planned or being built within 5 km right now.",
     nearMap: (n: number) => `All ${n} construction sites and plans on the map`,
