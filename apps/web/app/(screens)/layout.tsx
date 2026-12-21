@@ -13,7 +13,7 @@ export default async function ScreensLayout({ children }: { children: React.Reac
         <AreaGate>{children}</AreaGate>
       </main>
       <InstallBar />
-      <TabBar labels={m.tabs} />
+      <TabBar labels={m.tabs} label={m.mainNav} />
     </div>
   )
 }

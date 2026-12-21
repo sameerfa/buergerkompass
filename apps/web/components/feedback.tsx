@@ -1,12 +1,14 @@
 "use client"
 
 import * as React from "react"
-import { Bug, Lightbulb, X } from "lucide-react"
+import { Bug, CircleHelp, Handshake, Lightbulb, X } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 import { useApp } from "@/components/providers"
 import { CONTACT_EMAIL, FEEDBACK_CARD_VISIT, mailto, type ContactKind } from "@/lib/contact"
 import { readJson } from "@/lib/use-since"
+
+const ICON: Record<ContactKind, typeof Bug> = { frage: CircleHelp, idee: Lightbulb, fehler: Bug, kooperation: Handshake }
 
 /** Profil: "Feedback und Kontakt", four ways in, each a ready e-mail. */
 export function ContactCard() {
@@ -21,15 +23,19 @@ export function ContactCard() {
         <p className="text-muted-foreground">{m.contactSub}</p>
       </div>
       <div className="-mx-5 border-t">
-        {kinds.map((k) => (
+        {kinds.map((k) => {
+          const Icon = ICON[k]
+          return (
             <a
               key={k}
               href={mailto(k, k === "fehler" ? [where, page] : [])}
               className="flex min-h-13 items-center gap-3 border-b px-5 py-3 text-[17px] font-semibold outline-none hover:bg-card focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset"
             >
+              <Icon aria-hidden className="size-5 shrink-0" strokeWidth={1.75} />
               {m.contactKind[k]}
             </a>
-        ))}
+          )
+        })}
       </div>
       <p className="text-[15px] text-muted-foreground">
         {m.contactMail} <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-2">{CONTACT_EMAIL}</a>

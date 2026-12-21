@@ -2,7 +2,7 @@
 
 import { FileText } from "lucide-react"
 import { useTheme } from "next-themes"
-import type { ListItem, Stage } from "@workspace/shared-kernel"
+import { viewOf, type ListItem, type Stage } from "@workspace/shared-kernel"
 
 import { Map, MapControls, MapMarker, MarkerContent } from "@workspace/ui/components/map"
 import { MapGuard } from "@/components/map-guard"
@@ -47,7 +47,7 @@ export function AreaMap({ items, home, zoom = 13.2, showHome = true }: { items: 
             </MapMarker>
           ) : null}
           {pins.map((p) => (
-            <MapMarker key={p.id} longitude={p.point!.lon} latitude={p.point!.lat} onClick={() => openSheet({ ...p.view, stage: p.view.stage ?? p.stage })}>
+            <MapMarker key={p.id} longitude={p.point!.lon} latitude={p.point!.lat} onClick={() => openSheet(viewOf(p))}>
               <MarkerContent>
                 <button
                   type="button"
