@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
-    "./ingest": "./src/ingest.ts"
+    "./ingest": "./src/ingest.ts",
+    "./guess": "./src/guess.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

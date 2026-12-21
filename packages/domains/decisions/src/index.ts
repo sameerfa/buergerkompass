@@ -1,8 +1,8 @@
 import { and, desc, inArray, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
-import { BEZIRKE, formatDate, forYouLabelOf, same, topicsOf, type DetailView, type ListItem, type Localized, type Scope, type TimelineStep, wholeSentences, withNowSource } from "@workspace/shared-kernel"
+import { BEZIRKE, formatDate, forYouLabelOf, same, topicsOf, type DetailView, type ListItem, type Localized, type Scope, type TimelineStep, type TopicKey, wholeSentences, withNowSource } from "@workspace/shared-kernel"
 
-import { tallyActivity, type BezirkActivity } from "./activity"
+import { motionCounts, tallyActivity, type BezirkActivity } from "./activity"
 import { ensureFresh, type FeedKey } from "./ingest"
 import { programmeFor } from "./programmes"
 import { glossaryKind, partiesOf, STEP_OF, trackOf, type KindLabel, type Track } from "./kinds"
@@ -260,4 +260,15 @@ export async function bezirkActivity(bezirk: string): Promise<BezirkActivity & {
   const ctx = { street: "", stadtteil: null }
   const a = tallyActivity(rows, (r) => toListItem(r, "bezirk", ctx, aiKinds))
   return { ...a, programmes: Object.fromEntries(a.parties.map((p) => [p, programmeFor(p, bezirk)])) }
+}
+
+/** Motions per topic in the Bezirk over the last 12 months, each paper once (see motionCounts). */
+export async function bezirkMotions(bezirk: string): Promise<Partial<Record<TopicKey, number>>> {
+  await ensureFresh([{ kind: "bezirk", value: bezirk }]).catch(() => {})
+  const rows = await db()
+    .select()
+    .from(papers)
+    .where(sql`${papers.bezirk} = ${bezirk} and ${papers.publishedAt} > now() - interval '12 months'`)
+    .limit(3000)
+  return motionCounts(rows)
 }

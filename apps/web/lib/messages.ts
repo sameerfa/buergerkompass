@@ -310,6 +310,11 @@ export const messages = {
     guessCompare: (n: string, salary: string) =>
       `So viel bleibt von der Einkommensteuer von etwa ${n} Menschen mit ${salary} brutto im Jahr in Hamburg.`,
     guessDetails: "Details & Quelle",
+    guessMotionsQ: (topic: string) => `Wie viele Anträge zum Thema „${topic}“ gab es in den letzten 12 Monaten?`,
+    guessMotionsWhere: (bezirk: string) => `Bezirksversammlung ${bezirk}`,
+    guessMotionsAbout: "Eine echte Zahl aus deiner Bezirksversammlung. Keine Punkte, nur Neugier.",
+    guessMotionsNote: "Jeder Antrag zählt einmal, auch wenn mehrere Fraktionen ihn gestellt haben. Das Thema ordnen wir über Stichwörter zu.",
+    guessMotionsOpen: (topic: string) => `Alles zu ${topic} in deinem Bezirk`,
     guessNext: "Nächste Woche gibt es eine neue Frage.",
   },
   en: {
@@ -620,6 +625,11 @@ export const messages = {
     guessCompare: (n: string, salary: string) =>
       `That's what Hamburg keeps from the income tax of about ${n} people earning ${salary} gross a year.`,
     guessDetails: "Details & source",
+    guessMotionsQ: (topic: string) => `How many motions on “${topic}” were there in the last 12 months?`,
+    guessMotionsWhere: (bezirk: string) => `District council ${bezirk}`,
+    guessMotionsAbout: "A real number from your district council. No points, just curiosity.",
+    guessMotionsNote: "Each motion counts once, even when several party groups filed it. Topics are assigned from keywords.",
+    guessMotionsOpen: (topic: string) => `Everything on ${topic} in your district`,
     guessNext: "There's a new question next week.",
   },
 }

@@ -1,21 +1,24 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import { Check, ChevronRight, CircleHelp, X } from "lucide-react"
-import type { ListItem } from "@workspace/shared-kernel"
+import { TOPIC_LABEL } from "@workspace/shared-kernel"
 import { estimate, parseSalary } from "@workspace/budget"
 
 import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { useApp } from "@/components/providers"
+import type { Guess } from "@/lib/guess"
 import { readJson } from "@/lib/use-since"
-
-export type Guess = { week: string; item: ListItem; amount: number; year: number | null; options: number[]; answer: number }
 
 const GUESS_KEY = "bk.guess"
 const SALARY_KEY = "bk.salary"
 
-/** One real grant, three rounded sums. Answer once per week, kept on the phone; no score anywhere. */
+/**
+ * "Schätz mal": one real number a week, three rounded answers. Answer once, kept on the phone; no score anywhere.
+ * Odd weeks a grant of the Bezirksamt, even weeks the motions on one topic in the Bezirksversammlung.
+ */
 export function GuessCard({ guess }: { guess: Guess }) {
   const { m, t, lang, openSheet } = useApp()
   const key = `${GUESS_KEY}:${guess.week}`
@@ -34,7 +37,9 @@ export function GuessCard({ guess }: { guess: Guess }) {
   })
 
   const locale = lang === "de" ? "de-DE" : "en-GB"
-  const eur = (n: number) => new Intl.NumberFormat(locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n)
+  const grant = guess.kind === "grant"
+  const fmt = (n: number) =>
+    grant ? new Intl.NumberFormat(locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n) : n.toLocaleString(locale)
   const pick = (i: number) => {
     setPicked(i)
     try {
@@ -43,11 +48,12 @@ export function GuessCard({ guess }: { guess: Guess }) {
       // ignore
     }
   }
-  // Tie the sum to the tax screen: how many people's Hamburg share of income tax that is.
+  // Grants: tie the sum to the tax screen, how many people's Hamburg share of income tax that is.
   const perPerson = estimate(salary).hamburg
-  const people = perPerson > 0 ? Math.max(1, Math.round(guess.amount / perPerson)) : null
+  const people = grant && perPerson > 0 ? Math.max(1, Math.round(guess.amount / perPerson)) : null
   const weekNo = guess.week.split("-W")[1] ?? guess.week
   const right = picked === guess.answer
+  const topic = guess.kind === "motions" ? t(TOPIC_LABEL[guess.topic].short) : ""
 
   return (
     <Card className="gap-3 py-4">
@@ -56,11 +62,13 @@ export function GuessCard({ guess }: { guess: Guess }) {
           <CircleHelp aria-hidden className="size-4" />
           {m.guessTitle} · {m.guessWeek(String(Number(weekNo)))}
         </CardDescription>
-        <CardTitle className="leading-snug">{m.guessQ(guess.year)}</CardTitle>
+        <CardTitle className="leading-snug">{grant ? m.guessQ(guess.year) : m.guessMotionsQ(topic)}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 px-4">
-        {/* Only the purpose before the guess: the list row and the sheet show the sum. */}
-        <p className="rounded-lg bg-muted px-3 py-2 text-sm">{t(guess.item.short) || guess.item.view.title}</p>
+        {/* Only what it's about before the guess: the list row and the sheet show the sum. */}
+        <p className="rounded-lg bg-muted px-3 py-2 text-sm">
+          {guess.kind === "grant" ? t(guess.item.short) || guess.item.view.title : m.guessMotionsWhere(guess.bezirk)}
+        </p>
         <div className="flex flex-col gap-2" role="group" aria-label={m.guessTitle}>
           {guess.options.map((v, i) => {
             const isAnswer = picked !== null && i === guess.answer
@@ -74,7 +82,7 @@ export function GuessCard({ guess }: { guess: Guess }) {
                 disabled={picked !== null && !isAnswer && !isWrongPick}
                 onClick={() => picked === null && pick(i)}
               >
-                {m.guessOption(eur(v))}
+                {m.guessOption(fmt(v))}
                 {isAnswer ? <Check aria-hidden /> : isWrongPick ? <X aria-hidden /> : null}
               </Button>
             )
@@ -83,17 +91,27 @@ export function GuessCard({ guess }: { guess: Guess }) {
         {picked !== null ? (
           <div className="flex flex-col gap-2 text-sm" aria-live="polite">
             <p>
-              <span className="font-semibold">{right ? m.guessRight : m.guessWrong}</span> {m.guessReal(eur(guess.amount))}
+              <span className="font-semibold">{right ? m.guessRight : m.guessWrong}</span> {m.guessReal(fmt(guess.amount))}
             </p>
-            {people ? <p className="text-muted-foreground">{m.guessCompare(people.toLocaleString(locale), eur(salary))}</p> : null}
-            <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => openSheet(guess.item.view)}>
-              {m.guessDetails}
-              <ChevronRight aria-hidden />
-            </Button>
+            {people ? <p className="text-muted-foreground">{m.guessCompare(people.toLocaleString(locale), fmt(salary))}</p> : null}
+            {guess.kind === "motions" ? <p className="text-muted-foreground">{m.guessMotionsNote}</p> : null}
+            {guess.kind === "grant" ? (
+              <Button variant="ghost" className="min-h-11 self-start px-2" onClick={() => openSheet(guess.item.view)}>
+                {m.guessDetails}
+                <ChevronRight aria-hidden />
+              </Button>
+            ) : (
+              <Button asChild variant="ghost" className="min-h-11 self-start px-2">
+                <Link href={`/projekte?thema=${guess.topic}`}>
+                  {m.guessMotionsOpen(topic)}
+                  <ChevronRight aria-hidden />
+                </Link>
+              </Button>
+            )}
             <p className="text-xs text-muted-foreground">{m.guessNext}</p>
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">{m.guessAbout}</p>
+          <p className="text-xs text-muted-foreground">{grant ? m.guessAbout : m.guessMotionsAbout}</p>
         )}
       </CardContent>
     </Card>
