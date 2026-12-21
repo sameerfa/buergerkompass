@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm"
+import { getTableColumns, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
 import { addDaysIso, formatDate, formatDistance, forYouLabelOf, NEAR_RADIUS_M, same, todayIso, type DetailView, type ListItem, type Localized, type NextUp, type Scope, type SourceRef, topicsOf, type Step, type TimelineStep, withNowSource } from "@workspace/shared-kernel"
 
@@ -6,7 +6,9 @@ import { items } from "./schema"
 
 export { items } from "./schema"
 
-type Row = typeof items.$inferSelect & { dist: number; inBezirk: boolean }
+/** An item as the screens need it: everything but the geometry (lat/lon place it). */
+export type ProjectRow = Omit<typeof items.$inferSelect, "geom">
+type Row = ProjectRow & { dist: number; inBezirk: boolean }
 
 const BAUSTELLEN_SRC: SourceRef = {
   url: "https://api.hamburg.de/datasets/v1/baustellen",
@@ -275,41 +277,75 @@ function scopeOf(r: Row): Scope {
 const OVERLAPS_BAUWEISER = sql`exists (select 1 from projects.items b where b.source = 'baustelle' and b.stage <> 'done'
   and ST_DWithin(b.geom::geography, ${items.geom}::geography, 60))`
 
+/** What any screen shows: finished items only for 2 years; police reports only while running and not already a Bauweiser site. */
+const SHOWN = sql`(${items.stage} <> 'done' or coalesce(${items.goneAt}, ${items.endsOn}::timestamptz, now()) > now() - interval '2 years')
+  and not (${items.source} = 'verkehr' and (${items.stage} = 'done' or ${OVERLAPS_BAUWEISER}))`
+
 /**
- * One query per screen (ADR-004): everything in the radius, plus the Bezirk or the whole city
- * when asked. Finished items older than 2 years (gone from the source, or ended / in force) drop out. Also returns "Als Nächstes bei dir":
- * works starting or ending in the next 3 weeks within the radius.
+ * Every item any screen can show, the same for every visitor: finished items only for 2 years
+ * (gone from the source, or ended / in force). Small (a few hundred rows city-wide), so the app keeps
+ * it in a shared cache; each visitor only reads the distances (projectDistances).
  */
-export async function projectsFor(opts: {
+export async function projectRows(): Promise<ProjectRow[]> {
+  const { geom: _geom, ...cols } = getTableColumns(items)
+  return db()
+    .select(cols)
+    .from(items)
+    .where(SHOWN)
+}
+
+/**
+ * Metres from a point to every item, as PostGIS measures them (to the nearest edge of an area or a
+ * line, 0 inside it). Only ids and numbers, about 10 KB, so it stays a per-visitor query.
+ */
+export async function projectDistances(lat: number, lon: number): Promise<Map<string, number>> {
+  const pt = sql`ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326)::geography`
+  const rows = await db()
+    .select({ id: items.id, d: sql<number>`ST_Distance(${items.geom}::geography, ${pt})` })
+    .from(items)
+    .where(SHOWN)
+  return new Map(rows.map((r) => [r.id, Number(r.d)]))
+}
+
+type ProjectsOpts = {
   lat: number
   lon: number
   scope: Scope
   bezirk: string | null
   /** False when only a Bezirk was picked: the point is the Bezirksamt, not a home, so nothing counts as near. */
   exact?: boolean
-}): Promise<{ items: ListItem[]; nextUp: NextUp[] }> {
+}
+
+/** One query per screen (ADR-004), now from the shared rows: everything in the radius, plus the Bezirk or the whole city when asked. */
+export async function projectsFor(opts: ProjectsOpts): Promise<{ items: ListItem[]; nextUp: NextUp[] }> {
+  const [rows, dist] = await Promise.all([projectRows(), projectDistances(opts.lat, opts.lon)])
+  return projectsFrom(rows, opts, dist)
+}
+
+/**
+ * What one visitor sees from the shared rows and their distances (projectDistances): everything in the radius, plus the Bezirk or the whole
+ * city when asked, nearest first (at most 1,500). Also returns "Als Nächstes bei dir": works starting
+ * or ending in the next 3 weeks within the radius.
+ */
+export function projectsFrom(all: ProjectRow[], opts: ProjectsOpts, dist: Map<string, number>): { items: ListItem[]; nextUp: NextUp[] } {
   const exact = opts.exact ?? true
-  const pt = sql`ST_SetSRID(ST_MakePoint(${opts.lon}, ${opts.lat}), 4326)::geography`
-  const dist = sql<number>`ST_Distance(${items.geom}::geography, ${pt})`
-  const inBezirk = sql<boolean>`coalesce(${items.bezirk} = ${opts.bezirk ?? ""}, false)`
-  const near = exact ? sql`ST_DWithin(${items.geom}::geography, ${pt}, ${NEAR_RADIUS_M})` : sql`false`
-  const where =
-    opts.scope === "near" ? (exact ? near : inBezirk) : opts.scope === "bezirk" ? sql`(${near} or ${inBezirk})` : sql`true`
-  const rows = await db()
-    .select({ item: items, dist, inBezirk })
-    .from(items)
-    .where(
-      sql`${where} and (${items.stage} <> 'done' or coalesce(${items.goneAt}, ${items.endsOn}::timestamptz, now()) > now() - interval '2 years')
-        and not (${items.source} = 'verkehr' and (${items.stage} = 'done' or ${OVERLAPS_BAUWEISER}))`
-    )
-    .orderBy(dist)
-    .limit(1500)
+  const rows = all
+    .map((r) => {
+      // An item added since the distances were read has none yet: it sorts last and isn't "near".
+      const d = dist.get(r.id) ?? Number.POSITIVE_INFINITY
+      const inBezirk = r.bezirk === (opts.bezirk ?? "")
+      const near = exact && d <= NEAR_RADIUS_M
+      return { r, d, inBezirk, near }
+    })
+    .filter((x) => (opts.scope === "near" ? (exact ? x.near : x.inBezirk) : opts.scope === "bezirk" ? x.near || x.inBezirk : true))
+    .sort((x, y) => x.d - y.d)
+    .slice(0, 1500)
   const today = todayIso()
   const horizon = addDaysIso(today, 21)
   const list: ListItem[] = []
   const nextUp: NextUp[] = []
-  for (const r of rows) {
-    const row: Row = { ...r.item, dist: exact ? Number(r.dist) : Number.NaN, inBezirk: Boolean(r.inBezirk) }
+  for (const x of rows) {
+    const row: Row = { ...x.r, dist: exact ? x.d : Number.NaN, inBezirk: x.inBezirk }
     const li = toDetailView(row, today)
     list.push(li)
     if ((row.source !== "baustelle" && row.source !== "verkehr") || !(row.dist <= NEAR_RADIUS_M) || row.goneAt) continue

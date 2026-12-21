@@ -10,11 +10,13 @@ export { papers, protocols, results } from "./schema"
 export { parseOutcome, type Faction, type Outcome, type OutcomeKind } from "./outcome"
 export { parldokUrl } from "./drucksache"
 export { FACTIONS } from "./view"
+export type { DecisionIn } from "./view"
 
 type Me = { scope: Scope; bezirk: string | null; stadtteil: string | null }
 
 /** All shown decisions of the last year, grouped per paper, with paper drafts and Senate reports. */
-async function loadDecisions(): Promise<DecisionIn[]> {
+/** All shown decisions of the last year, the same for every visitor (the app shares this between screens). */
+export async function loadDecisions(): Promise<DecisionIn[]> {
   const rows = await db()
     .select({
       drucksache: results.drucksache,
@@ -86,8 +88,8 @@ async function loadDecisions(): Promise<DecisionIn[]> {
 }
 
 /** Bürgerschaft decisions for the Projekte screen: city-wide ones only under "Hamburg". */
-export async function decisionsFor(me: Me): Promise<ListItem[]> {
-  const all = (await loadDecisions()).map((d) => toDecisionItem(d, me))
+export async function decisionsFor(me: Me, loaded?: DecisionIn[]): Promise<ListItem[]> {
+  const all = (loaded ?? (await loadDecisions())).map((d) => toDecisionItem(d, me))
   const keep = (s: Scope) => (me.scope === "city" ? true : me.scope === "bezirk" ? s !== "city" : s === "near")
   return all.filter((i) => keep(i.scope)).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
 }
@@ -96,9 +98,9 @@ export type FactionVote = Vote | "mixed" | null
 export type VoteRow = { item: ListItem; votes: Record<string, FactionVote>; own: string[] }
 
 /** Per topic, the latest decided papers with each faction's vote. All factions the same way, no counts. */
-export async function votesByTopic(perTopic = 8): Promise<Partial<Record<TopicKey, VoteRow[]>>> {
+export async function votesByTopic(perTopic = 8, loaded?: DecisionIn[]): Promise<Partial<Record<TopicKey, VoteRow[]>>> {
   const out: Partial<Record<TopicKey, VoteRow[]>> = {}
-  const decisions = (await loadDecisions()).filter((d) => stepOf(d.rows) === "entschieden")
+  const decisions = (loaded ?? (await loadDecisions())).filter((d) => stepOf(d.rows) === "entschieden")
   const rows = decisions
     .map((d) => {
       const item = toDecisionItem(d, { bezirk: null, stadtteil: null })

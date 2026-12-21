@@ -1,13 +1,13 @@
 import { after } from "next/server"
-import { streetIndex } from "@workspace/area"
 import { papersFor } from "@workspace/decisions"
 import { decisionsFor } from "@workspace/parliament"
 import { planHearings } from "@workspace/participation"
-import { projectsFor } from "@workspace/projects"
+import { projectDistances, projectsFrom } from "@workspace/projects"
 import { standOf } from "@workspace/db/ops"
 import { todayIso, type ListItem } from "@workspace/shared-kernel"
 
 import { meetingsSource, refreshInBackground, SOURCES } from "@/lib/server/refresh"
+import { expireShared, papersShare, sharedDecisions, sharedProjectRows, sharedStreetIndex } from "@/lib/server/shared"
 import type { readArea } from "@/lib/server/http"
 
 import type { Projekte } from "@/lib/overview"
@@ -18,6 +18,13 @@ export { overviewOf, slimOverview, type Overview, type Projekte } from "@/lib/ov
 /** Everything the Projekte list shows for an area: projects, Bezirk papers, Bürgerschaft decisions. */
 const SLOW_MS = 500
 
+/** Old feeds refresh after the response; once they're in, the shared copies are dropped so the next visitor sees them. */
+const refreshPapersLater = (run: () => Promise<unknown>) =>
+  after(async () => {
+    await run()
+    await expireShared(["papers"])
+  })
+
 export async function loadProjekte(a: ReturnType<typeof readArea>): Promise<Projekte> {
   refreshInBackground(SOURCES.bezirke, SOURCES.baustellen, SOURCES.verkehr, SOURCES.bplaene, SOURCES.projectDrafts, SOURCES.paperDrafts)
   refreshInBackground(meetingsSource(a.bezirk))
@@ -26,9 +33,14 @@ export async function loadProjekte(a: ReturnType<typeof readArea>): Promise<Proj
   const t0 = Date.now()
   const ms: Record<string, number> = {}
   const timed = <T,>(name: string, p: Promise<T>): Promise<T> => p.finally(() => (ms[name] = Date.now() - t0))
-  const locating = timed("streets", streetIndex().catch(() => undefined))
+  const locating = timed("streets", sharedStreetIndex().catch(() => undefined))
   // Without a street (only a Bezirk picked) the point is the Bezirksamt: no distances, nothing "near".
-  const projecting = timed("projects", projectsFor({ lat: a.lat, lon: a.lon, scope: a.scope, bezirk: a.bezirk, exact: Boolean(a.street) }))
+  const projecting = timed(
+    "projects",
+    Promise.all([sharedProjectRows(), projectDistances(a.lat, a.lon)]).then(([rows, dist]) =>
+      projectsFrom(rows, { lat: a.lat, lon: a.lon, scope: a.scope, bezirk: a.bezirk, exact: Boolean(a.street) }, dist)
+    )
+  )
   const [projects, known, papers, parliament, stand, locate] = await Promise.all([
     projecting,
     // "Kann ich mitreden?" on plans in progress. Optional: without it the plan shows as before.
@@ -42,12 +54,14 @@ export async function loadProjekte(a: ReturnType<typeof readArea>): Promise<Proj
     // Without a street only the Bezirk feed (papersFor skips the street key).
     timed(
       "papers",
-      locating.then((locate) => papersFor({ scope: a.scope, bezirk: a.bezirk, stadtteil: a.stadtteil, street: a.street, locate, later: after }))
+      locating.then((locate) =>
+        papersFor({ scope: a.scope, bezirk: a.bezirk, stadtteil: a.stadtteil, street: a.street, locate, later: refreshPapersLater, share: papersShare })
+      )
     ),
     // Optional: the Bürgerschaft decisions only add to the screen.
     timed(
       "parliament",
-      decisionsFor({ scope: a.scope, bezirk: a.bezirk, stadtteil: a.stadtteil }).catch((e) => {
+      sharedDecisions().then((all) => decisionsFor({ scope: a.scope, bezirk: a.bezirk, stadtteil: a.stadtteil }, all)).catch((e) => {
         console.error("[projekte] parliament:", e)
         return []
       })

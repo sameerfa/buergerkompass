@@ -132,6 +132,12 @@ export async function draftMatters() {
 export type MatterRow = typeof matters.$inferSelect
 
 /** Stored drafts for these lead papers. Only drafts whose title passed the checks. */
+/** Every matter text that passed the checks, for the app to share between visitors (a few hundred rows). */
+export async function allMatters(): Promise<MatterRow[]> {
+  const rows = await db().select().from(matters)
+  return rows.filter((m) => m.title && m.about)
+}
+
 export async function mattersFor(leadIds: string[]): Promise<Map<string, MatterRow>> {
   if (!leadIds.length) return new Map()
   const rows = await db().select().from(matters).where(inArray(matters.id, leadIds))

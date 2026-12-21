@@ -8,6 +8,7 @@ import { ingestDipas, ingestHearings, ingestVolk } from "@workspace/participatio
 import { draftBplaene, draftNewProjects, ingestBaustellen, ingestBplaene, ingestBplaeneFestgestellt, ingestVerkehrsBaustellen } from "@workspace/projects/ingest"
 import { archiveProtocols, draftPapers, fetchPapers, parseProtocols } from "@workspace/parliament/ingest"
 import { ingestMandates } from "@workspace/representation/ingest"
+import { expireShared } from "@/lib/server/shared"
 
 // The daily tick (ADR-003): Vercel Cron calls this once a day with CRON_SECRET.
 // Each step records its own success in ops.source_runs; one broken source doesn't stop the rest.
@@ -64,5 +65,7 @@ export async function GET(req: Request) {
       results.push({ id, ok: false, error: e instanceof Error ? e.message : String(e) })
     }
   }
+  // The night's imports changed what visitors share: drop every shared copy once, at the end.
+  await expireShared(["projects", "papers", "parliament", "meetings", "matters", "streets", "kinds"])
   return NextResponse.json({ ms: Date.now() - started, results })
 }
