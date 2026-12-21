@@ -6,7 +6,7 @@ import { test } from "node:test"
 import { IMPRINT, imprintComplete } from "../apps/web/lib/imprint"
 
 test("imprint: contact address set; complete only with name and postal address", () => {
-  assert.equal(IMPRINT.email, "buergerkompass@gmail.com")
+  assert.equal(IMPRINT.email, "contact@buergerkompass.com")
   assert.equal(imprintComplete(), Boolean(IMPRINT.name.trim() && IMPRINT.address.length))
   for (const line of [IMPRINT.name, ...IMPRINT.address]) assert.doesNotMatch(line, /\[|\]|TODO|Musterstra/i)
 })

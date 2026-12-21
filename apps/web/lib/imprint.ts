@@ -7,7 +7,7 @@ export const IMPRINT = {
   name: "Tom Gottlob",
   /** Postal address where the provider can be served (no P.O. box): street and number, postcode and city. */
   address: ["Musterweg 1", "00000 Hamburg"],
-  email: "buergerkompass@gmail.com",
+  email: "contact@buergerkompass.com",
   /** A second quick way to reach us (phone), optional. */
   phone: "",
   /** Responsible for editorial content (§ 18 Abs. 2 MStV): name and address, if different from the provider. */
