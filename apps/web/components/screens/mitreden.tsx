@@ -7,6 +7,7 @@ import { Empty, EmptyDescription, EmptyHeader } from "@workspace/ui/components/e
 import { ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
 import { ScreenError, ScreenHeader, ScreenSkeleton, StaleNote, Stand } from "@/components/screen-state"
+import { trackOut } from "@/lib/track"
 import { areaQuery, useScreen } from "@/lib/use-screen"
 
 type Data = { live: ListItem[]; ended: ListItem[]; plans: ListItem[]; channels: ListItem[]; guide?: ListItem[]; stand: string | null }
@@ -37,7 +38,8 @@ export function MitredenScreen() {
                     <div className="flex flex-col gap-2 pt-1">
                       {s.view.action ? (
                         <Button asChild className="h-auto min-h-11 w-full rounded-full py-2.5 whitespace-normal">
-                          <a href={s.view.action.url} target="_blank" rel="noreferrer">
+                          {/* Taking part happens on that site: a real way out, counted (/raus/…). */}
+                          <a href={s.view.action.url} target="_blank" rel="noreferrer" onClick={() => trackOut(s.view.action!.url)}>
                             {t(s.view.action.label)}
                           </a>
                         </Button>

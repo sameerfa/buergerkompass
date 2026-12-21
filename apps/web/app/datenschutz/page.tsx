@@ -106,7 +106,7 @@ const ACTIVITIES: Record<Lang, Activity[]> = {
     {
       h: "3.6 Reichweitenmessung",
       rows: [
-        ["what", "Wir nutzen Vercel Web Analytics. Übermittelt wird nur der Pfad der aufgerufenen Seite ohne Zusätze, also nie eine Adresse oder Straße, sowie Angaben zu Gerätetyp, Browser und Herkunftsland. Geöffnete Detailansichten und Quellen werden als eigene Seiten gezählt, mit der Kennung des öffentlichen Vorgangs (etwa „/blatt/decisions/hamburg-mitte-123“). Es werden keine Cookies gesetzt. Wiederholte Aufrufe am selben Tag werden über einen aus der Anfrage berechneten Wert erkannt, der nach 24 Stunden verworfen wird."],
+        ["what", "Wir nutzen Vercel Web Analytics. Übermittelt wird nur der Pfad der aufgerufenen Seite ohne Zusätze, also nie eine Adresse oder Straße, sowie Angaben zu Gerätetyp, Browser und Herkunftsland. Geöffnete Detailansichten und Quellen werden als eigene Seiten gezählt, mit der Kennung des öffentlichen Vorgangs oder der öffentlichen Seite (etwa „/blatt/decisions/hamburg-mitte-123“ oder „/quelle/link/hamburg-de/…“). Öffnest du einen Link selbst im Browser, zählen wir das ebenso, nur mit der Zielseite (etwa „/raus/abgeordnetenwatch-de/hamburg“). Es werden keine Cookies gesetzt. Wiederholte Aufrufe am selben Tag werden über einen aus der Anfrage berechneten Wert erkannt, der nach 24 Stunden verworfen wird."],
         ["why", "Statistische Auswertung der Nutzung zur Verbesserung der App."],
         ["basis", "Art. 6 Abs. 1 lit. f DSGVO. Unser berechtigtes Interesse liegt in der Verbesserung des Angebots."],
         ["keep", "Ausgewertet werden nur zusammengefasste Zahlen. Eine Wiedererkennung ist nur innerhalb von 24 Stunden möglich."],
@@ -198,7 +198,7 @@ const ACTIVITIES: Record<Lang, Activity[]> = {
     {
       h: "3.6 Audience measurement",
       rows: [
-        ["what", "We use Vercel Web Analytics. Only the path of the page requested is sent, without anything else, so never an address or street, plus device type, browser and country of origin. Opened detail views and sources are counted as pages of their own, with the identifier of the public matter (e.g. “/blatt/decisions/hamburg-mitte-123”). No cookies are set. Repeat visits on the same day are recognised by a value computed from the request and discarded after 24 hours."],
+        ["what", "We use Vercel Web Analytics. Only the path of the page requested is sent, without anything else, so never an address or street, plus device type, browser and country of origin. Opened detail views and sources are counted as pages of their own, with the identifier of the public matter or public page (e.g. “/blatt/decisions/hamburg-mitte-123” or “/quelle/link/hamburg-de/…”). When you open a link in your browser yourself, we count that too, with the target page only (e.g. “/raus/abgeordnetenwatch-de/hamburg”). No cookies are set. Repeat visits on the same day are recognised by a value computed from the request and discarded after 24 hours."],
         ["why", "Statistical analysis of use to improve the app."],
         ["basis", "Art. 6(1)(f) GDPR. Our legitimate interest lies in improving the service."],
         ["keep", "Only aggregated figures are evaluated. Recognition is only possible within 24 hours."],

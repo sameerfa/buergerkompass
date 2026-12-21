@@ -66,7 +66,7 @@ test("a Senate report closes the loop", async () => {
   // Filed → the motion, Decided → the minutes, reported → the Senate's paper.
   assert.deepEqual(
     i.view.timeline!.map((s) => [s.label.de, s.source?.id]),
-    [["Eingebracht", "23/5967"], ["Entschieden", `protocol:${P33}`], ["Der Senat hat berichtet", "23/7000"]]
+    [["Eingebracht", "23/5967"], ["Entschieden", `protocol:${P33}|23/5967`], ["Der Senat hat berichtet", "23/7000"]]
   )
   assert.match(i.view.next!.de, /berichtet/)
 })

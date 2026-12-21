@@ -121,6 +121,13 @@ export function pointsOf(petitum: string): Point[] {
   return out.map((p) => ({ label: p.label, text: p.text.replace(/\s+/g, " ").trim() }))
 }
 
+/** Text per page, for the in-app reader (it opens a programme at its page and the minutes at their item). */
+export async function pdfPages(pdf: Uint8Array): Promise<string[]> {
+  const doc = await getDocumentProxy(pdf)
+  const { text } = await extractText(doc, { mergePages: false })
+  return text
+}
+
 export async function pdfText(pdf: Uint8Array): Promise<string> {
   const doc = await getDocumentProxy(pdf)
   const { text } = await extractText(doc, { mergePages: true })

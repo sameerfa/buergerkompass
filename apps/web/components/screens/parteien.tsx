@@ -9,9 +9,11 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@workspace/
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
 import { TOPIC_ICON } from "@/components/item-icon"
 import { ListRows, Section } from "@/components/list-row"
+import { InAppLink } from "@/components/in-app-link"
 import { useApp } from "@/components/providers"
 import { VoteChip } from "@/components/vote-chips"
 import { ScreenError, ScreenHeader, ScreenSkeleton, StaleNote } from "@/components/screen-state"
+import { trackOut } from "@/lib/track"
 import { areaQuery, useScreen } from "@/lib/use-screen"
 
 type PartyPoint = { text: Localized; ref: Localized; href: string }
@@ -59,6 +61,7 @@ export function ParteienScreen() {
               href={ASK_URL}
               target="_blank"
               rel="noreferrer"
+              onClick={() => trackOut(ASK_URL)}
               className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-foreground px-4 text-sm font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               {m.askMps}
@@ -125,10 +128,10 @@ function PartyBlock({ block, titled }: { block: Block; titled: boolean }) {
         <PartyCard key={c.key} card={c} max={max} />
       ))}
       {block.source.url ? (
-        <a href={block.source.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1 text-xs text-muted-foreground underline">
+        <InAppLink href={block.source.url} label={t(block.source.label)} className="flex min-h-11 items-center gap-1 text-xs text-muted-foreground underline">
           {t(block.source.label)}
-          <ExternalLink aria-hidden className="size-3" />
-        </a>
+          <FileText aria-hidden className="size-3" />
+        </InAppLink>
       ) : (
         <p className="py-2 text-xs text-muted-foreground">{t(block.source.label)}</p>
       )}
@@ -177,10 +180,10 @@ function PartyCard({ card: c, max }: { card: PartyCardData; max: number }) {
           ) : null}
         </>
       )}
-      <a href={c.programme.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1 text-xs text-muted-foreground underline">
+      <InAppLink href={c.programme.url} label={c.programme.title} className="flex min-h-11 items-center gap-1 text-xs text-muted-foreground underline">
         {m.programmeOf(c.programme.title)}
-        <ExternalLink aria-hidden className="size-3" />
-      </a>
+        <FileText aria-hidden className="size-3" />
+      </InAppLink>
     </article>
   )
 }
@@ -191,9 +194,10 @@ function PointText({ point }: { point: PartyPoint }) {
   return (
     <p className="text-[15px] leading-relaxed">
       {t(point.text)}{" "}
-      <a href={point.href} target="_blank" rel="noreferrer" className="text-xs whitespace-nowrap text-muted-foreground underline" aria-label={m.refAria(t(point.ref))}>
+      {/* Opens the programme in the reader at that page ("#page=12"). */}
+      <InAppLink href={point.href} label={t(point.ref)} className="text-xs whitespace-nowrap text-muted-foreground underline" aria-label={m.refAria(t(point.ref))}>
         {t(point.ref)}
-      </a>
+      </InAppLink>
     </p>
   )
 }
@@ -246,11 +250,10 @@ function BezirkPartyRow({ party, bezirk, activity: a, programme }: { party: stri
           ) : null}
         </div>
         {programme ? (
-          <a href={programme.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 self-start text-sm underline underline-offset-4">
+          <InAppLink href={programme.url} label={label} className="flex min-h-11 items-center gap-1.5 self-start text-sm underline underline-offset-4">
             <FileText aria-hidden className="size-4" />
             {label}
-            <ExternalLink aria-hidden className="size-3" />
-          </a>
+          </InAppLink>
         ) : (
           <p className="text-xs text-muted-foreground">{m.programmeMissing(bezirk)}</p>
         )}

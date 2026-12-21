@@ -176,8 +176,11 @@ export function voteBlock(d: DecisionIn, owners: string[]): DetailView["votes"] 
   }
 }
 
-/** The minutes that record a step. "protocol:" + the PDF's URL; the server only opens URLs it has stored. */
-const protocolRef = (id: string | null | undefined): Ref | undefined => (id ? { domain: "parliament", id: `protocol:${id}` } : undefined)
+/**
+ * The minutes that record a step: "protocol:" + the PDF's URL + "|" + the Drucksache, so the reader opens at that item.
+ * The server only opens protocol URLs it has stored.
+ */
+const protocolRef = (id: string | null | undefined, drs: string): Ref | undefined => (id ? { domain: "parliament", id: `protocol:${id}|${drs}` } : undefined)
 
 function timeline(d: DecisionIn, result: string, owners: string[], date: string | null): TimelineStep[] {
   const steps: TimelineStep[] = []
@@ -187,10 +190,10 @@ function timeline(d: DecisionIn, result: string, owners: string[], date: string 
   const ref = d.rows.find((r) => r.kind === "ueberwiesen")
   if (ref) {
     const text = { de: `Überwiesen an den ${ref.committee ?? "Ausschuss"}${ref.sittingOn ? ` · ${formatDate(ref.sittingOn).de}` : ""}`, en: `Sent to committee${ref.sittingOn ? ` · ${formatDate(ref.sittingOn).en}` : ""}` }
-    steps.push({ label: { de: "Im Ausschuss", en: "In committee" }, text, state: result === "ueberwiesen" ? "now" : "done", source: protocolRef(ref.protocolId) })
+    steps.push({ label: { de: "Im Ausschuss", en: "In committee" }, text, state: result === "ueberwiesen" ? "now" : "done", source: protocolRef(ref.protocolId, d.drucksache) })
   }
   if (result !== "ueberwiesen") {
-    steps.push({ label: { de: "Entschieden", en: "Decided" }, text: { de: `${RESULT[result]!.de}${date ? ` · ${formatDate(date).de}` : ""}`, en: `${RESULT[result]!.en}${date ? ` · ${formatDate(date).en}` : ""}` }, state: result === "angenommen" ? "done" : "now", source: protocolRef(latestRows(d.rows)[0]?.protocolId) })
+    steps.push({ label: { de: "Entschieden", en: "Decided" }, text: { de: `${RESULT[result]!.de}${date ? ` · ${formatDate(date).de}` : ""}`, en: `${RESULT[result]!.en}${date ? ` · ${formatDate(date).en}` : ""}` }, state: result === "angenommen" ? "done" : "now", source: protocolRef(latestRows(d.rows)[0]?.protocolId, d.drucksache) })
   }
   if (result === "angenommen") {
     const rep = d.reports.filter((r) => r.sittingOn).sort((a, b) => b.sittingOn!.localeCompare(a.sittingOn!))[0]

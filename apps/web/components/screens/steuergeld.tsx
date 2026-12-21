@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ChevronDown, ExternalLink } from "lucide-react"
+import { ChevronDown, FileText } from "lucide-react"
 import type { ListItem, Localized } from "@workspace/shared-kernel"
 import { buildBudgetTree, CALC_ROUGH, estimate, HH2027_SOURCE, parseSalary } from "@workspace/budget"
 
@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@work
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@workspace/ui/components/collapsible"
 import { Input } from "@workspace/ui/components/input"
 import { BudgetSurplus, BudgetTree } from "@/components/budget-tree"
+import { InAppLink } from "@/components/in-app-link"
 import { ListRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
 import { ScreenHeader, Stand } from "@/components/screen-state"
@@ -90,9 +91,9 @@ export function SteuergeldScreen() {
         <p className="text-xs text-muted-foreground">
           {m.hhNote}{" "}
           {t(HH2027_SOURCE.label)}{" "}
-          <a href={HH2027_SOURCE.url} target="_blank" rel="noreferrer" className="underline">
+          <InAppLink href={HH2027_SOURCE.url} label={t(HH2027_SOURCE.label)} className="underline">
             {m.srcLink}
-          </a>
+          </InAppLink>
         </p>
       </Section>
 
@@ -151,9 +152,9 @@ export function SteuergeldScreen() {
           ) : null}
           <p className="flex items-center gap-1 text-xs text-muted-foreground">
             {m.grantsSrc}
-            <a href="https://suche.transparenz.hamburg.de/dataset/zuwendungsvorgaenge-2025" target="_blank" rel="noreferrer" aria-label={m.srcLink}>
-              <ExternalLink aria-hidden className="size-3" />
-            </a>
+            <InAppLink href="https://suche.transparenz.hamburg.de/dataset/zuwendungsvorgaenge-2025" label={m.grantsSrc} aria-label={m.srcLink}>
+              <FileText aria-hidden className="size-3" />
+            </InAppLink>
           </p>
           {data ? <Stand iso={data.stand} /> : null}
         </Section>

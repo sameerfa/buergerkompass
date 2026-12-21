@@ -5,6 +5,7 @@ import type { AreaInfo, DetailView, Lang, Localized, Ref } from "@workspace/shar
 
 import { DetailSheet, type Doc } from "@/components/detail-sheet"
 import { messagesFor, type Messages } from "@/lib/messages"
+import { clearStaleUrl, leaveUrl, sheetInUrl } from "@/lib/track"
 import { areaQuery } from "@/lib/use-screen"
 
 const AREA_KEY = "bk.area.v1"
@@ -19,6 +20,8 @@ type Ctx = {
   openSheet: (v: DetailView) => void
   /** A source on its own (a followed matter's newest paper, a quiz question's source), read inside the sheet. */
   openSource: (ref: Ref, title?: string) => void
+  /** Any other link (a meeting page, a programme, a budget PDF), read inside the sheet. */
+  openLink: (url: string, title?: string) => void
 }
 
 const AppContext = React.createContext<Ctx | null>(null)
@@ -75,6 +78,23 @@ export function AppProviders({ lang, children }: { lang: Lang; children: React.R
     setSheet(null)
     setDoc({ ref, title: title ?? null })
   }, [])
+  const openLink = React.useCallback((url: string, title?: string) => {
+    shown.current = null
+    setSheet(null)
+    setDoc({ url, title: title ?? null })
+  }, [])
+
+  // Back (button, gesture) closes the sheet: it has its own history entry (?blatt= / ?quelle=, lib/track.ts).
+  React.useEffect(() => {
+    clearStaleUrl()
+    const onPop = () => {
+      if (sheetInUrl()) return
+      closeSheet()
+      setDoc(null)
+    }
+    window.addEventListener("popstate", onPop)
+    return () => window.removeEventListener("popstate", onPop)
+  }, [closeSheet])
 
   React.useEffect(() => {
     setAreaState(readArea())
@@ -105,8 +125,9 @@ export function AppProviders({ lang, children }: { lang: Lang; children: React.R
       setArea,
       openSheet,
       openSource,
+      openLink,
     }
-  }, [lang, area, areaReady, setArea, openSheet, openSource])
+  }, [lang, area, areaReady, setArea, openSheet, openSource, openLink])
 
   return (
     <AppContext.Provider value={value}>
@@ -118,6 +139,7 @@ export function AppProviders({ lang, children }: { lang: Lang; children: React.R
         onClose={() => {
           closeSheet()
           setDoc(null)
+          leaveUrl()
         }}
       />
     </AppContext.Provider>

@@ -45,13 +45,17 @@ import { StatusBadge } from "@/components/status-badge"
 import { VoteChip } from "@/components/vote-chips"
 import { useApp } from "@/components/providers"
 import { forYouOf } from "@/lib/for-you"
-import { trackView } from "@/lib/track"
+import { showSheetInUrl, trackOut, trackView } from "@/lib/track"
+import { InAppLink } from "@/components/in-app-link"
 import { useWatchList } from "@/lib/watch"
 
 /** A document to read inside the sheet. The server looks up its URL from the ref. */
-export type Doc = { ref: Ref; title: string | null }
+/** A document to read inside the sheet: an item's source by ref (the server looks up its URL), or a plain link. */
+export type Doc = { ref?: Ref; url?: string; title: string | null }
 
-const sameRef = (a: Ref, b: Ref) => a.domain === b.domain && a.id === b.id
+const sameRef = (a: Ref | undefined, b: Ref) => Boolean(a) && a!.domain === b.domain && a!.id === b.id
+const sourceUrl = (d: Doc) =>
+  d.ref ? `/api/source?domain=${encodeURIComponent(d.ref.domain)}&id=${encodeURIComponent(d.ref.id)}` : `/api/source?url=${encodeURIComponent(d.url ?? "")}`
 
 type SourceView = {
   url: string
@@ -131,10 +135,10 @@ function StandBar({ filled }: { filled: number }) {
 }
 
 /** The next public meeting that deals with the matter: date, body, place. */
-function NextMeeting({ next }: { next: NonNullable<NonNullable<ContactBlock["council"]>["next"]> }) {
+function NextMeeting({ next, onOpen }: { next: NonNullable<NonNullable<ContactBlock["council"]>["next"]>; onOpen: (url: string, label?: string) => void }) {
   const { m, t } = useApp()
   return (
-    <a href={next.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl border bg-card p-3.5">
+    <InAppLink href={next.url} label={next.body} onOpen={onOpen} className="flex items-center gap-3 rounded-2xl border bg-card p-3.5">
       <CalendarDays aria-hidden className="size-6 shrink-0" strokeWidth={1.75} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="font-semibold">
@@ -146,8 +150,8 @@ function NextMeeting({ next }: { next: NonNullable<NonNullable<ContactBlock["cou
           {next.place ? ` · ${next.place}` : ""}
         </span>
       </span>
-      <ExternalLink aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-    </a>
+      <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    </InAppLink>
   )
 }
 
@@ -234,7 +238,7 @@ function Timeline({ steps, onOpen }: { steps: TimelineStep[]; onOpen: (s: Timeli
 }
 
 /** "Wen kann ich dazu fragen?" (These 12): who decides, the council, your MPs where they're the right people, a reference to copy. */
-function Contacts({ c }: { c: ContactBlock }) {
+function Contacts({ c, onOpen }: { c: ContactBlock; onOpen: (url: string, label?: string) => void }) {
   const { m, t, area } = useApp()
   const [mps, setMps] = React.useState<{ name: string; party: string | null }[] | null>(null)
   const [copied, setCopied] = React.useState(false)
@@ -283,10 +287,10 @@ function Contacts({ c }: { c: ContactBlock }) {
           {c.council.last ? <p className="text-xs text-muted-foreground">{`${m.askLast} ${t(formatDate(c.council.last))}`}</p> : null}
           <p className="text-xs text-muted-foreground">{m.askQuestionTime}</p>
           <Button asChild variant="outline" className="mt-1 min-h-11 justify-between">
-            <a href={c.council.next?.url ?? c.council.calendar} target="_blank" rel="noreferrer">
+            <InAppLink href={c.council.next?.url ?? c.council.calendar} label={c.council.committee ?? c.council.name} onOpen={onOpen}>
               {c.council.next ? m.askAgenda : m.askCalendar}
-              <ExternalLink aria-hidden />
-            </a>
+              <FileText aria-hidden />
+            </InAppLink>
           </Button>
         </div>
       ) : null}
@@ -307,7 +311,8 @@ function Contacts({ c }: { c: ContactBlock }) {
           )}
           <p className="text-xs text-muted-foreground">{m.askMpsNote}</p>
           <Button asChild variant="outline" className="mt-1 min-h-11 justify-between">
-            <a href="https://www.abgeordnetenwatch.de/hamburg" target="_blank" rel="noreferrer">
+            {/* A way out on purpose: you ask your question on that site. */}
+            <a href="https://www.abgeordnetenwatch.de/hamburg" target="_blank" rel="noreferrer" onClick={() => trackOut("https://www.abgeordnetenwatch.de/hamburg")}>
               {m.askPublic}
               <ExternalLink aria-hidden />
             </a>
@@ -353,9 +358,9 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
     const id = ++loadId.current
     setDoc(d)
     setSource("loading")
-    trackView("quelle", d.ref)
+    trackView("quelle", d.ref ?? d.url ?? "")
     try {
-      const res = await fetch(`/api/source?domain=${encodeURIComponent(d.ref.domain)}&id=${encodeURIComponent(d.ref.id)}`)
+      const res = await fetch(sourceUrl(d))
       const next = res.ok ? ((await res.json()) as SourceView) : "error"
       if (id === loadId.current) setSource(next)
     } catch {
@@ -379,7 +384,10 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
     loadId.current++
     setDoc(null)
     setSource(null)
+    if (view) showSheetInUrl(view.ref)
   }
+  /** A link inside the sheet (meeting, agenda): read here, "Zurück" leads back to the sheet. */
+  const readHere = (url: string, label?: string) => void showDoc({ url, title: label ?? null })
 
   const link = view?.officialLink
   const facts = view?.facts ?? []
@@ -394,7 +402,7 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
   const docPdf = typeof source === "object" && source ? source.status === "pdf" : ownDoc && Boolean(link?.pdf)
   const browserButton = docUrl ? (
     <Button asChild variant="outline" className="min-h-11 w-full justify-between">
-      <a href={docUrl} target="_blank" rel="noreferrer">
+      <a href={docUrl} target="_blank" rel="noreferrer" onClick={() => trackOut(docUrl)}>
         <span>
           {m.sourceBrowser}
           {docPdf ? ` · ${m.pdf}` : ""}
@@ -501,7 +509,7 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
               ) : null}
               {view.action ? (
                 <Button asChild className="min-h-11 w-full">
-                  <a href={view.action.url} target="_blank" rel="noreferrer">
+                  <a href={view.action.url} target="_blank" rel="noreferrer" onClick={() => trackOut(view.action!.url)}>
                     {t(view.action.label)}
                   </a>
                 </Button>
@@ -548,7 +556,7 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
 
               {bar ? <StandBar filled={bar} /> : null}
 
-              {view.contacts?.council?.next ? <NextMeeting next={view.contacts.council.next} /> : null}
+              {view.contacts?.council?.next ? <NextMeeting next={view.contacts.council.next} onOpen={readHere} /> : null}
 
               {view.votes ? <Votes votes={view.votes} /> : null}
 
@@ -559,7 +567,7 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
                 </section>
               ) : null}
 
-              {view.contacts ? <Contacts c={view.contacts} /> : null}
+              {view.contacts ? <Contacts c={view.contacts} onOpen={readHere} /> : null}
 
               {view.timeline?.length ? (
                 <Timeline steps={view.timeline} onOpen={(s) => s.source && void showDoc({ ref: s.source, title: `${t(s.label)}${s.text ? ` · ${t(s.text)}` : ""}` })} />
@@ -608,19 +616,11 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
             {view.follow || link ? (
               <DrawerFooter className="flex-row gap-2 border-t">
                 <FollowButton view={view} />
+                {/* PDFs too: the reader shows their text; the browser is one more tap, at the bottom of the reader. */}
                 {link ? (
-                  link.pdf ? (
-                    <Button asChild variant={view.follow ? "outline" : "default"} className={view.follow ? "min-h-12 rounded-full" : "min-h-12 flex-1 rounded-full"}>
-                      <a href={link.url} target="_blank" rel="noreferrer">
-                        {m.sheetSource}
-                        <ExternalLink aria-hidden />
-                      </a>
-                    </Button>
-                  ) : (
-                    <Button variant={view.follow ? "outline" : "default"} className={view.follow ? "min-h-12 rounded-full" : "min-h-12 flex-1 rounded-full"} onClick={() => void showDoc({ ref: view.ref, title: view.title })}>
-                      {m.sheetSource}
-                    </Button>
-                  )
+                  <Button variant={view.follow ? "outline" : "default"} className={view.follow ? "min-h-12 rounded-full" : "min-h-12 flex-1 rounded-full"} onClick={() => void showDoc({ ref: view.ref, title: view.title })}>
+                    {m.sheetSource}
+                  </Button>
                 ) : null}
               </DrawerFooter>
             ) : null}

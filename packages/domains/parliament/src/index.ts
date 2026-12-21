@@ -8,7 +8,7 @@ import { FACTIONS, ownersOf, stepOf, toDecisionItem, voteOf, type DecisionIn, ty
 
 export { papers, protocols, results } from "./schema"
 export { parseOutcome, type Faction, type Outcome, type OutcomeKind } from "./outcome"
-export { parldokUrl } from "./drucksache"
+export { parldokUrl, pdfPages } from "./drucksache"
 export { FACTIONS } from "./view"
 export type { DecisionIn } from "./view"
 

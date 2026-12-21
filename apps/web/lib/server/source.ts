@@ -7,13 +7,14 @@ import { fetchWithRetry } from "@workspace/db/http"
 import { sourceCache } from "@workspace/db/ops"
 import { draftSourceSummary } from "@workspace/drafts"
 import { papers } from "@workspace/decisions"
-import { parldokUrl, protocols } from "@workspace/parliament"
+import { parldokUrl, pdfPages, protocols } from "@workspace/parliament"
 import { channelsFor, guide, hearings, surveys } from "@workspace/participation"
 import { items } from "@workspace/projects"
 import { mandates } from "@workspace/representation"
 import { BEZIRKE, type Localized, type Ref } from "@workspace/shared-kernel"
 
 import { QUIZ } from "@/lib/quiz"
+import { PAGE_BREAK, pageOf, pdfParagraphs, windowOf } from "@/lib/reader"
 
 const WEEK = 7 * 24 * 3600 * 1000
 
@@ -33,7 +34,7 @@ export async function officialUrlFor(ref: Ref): Promise<string | null> {
   if (ref.domain === "parliament") {
     // Minutes of a Bürgerschaft sitting (a step of a decision's timeline): only a protocol we have stored.
     if (ref.id.startsWith("protocol:")) {
-      const r = await db().select({ id: protocols.id }).from(protocols).where(eq(protocols.id, ref.id.slice(9)))
+      const r = await db().select({ id: protocols.id }).from(protocols).where(eq(protocols.id, ref.id.slice(9).split("|")[0]!))
       return r[0]?.id ?? null
     }
     return /^\d{2}\/\d{1,5}$/.test(ref.id) ? parldokUrl(ref.id) : null
@@ -79,7 +80,7 @@ export function readableText(html: string): { title: string; text: string } {
     if (parts[parts.length - 1] === t) continue
     parts.push(/^H\d$/.test(el.tagName) ? `## ${t}` : t)
   }
-  return { title, text: parts.join("\n").slice(0, 15000) }
+  return { title, text: parts.join("\n").slice(0, STORE_CHARS) }
 }
 
 export type SourceView = {
@@ -92,39 +93,59 @@ export type SourceView = {
   verbatimOnly: boolean
 }
 
-export async function sourceView(url: string): Promise<SourceView> {
-  // CC BY-NC-ND sources (DIPAS, bpb): shown as published, never summarised (that would be an adaptation).
-  const verbatimOnly = /(^|\.)(beteiligung\.hamburg|bpb\.de)$/.test(new URL(url).hostname)
-  const cached = await db().select().from(sourceCache).where(eq(sourceCache.url, url))
-  const c = cached[0]
-  if (c && Date.now() - c.fetchedAt.getTime() < WEEK) {
-    return { url, title: c.title, summary: verbatimOnly ? null : (c.summary ?? null), text: c.text, status: c.status as SourceView["status"], verbatimOnly }
-  }
+/** Stored text per source: whole PDFs (minutes run to hundreds of pages), so the reader can open at any page. */
+const STORE_CHARS = 400_000
+const PDF_MAX_BYTES = 25 * 1024 * 1024
 
-  let view: SourceView
-  if (/\.pdf($|\?)/i.test(url)) {
-    view = { url, title: null, summary: null, text: null, status: "pdf", verbatimOnly }
-  } else {
-    try {
-      const res = await fetchWithRetry(url, { headers: { accept: "text/html" } }, 1, 10_000)
-      const type = res.headers.get("content-type") ?? ""
-      if (!res.ok) throw new Error(String(res.status))
-      if (type.includes("pdf")) {
-        view = { url, title: null, summary: null, text: null, status: "pdf", verbatimOnly }
-      } else {
-        const { title, text } = readableText(await res.text())
-        const summary = !verbatimOnly && text.length > 200 ? await draftSourceSummary({ title, text }) : null
-        view = { url, title: title || null, summary, text: text || null, status: text ? "ok" : "unavailable", verbatimOnly }
-      }
-    } catch {
-      view = { url, title: null, summary: null, text: null, status: "unavailable", verbatimOnly }
+/**
+ * One source, readable in the sheet. `url` may carry "#page=N" (programmes): the reader starts at that page.
+ * `focus`: text to start at, e.g. the Drucksache in a session's minutes. Fetched once a week per URL.
+ */
+export async function sourceView(url: string, opts: { focus?: string } = {}): Promise<SourceView> {
+  const page = pageOf(url)
+  const key = url.split("#")[0]!
+  // CC BY-NC-ND sources (DIPAS, bpb): shown as published, never summarised (that would be an adaptation).
+  const verbatimOnly = /(^|\.)(beteiligung\.hamburg|bpb\.de)$/.test(new URL(key).hostname)
+  const shown = (v: Omit<SourceView, "url" | "verbatimOnly">): SourceView => ({
+    ...v,
+    url,
+    text: v.text ? windowOf(v.text, { page, focus: opts.focus }).text : null,
+    summary: verbatimOnly ? null : v.summary,
+    verbatimOnly,
+  })
+
+  const cached = await db().select().from(sourceCache).where(eq(sourceCache.url, key))
+  const c = cached[0]
+  // A PDF stored before PDFs became readable (status "pdf", no text) is read again.
+  const fresh = c && Date.now() - c.fetchedAt.getTime() < WEEK && !(c.status === "pdf" && !c.text)
+  if (c && fresh) return shown({ title: c.title, summary: c.summary ?? null, text: c.text, status: c.status as SourceView["status"] })
+
+  let view: Omit<SourceView, "url" | "verbatimOnly">
+  try {
+    const res = await fetchWithRetry(key, { headers: { accept: "text/html,application/pdf" } }, 1, 15_000)
+    if (!res.ok) throw new Error(String(res.status))
+    const type = res.headers.get("content-type") ?? ""
+    if (type.includes("pdf") || /\.pdf($|\?)/i.test(key)) {
+      // PDFs (Drucksachen, minutes, programmes) as text, page by page. No AI summary: too long, and the
+      // reader opens at the page or item that matters.
+      const size = Number(res.headers.get("content-length") ?? 0)
+      const buf = size > PDF_MAX_BYTES ? null : new Uint8Array(await res.arrayBuffer())
+      const pages = buf && buf.byteLength <= PDF_MAX_BYTES ? (await pdfPages(buf)).map(pdfParagraphs) : []
+      const text = pages.join(PAGE_BREAK).slice(0, STORE_CHARS)
+      view = text.replace(/\s/g, "").length > 50 ? { title: null, summary: null, text, status: "ok" } : { title: null, summary: null, text: null, status: "pdf" }
+    } else {
+      const { title, text } = readableText(await res.text())
+      const summary = !verbatimOnly && text.length > 200 ? await draftSourceSummary({ title, text: text.slice(0, 15_000) }) : null
+      view = { title: title || null, summary, text: text || null, status: text ? "ok" : "unavailable" }
     }
+  } catch {
+    view = { title: null, summary: null, text: null, status: "unavailable" }
   }
-  const row = { url, title: view.title, text: view.text, summary: view.summary, status: view.status, fetchedAt: new Date() }
+  const row = { url: key, title: view.title, text: view.text, summary: view.summary, status: view.status, fetchedAt: new Date() }
   await db()
     .insert(sourceCache)
     .values(row)
     .onConflictDoUpdate({ target: sourceCache.url, set: row })
     .catch(() => {})
-  return view
+  return shown(view)
 }
