@@ -88,9 +88,14 @@ export function ProfilScreen() {
 
       <ContactCard />
 
-      <Button asChild variant="link" className="min-h-11 self-start px-0 underline">
-        <Link href="/impressum">{m.impressum}</Link>
-      </Button>
+      <div className="flex gap-5">
+        <Button asChild variant="link" className="min-h-11 px-0 underline">
+          <Link href="/impressum">{m.impressum}</Link>
+        </Button>
+        <Button asChild variant="link" className="min-h-11 px-0 underline">
+          <Link href="/datenschutz">{m.privacy}</Link>
+        </Button>
+      </div>
     </div>
   )
 }

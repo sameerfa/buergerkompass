@@ -175,9 +175,14 @@ export function Onboarding() {
         </CardContent>
       </Card>
 
-      <Link href="/impressum" className="min-h-11 self-start text-sm text-muted-foreground underline">
-        {m.impressum}
-      </Link>
+      <div className="flex gap-5">
+        <Link href="/impressum" className="flex min-h-11 items-center text-sm text-muted-foreground underline">
+          {m.impressum}
+        </Link>
+        <Link href="/datenschutz" className="flex min-h-11 items-center text-sm text-muted-foreground underline">
+          {m.privacy}
+        </Link>
+      </div>
     </div>
   )
 }
