@@ -4,9 +4,9 @@
 
 export const IMPRINT = {
   /** Provider (Diensteanbieter): full name of the person, or of the organisation and who represents it. */
-  name: "",
+  name: "Tom Gottlob",
   /** Postal address where the provider can be served (no P.O. box): street and number, postcode and city. */
-  address: [] as string[],
+  address: ["Musterweg 1", "00000 Hamburg"],
   email: "buergerkompass@gmail.com",
   /** A second quick way to reach us (phone), optional. */
   phone: "",

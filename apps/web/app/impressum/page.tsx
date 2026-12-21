@@ -85,10 +85,13 @@ export default async function Page() {
           Wir verlinken auf Seiten Dritter, auf deren Inhalte wir keinen Einfluss haben. Für sie ist der jeweilige Anbieter verantwortlich. Wird uns
           ein rechtswidriger Inhalt bekannt, entfernen wir den Link.
         </p>
-        <h2 className="mt-2 text-lg">{m.statsTitle}</h2>
+        <h2 className="mt-2 text-lg">Datenschutz</h2>
         <p>
-          Wir nutzen Vercel Web Analytics, um zu zählen, wie viele Menschen die App nutzen und welche Seiten sie aufrufen. Dabei werden keine Cookies
-          gesetzt und keine Adresse, Straße oder IP-Adresse gespeichert.
+          Was die App mit Daten macht, steht in der{" "}
+          <Link href="/datenschutz" className="underline underline-offset-2">
+            Datenschutzerklärung
+          </Link>
+          .
         </p>
       </article>
 
@@ -125,10 +128,13 @@ export default async function Page() {
           We link to third-party pages whose content we do not control; their providers are responsible for it. If we learn of unlawful content, we
           remove the link.
         </p>
-        <h2 className="mt-2 text-lg">Statistics</h2>
+        <h2 className="mt-2 text-lg">Privacy</h2>
         <p>
-          We use Vercel Web Analytics to count how many people use the app and which pages they open. No cookies are set and no address, street or IP
-          address is stored.
+          What the app does with data is described in the{" "}
+          <Link href="/datenschutz" className="underline underline-offset-2">
+            privacy policy
+          </Link>
+          .
         </p>
       </article>
     </main>
