@@ -1,6 +1,6 @@
 "use client"
 
-import { todayIso, type ListItem } from "@workspace/shared-kernel"
+import { todayIso, viewOf, type ListItem } from "@workspace/shared-kernel"
 
 import { useApp } from "@/components/providers"
 import { TEXT_LINK } from "@/components/chip"
@@ -12,10 +12,10 @@ export function DaysLeft({ item }: { item: ListItem }) {
   const { m, t, openSheet } = useApp()
   const n = daysLeft(item, todayIso())
   const v = item.view
-  const open = () => openSheet({ ...v, stage: v.stage ?? item.stage, topics: v.topics ?? item.topics, step: v.step ?? item.step })
+  const open = () => openSheet(viewOf(item))
   return (
-    <article className="grid grid-cols-[76px_1fr] gap-3">
-      <p className="font-heading font-semibold tabular-nums">
+    <article className="flex gap-3">
+      <p className="max-w-24 min-w-19 shrink-0 font-heading font-semibold wrap-anywhere tabular-nums">
         {n === null ? null : n === 0 ? (
           <span className="text-[1.9rem] leading-none">{m.today}</span>
         ) : (
@@ -25,7 +25,7 @@ export function DaysLeft({ item }: { item: ListItem }) {
           </>
         )}
       </p>
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <h3 className="font-sans text-[19px] leading-[1.22] hyphens-auto">{t(item.short) || v.title}</h3>
         {item.sub ? <p className="mt-1 text-[15px] leading-snug">{t(item.sub)}</p> : null}
         <div className="flex flex-wrap gap-x-6">

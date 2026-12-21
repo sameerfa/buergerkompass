@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { viewOf } from "@workspace/shared-kernel"
 
 import { BadRequest, cached, handle, readArea } from "@/lib/server/http"
 import { loadProjekteShared } from "@/lib/server/projekte"
@@ -16,7 +17,6 @@ export async function GET(req: Request) {
     const d = await loadProjekteShared(readArea(url))
     const item = [...d.items, ...d.papers].find((i) => i.view.ref.domain === domain && i.view.ref.id === id)
     if (!item) return NextResponse.json({ error: "not found" }, { status: 404 })
-    const v = item.view
-    return cached({ ...v, stage: v.stage ?? item.stage, topics: v.topics ?? item.topics, step: v.step ?? item.step }, d.stand ? undefined : 0)
+    return cached(viewOf(item), d.stand ? undefined : 0)
   })
 }

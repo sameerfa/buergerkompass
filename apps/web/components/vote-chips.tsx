@@ -28,7 +28,7 @@ export function VoteChip({ name, vote, mixed }: { name?: string; vote: Vote | nu
         !mixed && !vote && "text-muted-foreground"
       )}
     >
-      {name ? <span>{name}</span> : null}
+      {name ? <span translate="no">{name}</span> : null}
       {Icon && !mixed ? <Icon aria-hidden className="size-3" strokeWidth={3} /> : null}
       <span className={name ? "sr-only" : undefined}>{word}</span>
     </span>
