@@ -217,7 +217,8 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
 }
 
 /** Roadworks from the police traffic reports: texts straight from the report (see ./verkehr), no AI. */
-function roadworksView(r: Row, today: string, topics: ReturnType<typeof topicsOf>, dist: Localized): ListItem {
+/** `dist` is null when only a Bezirk was chosen (no address): then nothing about distance is shown. */
+function roadworksView(r: Row, today: string, topics: ReturnType<typeof topicsOf>, dist: Localized | null): ListItem {
   const p = r.props as Record<string, string | undefined>
   const facts: DetailView["facts"] = [{ label: { de: "Wer meldet das?", en: "Who reports it?" }, value: { de: "Polizei Hamburg (Verkehrsmeldung)", en: "Hamburg Police (traffic report)" } }]
   if (r.startsOn || r.endsOn) {
@@ -228,7 +229,7 @@ function roadworksView(r: Row, today: string, topics: ReturnType<typeof topicsOf
       value: { de: [from?.de, to?.de].filter(Boolean).join(" – "), en: [from?.en, to?.en].filter(Boolean).join(" – ") },
     })
   }
-  facts.push({ label: { de: "Wie weit weg?", en: "How far away?" }, value: dist })
+  if (dist) facts.push({ label: { de: "Wie weit weg?", en: "How far away?" }, value: dist })
   if (p.description) facts.push({ label: { de: "Meldung im Wortlaut", en: "Report as worded" }, value: same(p.description.replace(/\s*\n\s*/g, " · ")) })
   const title = r.short?.de ?? r.title
   const view: DetailView = {
@@ -251,9 +252,9 @@ function roadworksView(r: Row, today: string, topics: ReturnType<typeof topicsOf
     step: stepOf(r),
     topics: view.topics!,
     short: r.short ?? same(title),
-    sub: { de: [dist.de, "Polizei-Meldung"].join(" · "), en: [dist.en, "Police report"].join(" · ") },
+    sub: { de: [dist?.de, "Polizei-Meldung"].filter(Boolean).join(" · "), en: [dist?.en, "Police report"].filter(Boolean).join(" · ") },
     point: { lat: r.lat, lon: r.lon },
-    distanceM: r.dist,
+    distanceM: Number.isFinite(r.dist) ? r.dist : undefined,
     scope: scopeOf(r),
     date: r.endsOn ?? r.startsOn ?? undefined,
     ongoing: r.stage === "underway",
