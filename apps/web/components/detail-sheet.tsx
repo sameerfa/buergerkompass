@@ -321,7 +321,8 @@ function FollowButton({ view }: { view: DetailView }) {
 }
 
 /** The one bottom sheet (PRD): renders any DetailView; the official source opens inside it, the link out comes last. */
-export function DetailSheet({ view, onClose }: { view: DetailView | null; onClose: () => void }) {
+/** `failed`: the full view of a slim card (view.partial) could not be loaded, e.g. offline. */
+export function DetailSheet({ view, failed = false, onClose }: { view: DetailView | null; failed?: boolean; onClose: () => void }) {
   const { m, t } = useApp()
   const [source, setSource] = React.useState<SourceView | "loading" | "error" | null>(null)
 
@@ -441,6 +442,12 @@ export function DetailSheet({ view, onClose }: { view: DetailView | null; onClos
             </DrawerHeader>
 
             <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto px-4 pb-2 text-sm">
+              {view.partial ? (
+                <p className="flex items-center gap-2 text-muted-foreground" aria-live="polite">
+                  {failed ? null : <Loader2 aria-hidden className="size-4 animate-spin" />}
+                  {failed ? m.sheetDetailsFailed : m.loading}
+                </p>
+              ) : null}
               {view.action ? (
                 <Button asChild className="min-h-11 w-full">
                   <a href={view.action.url} target="_blank" rel="noreferrer">

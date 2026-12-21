@@ -1,5 +1,5 @@
 // Home overview (pure, no server imports, so it can be tested).
-import { addDaysIso, type ListItem, type NextUp, type TopicKey } from "@workspace/shared-kernel"
+import { addDaysIso, type ListItem, type NextUp, type Scope, type TopicKey } from "@workspace/shared-kernel"
 
 export type Projekte = { items: ListItem[]; nextUp: NextUp[]; papers: ListItem[]; stand: string | null }
 
@@ -37,6 +37,37 @@ export type Overview = {
   /** Items the "Als Nächstes" lines open. */
   nextUpItems: ListItem[]
   stand: string | null
+}
+
+/** Facts a card reads (whoShort: "who decides?"). Everything else in the sheet loads when it opens. */
+const CARD_FACTS = new Set(["Wer entscheidet?"])
+
+/**
+ * A card's copy of an item: what the cards show, without the sheet's facts, timeline, contacts and texts
+ * (≈80 % of the overview). `partial` tells the sheet to load the full view, from the list of `scope`.
+ */
+export function slimItem(i: ListItem, scope: Scope): ListItem {
+  const v = i.view
+  return {
+    ...i,
+    view: {
+      ref: v.ref,
+      kind: v.kind,
+      title: v.title,
+      stage: v.stage,
+      topics: v.topics,
+      step: v.step,
+      status: v.status,
+      badges: v.badges,
+      about: v.about,
+      forYou: v.forYou,
+      forYouLabel: v.forYouLabel,
+      aiDraft: v.aiDraft,
+      facts: v.facts.filter((f) => CARD_FACTS.has(f.label.de)),
+      sources: [],
+      partial: scope,
+    },
+  }
 }
 
 /**
@@ -86,4 +117,10 @@ export function bauPinsOf(bau: ListItem[], n = 10): Overview["bauPins"] {
     .sort((a, b) => (a.distanceM ?? Number.POSITIVE_INFINITY) - (b.distanceM ?? Number.POSITIVE_INFINITY))
     .slice(0, n)
     .map((i) => ({ lat: i.point!.lat, lon: i.point!.lon, plan: i.id.startsWith("bp:") }))
+}
+
+/** The overview with slim cards: every list in it carries card copies (see slimItem). */
+export function slimOverview(o: Overview, scope: Scope): Overview {
+  const slim = (list: ListItem[]) => list.map((i) => slimItem(i, scope))
+  return { ...o, fresh: slim(o.fresh), orders: slim(o.orders), recent: slim(o.recent), beraten: slim(o.beraten), nextUpItems: slim(o.nextUpItems) }
 }

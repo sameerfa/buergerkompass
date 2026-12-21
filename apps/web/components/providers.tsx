@@ -5,6 +5,7 @@ import type { AreaInfo, DetailView, Lang, Localized } from "@workspace/shared-ke
 
 import { DetailSheet } from "@/components/detail-sheet"
 import { messagesFor, type Messages } from "@/lib/messages"
+import { areaQuery } from "@/lib/use-screen"
 
 const AREA_KEY = "bk.area.v1"
 
@@ -33,6 +34,37 @@ export function AppProviders({ lang, children }: { lang: Lang; children: React.R
   const [area, setAreaState] = React.useState<AreaInfo | null>(null)
   const [areaReady, setAreaReady] = React.useState(false)
   const [sheet, setSheet] = React.useState<DetailView | null>(null)
+  const [sheetFailed, setSheetFailed] = React.useState(false)
+  // The view the sheet shows now, so a late answer for a sheet already closed or replaced is dropped.
+  const shown = React.useRef<DetailView | null>(null)
+
+  const closeSheet = React.useCallback(() => {
+    shown.current = null
+    setSheet(null)
+  }, [])
+
+  // A slim card (home overview) opens at once with what it has; the full view follows from the list it came from.
+  const openSheet = React.useCallback(
+    (v: DetailView) => {
+      shown.current = v
+      setSheet(v)
+      setSheetFailed(false)
+      if (!v.partial || !area) return
+      const q = areaQuery(area, { scope: v.partial, domain: v.ref.domain, id: v.ref.id })
+      fetch(`/api/screens/projekte/item?${q}`)
+        .then(async (res) => {
+          if (!res.ok) throw new Error(String(res.status))
+          const full = (await res.json()) as DetailView
+          if (shown.current !== v) return
+          shown.current = full
+          setSheet(full)
+        })
+        .catch(() => {
+          if (shown.current === v) setSheetFailed(true)
+        })
+    },
+    [area]
+  )
 
   React.useEffect(() => {
     setAreaState(readArea())
@@ -61,14 +93,14 @@ export function AppProviders({ lang, children }: { lang: Lang; children: React.R
       area,
       areaReady,
       setArea,
-      openSheet: setSheet,
+      openSheet,
     }
-  }, [lang, area, areaReady, setArea])
+  }, [lang, area, areaReady, setArea, openSheet])
 
   return (
     <AppContext.Provider value={value}>
       {children}
-      <DetailSheet view={sheet} onClose={() => setSheet(null)} />
+      <DetailSheet view={sheet} failed={sheetFailed} onClose={closeSheet} />
     </AppContext.Provider>
   )
 }

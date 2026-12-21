@@ -145,6 +145,11 @@ export type DetailView = {
   /** Rendered last. */
   officialLink?: { url: string; owner: "city" | "official" | "portal" | "wikipedia"; pdf: boolean }
   sources: SourceRef[]
+  /**
+   * Set on the slim copy a card carries (home overview): only what the card shows. The sheet loads the
+   * full view when it opens, from the list of this scope.
+   */
+  partial?: Scope
 }
 
 /** "In der Nähe" radius in metres (MVP: 1.5 km around the ~100 m rounded point). */
