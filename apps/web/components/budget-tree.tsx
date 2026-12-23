@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ChevronRight } from "lucide-react"
+import { ChevronRight, Minus, Plus } from "lucide-react"
 import type { BudgetNode, SurplusItem } from "@workspace/budget"
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@workspace/ui/components/collapsible"
@@ -42,7 +42,7 @@ const BLOCK_CLASS = [
 
 /**
  * Your money as one stack: each block is as high as its share. The opened block (at first the biggest) is orange;
- * a tap unfolds what is inside, down to the Produktgruppe. `notes` adds a line to a block, by group id.
+ * the plus or minus on every block says whether it is open. A tap unfolds what is inside, down to the Produktgruppe. `notes` adds a line to a block, by group id.
  */
 export function BudgetStack({ nodes, perMio, notes = {} }: { nodes: BudgetNode[]; perMio: number; notes?: Record<string, string> }) {
   const { m, t } = useApp()
@@ -64,6 +64,7 @@ export function BudgetStack({ nodes, perMio, notes = {} }: { nodes: BudgetNode[]
     <ul className="-mx-5">
       {blocks.map((b) => {
         const on = b.id === lit
+        const Mark = open === b.id ? Minus : Plus
         const cls = on ? "bg-primary text-primary-foreground" : BLOCK_CLASS[Math.min(shade++, BLOCK_CLASS.length - 1)]!
         return (
           <li key={b.id}>
@@ -76,7 +77,10 @@ export function BudgetStack({ nodes, perMio, notes = {} }: { nodes: BudgetNode[]
                   <span className="text-[17px] leading-snug font-medium hyphens-auto">{b.name}</span>
                   {notes[b.id] ? <span className="mt-0.5 text-[15px] leading-snug">{notes[b.id]}</span> : null}
                 </span>
-                <span className="shrink-0 font-heading text-[1.7rem] leading-none font-semibold tabular-nums">{f.eur(b.net * perMio)}</span>
+                <span className="flex shrink-0 items-center gap-3">
+                  <span className="font-heading text-[1.7rem] leading-none font-semibold tabular-nums">{f.eur(b.net * perMio)}</span>
+                  <Mark aria-hidden className="size-5" strokeWidth={2.25} />
+                </span>
               </CollapsibleTrigger>
               <CollapsibleContent className="border-b bg-card px-5 py-3">
                 <p className="pb-1 text-[15px] text-muted-foreground">

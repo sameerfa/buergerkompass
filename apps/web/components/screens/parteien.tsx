@@ -261,18 +261,22 @@ const FACTIONS = [
   { key: "afd", name: "AfD" },
 ]
 
+/** Rows before "Alle anzeigen". */
+const VOTES_FIRST = 4
+
 /**
- * Bürgerschaft decisions on this topic and how each faction voted. All factions side by side, or one
- * faction picked. No counts or shares: a list of single votes, the same for every faction.
+ * Bürgerschaft decisions on this topic: what came out, then the title. How every faction voted is one tap away in the
+ * sheet; picking one faction shows its vote in each row. No counts or shares, the same for every faction.
  */
 function VotesBlock({ rows }: { rows: VoteRow[] }) {
   const { m, t, openSheet } = useApp()
   const [pick, setPick] = React.useState<string>("all")
+  const [all, setAll] = React.useState(false)
   const faction = FACTIONS.find((f) => f.key === pick)
   return (
     <div className="flex flex-col gap-2 pt-2">
       <h3 className="pt-3 text-2xl">{m.votesBlockTitle}</h3>
-      <p className="-mt-1.5 text-sm text-muted-foreground">{m.votesLegend}</p>
+      <p className="-mt-1.5 text-[15px] text-muted-foreground">{m.votesHow}</p>
       <ToggleGroup
         type="single"
         value={pick}
@@ -290,27 +294,27 @@ function VotesBlock({ rows }: { rows: VoteRow[] }) {
         ))}
       </ToggleGroup>
       <ul className="divide-y border-y">
-        {rows.map((r) => (
+        {(all ? rows : rows.slice(0, VOTES_FIRST)).map((r) => (
           <li key={r.item.id}>
             <button type="button" className="flex min-h-14 w-full flex-col gap-1 py-3 text-left" onClick={() => openSheet(viewOf(r.item))}>
+              {r.item.view.status ? <span className="font-heading text-xl leading-tight font-semibold">{t(r.item.view.status.label)}</span> : null}
               <span className="line-clamp-4 text-[17px] leading-[1.25] font-semibold hyphens-auto">{r.item.short ? t(r.item.short) : r.item.view.title}</span>
-              {r.item.sub ? <span className="text-sm text-muted-foreground">{t(r.item.sub)}</span> : null}
+              {r.item.date ? <span className="text-[15px] text-muted-foreground">{t(formatDate(r.item.date))}</span> : null}
               {faction ? (
                 <span className="flex flex-wrap items-center gap-1.5">
                   <VoteChip vote={r.votes[faction.key] === "mixed" ? null : (r.votes[faction.key] as Vote | null)} mixed={r.votes[faction.key] === "mixed"} />
                   {r.own.includes(faction.key) ? <span className="border px-2 py-0.5 text-sm text-muted-foreground">{m.votesOwn}</span> : null}
                 </span>
-              ) : (
-                <span className="flex flex-wrap gap-1">
-                  {FACTIONS.map((f) => (
-                    <VoteChip key={f.key} name={f.name} vote={r.votes[f.key] === "mixed" ? null : (r.votes[f.key] as Vote | null)} mixed={r.votes[f.key] === "mixed"} />
-                  ))}
-                </span>
-              )}
+              ) : null}
             </button>
           </li>
         ))}
       </ul>
+      {!all && rows.length > VOTES_FIRST ? (
+        <button type="button" className={TEXT_LINK} onClick={() => setAll(true)}>
+          {m.showAll(rows.length)}
+        </button>
+      ) : null}
       <p className="text-sm text-muted-foreground">{m.votesNote}</p>
     </div>
   )

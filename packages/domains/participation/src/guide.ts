@@ -3,7 +3,7 @@
 // The app never submits anything itself; it names the right place and is honest about the outcome
 // (thesen-hypothesen.md, These 12; beteiligungswege-missbrauchsschutz.md).
 
-import type { DetailView, ListItem, Localized } from "@workspace/shared-kernel"
+import type { DetailView, IconName, ListItem, Localized } from "@workspace/shared-kernel"
 
 const same = (s: string): Localized => ({ de: s, en: s })
 const KIND: Localized = { de: "Wohin mit meinem Anliegen?", en: "Where to take your concern" }
@@ -24,6 +24,8 @@ type Entry = {
   id: string
   /** The concern, in the user's words. */
   title: string
+  /** Required, so the list can be scanned by its icons. */
+  icon: IconName
   /** Where to go, short (list row). */
   where: Localized
   about: Localized
@@ -43,7 +45,7 @@ function item(e: Entry): ListItem {
     officialLink: { url: e.official, owner: "city", pdf: false },
     sources: [],
   }
-  return { id: `guide:${e.id}`, view, sub: e.where, scope: "city" }
+  return { id: `guide:${e.id}`, view, sub: e.where, icon: e.icon, scope: "city" }
 }
 
 /**
@@ -55,6 +57,7 @@ export function guideFor(bezirk: string, bvPage: string | undefined, calendar: s
   const entries: Entry[] = [
     {
       id: "kaputt",
+      icon: "broken",
       title: "Etwas ist kaputt oder verschmutzt",
       where: { de: "Melde-Michel", en: "Melde-Michel" },
       about: {
@@ -77,6 +80,7 @@ export function guideFor(bezirk: string, bvPage: string | undefined, calendar: s
     },
     {
       id: "zustaendig",
+      icon: "unsure",
       title: "Ich weiß nicht, wer zuständig ist",
       where: { de: "Behördennummer 115", en: "Public service number 115" },
       about: {
@@ -92,6 +96,7 @@ export function guideFor(bezirk: string, bvPage: string | undefined, calendar: s
     },
     {
       id: "wissen",
+      icon: "search",
       title: "Ich will wissen, was die Behörde weiß",
       where: { de: "Transparenzgesetz", en: "Transparency Act" },
       about: {
@@ -111,6 +116,7 @@ export function guideFor(bezirk: string, bvPage: string | undefined, calendar: s
     },
     {
       id: "unzufrieden",
+      icon: "complaint",
       title: "Ich bin unzufrieden mit einer Behörde",
       where: { de: "Eingabe an die Bürgerschaft", en: "Petition to the Hamburg parliament" },
       about: {
@@ -129,6 +135,7 @@ export function guideFor(bezirk: string, bvPage: string | undefined, calendar: s
     },
     {
       id: "viertel",
+      icon: "idea",
       title: "Ich habe eine Idee für mein Viertel",
       where: same(bv),
       about: {
@@ -150,6 +157,7 @@ export function guideFor(bezirk: string, bvPage: string | undefined, calendar: s
     },
     {
       id: "stadt",
+      icon: "parliament",
       title: "Ich will etwas für ganz Hamburg ändern",
       where: { de: "Bürgerschaft, Abgeordnete", en: "Parliament, MPs" },
       about: {

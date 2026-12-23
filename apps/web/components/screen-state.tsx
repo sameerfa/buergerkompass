@@ -55,11 +55,13 @@ export function Stand({ iso }: { iso: string | null | undefined }) {
 
 /**
  * The top of a screen. `field` fills it edge to edge: "asphalt" for what is around you, "orange" for what you can act on.
+ * The field is also what the profile button's colour follows (app-header.tsx).
  * Children sit inside the field (the compass, the first deadline).
  */
 export function ScreenHeader({ title, sub, field, children }: { title: string; sub?: string; field?: "asphalt" | "orange"; children?: React.ReactNode }) {
   return (
     <header
+      data-field={field}
       className={cn(
         "-mx-5 px-5 pt-6",
         field === "asphalt" && "bg-asphalt text-asphalt-foreground",
