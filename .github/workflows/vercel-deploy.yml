@@ -6,7 +6,7 @@
 # because Vercel Hobby blocks pushes and merges by anyone but the account
 # owner (sameerfa). This job asks the Vercel API to deploy the commit with
 # the owner's token instead, so every collaborator's change ships.
-# Vercel still runs the build; this job only triggers it.
+# Vercel still runs the build; this job starts it and waits, so it is red when that build fails.
 #   push to main -> production
 #   pull request -> preview, link posted on the PR
 #
@@ -103,8 +103,45 @@ jobs:
           url="https://$(echo "$json" | jq -r .url)"
           inspector=$(echo "$json" | jq -r '.inspectorUrl // empty')
           echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "id=$(echo "$json" | jq -r .id)" >> "$GITHUB_OUTPUT"
           echo "Deploying ${TARGET:-preview} for $GIT_REF@${GIT_SHA:0:7}: $url" | tee -a "$GITHUB_STEP_SUMMARY"
           [ -n "$inspector" ] && echo "Build logs: $inspector" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The call above only starts the build. Green here means it finished, and for main that the domain points to it.
+      - name: Wait until Vercel is done
+        timeout-minutes: 20
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          ID: ${{ steps.deploy.outputs.id }}
+          TARGET: ${{ github.event_name == 'push' && 'production' || '' }}
+        run: |
+          last=""
+          while true; do
+            # A failed or odd answer counts as "not known yet": ask again.
+            json=$(curl -sS --max-time 20 -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              "https://api.vercel.com/v13/deployments/${ID}?teamId=${VERCEL_TEAM_ID}" || true)
+            state=$(echo "$json" | jq -r '.readyState // .status // "UNKNOWN"' 2>/dev/null || echo UNKNOWN)
+            [ "$state" != "$last" ] && echo "Vercel: $state"
+            last="$state"
+            case "$state" in
+              READY)
+                if [ -z "$TARGET" ]; then exit 0; fi
+                if echo "$json" | jq -e '.aliasError != null' > /dev/null; then
+                  echo "::error::Built, but the domain could not be switched: $(echo "$json" | jq -c .aliasError)"
+                  exit 1
+                fi
+                if echo "$json" | jq -e '.aliasAssigned // false | . != false' > /dev/null; then
+                  echo "Live." | tee -a "$GITHUB_STEP_SUMMARY"
+                  exit 0
+                fi
+                ;;
+              ERROR | CANCELED | BLOCKED)
+                echo "::error::Vercel deployment ended as $state: $(echo "$json" | jq -r '.errorMessage // "no message"') Logs: $(echo "$json" | jq -r '.inspectorUrl // "-"')"
+                exit 1
+                ;;
+            esac
+            sleep 10
+          done
 
       - name: Post preview link on the PR
         if: github.event_name == 'pull_request'
