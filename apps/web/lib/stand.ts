@@ -3,6 +3,7 @@
 import type { DetailView, Localized, Ref, TimelineStep } from "@workspace/shared-kernel"
 
 import { pageTypeOf } from "./page-type"
+import { endOf, isOver, phaseOf, reached, type Phase } from "./phase"
 
 export type StandEntry = { label: Localized; date?: Localized; source?: Ref }
 export type StandStep = { key: string; label: Localized; done: boolean; entries: StandEntry[] }
@@ -17,22 +18,6 @@ export type Stand = {
 }
 
 const L = (de: string, en: string): Localized => ({ de, en })
-
-type Phase = "gefordert" | "beraten" | "entschieden" | "umgesetzt" | "antwort"
-
-/** Timeline labels are fixed words from the domains (stepLabelOf, resultLabel, parliament's timeline). */
-const PHASES: [RegExp, Phase][] = [
-  [/^(Gefordert|Eingebracht|Anliegen eingereicht|Vorlage vom Amt)/, "gefordert"],
-  [/^(Ausschuss|Im Ausschuss|In Beratung|Wird weiter beraten|Vertagt)/, "beraten"],
-  [/^(Entschieden|Zurückgezogen|Erledigt)/, "entschieden"],
-  [/^(Umsetzung|Wird umgesetzt|Der Senat hat berichtet)/, "umgesetzt"],
-  [/^(Stellungnahme|Beantwortet)/, "antwort"],
-]
-
-export const phaseOf = (label: Localized): Phase | null => PHASES.find(([re]) => re.test(label.de))?.[1] ?? null
-
-/** Reached: a document backs it. Carrying something out has no document until someone reports. */
-const reached = (s: TimelineStep) => s.state !== "later" && (phaseOf(s.label) !== "umgesetzt" || Boolean(s.source))
 
 const DATE = /\d{1,2}\.? \S+ \d{4}$/
 const NUMBER = /^(?:\d{2}-\d+(?:\.\d+)*|(?:Drucksache|paper) .+)$/i
@@ -81,9 +66,9 @@ function decision(v: DetailView): Stand | null {
     by[at].push(entryOf(e, at === "gefordert" ? who : undefined))
     if (ORDER.indexOf(at) > ORDER.indexOf(last)) last = at
   })
-  const verdict = events.filter((e) => phaseOf(e.label) === "entschieden").map((e) => `${e.label.de} ${e.text?.de ?? ""}`).at(-1) ?? ""
-  const withdrawn = /zurückgezogen|erledigt/i.test(verdict)
-  const rejected = /abgelehnt/i.test(verdict)
+  const end = endOf(v)
+  const withdrawn = end === "withdrawn"
+  const rejected = end === "rejected"
   const finished = v.step === "fertig"
   const reported = by.umgesetzt.length > 0
   const steps: StandStep[] = [
@@ -111,10 +96,13 @@ function request(v: DetailView): Stand {
   const first: StandEntry = { label: L("Eingabe ansehen", "See the request"), source: v.ref }
   const discussed: StandEntry[] = []
   const answers: StandEntry[] = []
+  const closed: StandEntry[] = []
+  const over = endOf(v) === "withdrawn" && isOver(v)
   events.forEach((e, i) => {
     const p = phaseOf(e.label)
     if (i === 0) first.date = split(e.text).date
     else if (p === "antwort" || p === "umgesetzt") answers.push(entryOf(e))
+    else if (over && p === "entschieden") closed.push(entryOf(e))
     else discussed.push(entryOf(e))
   })
   // Most requests are only noted: no paper of their own, but the meeting is on record.
@@ -124,6 +112,8 @@ function request(v: DetailView): Stand {
     { key: "eingereicht", label: L("Eingereicht", "Submitted"), done: true, entries: [first] },
     { key: "beraten", label: L("Beraten", "Discussed"), done: discussed.length > 0 || met, entries: discussed.length || !met ? discussed : [{ label: L(seen!.committee ?? seen!.name, seen!.committee ?? seen!.name) }] },
     { key: "antwort", label: L("Antwort", "Reply"), done: answers.length > 0, entries: answers },
+    // The committee closed it: then no reply is left open.
+    ...(closed.length ? [{ key: "abgeschlossen", label: L("Abgeschlossen", "Closed"), done: true, entries: closed }] : []),
   ])
 }
 

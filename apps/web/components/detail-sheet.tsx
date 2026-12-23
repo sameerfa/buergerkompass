@@ -193,8 +193,9 @@ function TimeLeft({ from, to }: { from?: string; to?: string }) {
 function FollowButton({ view }: { view: DetailView }) {
   const { m } = useApp()
   const { isWatched, toggle } = useWatchList()
-  if (!view.follow || !canStillMove(view)) return null
   const on = isWatched(view.ref.id)
+  // Over: nothing new to follow, but who follows it can still stop.
+  if (!view.follow || (!on && !canStillMove(view))) return null
   return (
     <Button variant={on ? "secondary" : "outline"} className="min-h-12 flex-1" onClick={() => toggle(view.ref.id, view.title, view.follow!.count)} aria-pressed={on}>
       {on ? <BellRing aria-hidden /> : <Bell aria-hidden />}

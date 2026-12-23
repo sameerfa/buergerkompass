@@ -104,6 +104,8 @@ a "Mitteilungsvorlage" can be a citizen's request, a traffic order or a report. 
 - On top of a decision stands where it stands ("Noch kein Ergebnis bekannt", "Beschlossen", "Abgelehnt"), on all others the type's name.
 - Without a published result we never say "not decided yet": minutes appear weeks after a meeting and some results are unclear.
   We say that none is known.
+- When the committee closed a citizens' request ("zurückgezogen / erledigt"), "Abgeschlossen" takes the place of an open "Antwort".
+  Turned down, withdrawn or closed is over: no "Beobachten", unless it is discussed again or someone already follows it and wants to stop.
 - The date is the last thing that happened: "zuletzt am …".
 - "Wo steht es?" and the sources are one block. Folded: a bar and a sentence. Open: ticked circles from top to bottom, the date
   on the right, each paper opens its source. The state is shown nowhere else on the page.

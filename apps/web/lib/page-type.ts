@@ -2,6 +2,8 @@
 // official paper type. A "Mitteilungsvorlage" can be a citizen's request, a traffic order or a report. Pure, so it can be tested.
 import type { DetailView, ListItem } from "@workspace/shared-kernel"
 
+import { isOver } from "./phase"
+
 export type PageType = "entscheidung" | "anliegen" | "frage" | "baustelle" | "regel" | "bplan" | "bericht"
 
 /** Pages where something still moves: fixed steps, or the time until roadworks end. The others are finished when they appear. */
@@ -38,10 +40,10 @@ export function isAnswered(v: DetailView): boolean {
   return Boolean(v.timeline?.some((s) => s.state !== "later" && /^(Beantwortet|Stellungnahme)/.test(s.label.de)))
 }
 
-/** Whether "Beobachten" makes sense: something can still happen. */
+/** Whether "Beobachten" makes sense: something can still happen. Turned down, withdrawn or closed is over. */
 export function canStillMove(v: DetailView): boolean {
   const type = pageTypeOf(v)
-  return type === null || MOVES.has(type) || (type === "frage" && !isAnswered(v))
+  return type === null || (MOVES.has(type) && !isOver(v)) || (type === "frage" && !isAnswered(v))
 }
 
 /** Who sits on which committee: council housekeeping, no news for residents. Never a page or a row of its own. */

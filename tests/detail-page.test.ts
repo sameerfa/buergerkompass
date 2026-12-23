@@ -8,7 +8,8 @@ import { viewOf, type DetailView, type ListItem, type Localized, type TimelineSt
 
 import { councilEmail, councilPage } from "../apps/web/lib/contact"
 import { canStillMove, isHousekeeping, pageTypeOf } from "../apps/web/lib/page-type"
-import { phaseOf, standOf } from "../apps/web/lib/stand"
+import { phaseOf } from "../apps/web/lib/phase"
+import { standOf } from "../apps/web/lib/stand"
 import { toListItem } from "../packages/domains/decisions/src/index"
 import { readPage } from "../packages/domains/decisions/src/page"
 import { mergeVorgang, stepLabelOf } from "../packages/domains/decisions/src/vorgang"
@@ -153,6 +154,28 @@ test("real pages: passed, turned down, and a 'beschlossen' that means no", () =>
   assert.deepEqual(keys(isemarkt), ["beraten", "entschieden"])
   const metrobus = shown([saved("metrobus4-23-1799-1.html", "23-1799.1", "Vorlage öffentlich", "Frequenz der MetroBus Linie 4", "2026-09-02", "Hamburg-Mitte")])
   assert.equal(standOf(metrobus)!.headline?.de, "Abgelehnt")
+})
+
+test("real page: a request the committee closed is over, no reply is left open", () => {
+  // Regionalausschuss Kerngebiet Wandsbek 02.09.2026: "zurückgezogen / erledigt".
+  const v = shown([saved("eilbektal-22-4135.html", "22-4135", "Eingabe", "Sicherheit für Radverkehr Eilbektal", "2026-08-20", "Wandsbek")])
+  assert.equal(pageTypeOf(v), "anliegen")
+  assert.deepEqual(keys(v), ["eingereicht", "beraten", "abgeschlossen"])
+  assert.match(standOf(v)!.steps.at(-1)!.entries[0]!.label.de, /^Erledigt oder zurückgezogen, Regionalausschuss/)
+  assert.equal(canStillMove(v), false)
+  // Taken up again: the reply is open again.
+  const again = { ...v, timeline: [...v.timeline!, step("Wird weiter beraten")] }
+  assert.deepEqual(keys(again), ["eingereicht", "beraten", "(antwort)"])
+})
+
+test("real pages: 'Beobachten' ends with a no, not with a yes", () => {
+  const isemarkt = shown([saved("isemarkt-22-2539.html", "22-2539", "Beschlussempfehlung Ausschuss", "Zukunft des Isemarktes", "2026-09-16", "Eimsbüttel")])
+  assert.equal(canStillMove(isemarkt), false)
+  const ossara = shown([saved("ehrenamtsfonds-22-2763-1.html", "22-2763.1", "Beschlussempfehlung Ausschuss", "Reduzierte Mittel im Ehrenamtsfonds", "2026-11-05", "Hamburg-Nord")])
+  assert.equal(canStillMove(ossara), true)
+  // Turned down, then taken up again: it moves.
+  const again = paper("antrag-x-1", { step: "beratung", timeline: [step("Gefordert"), step("Entschieden: abgelehnt"), step("Wird weiter beraten")] })
+  assert.equal(canStillMove(again), true)
 })
 
 test("an unclear result claims nothing, not even that it is undecided", () => {
