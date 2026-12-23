@@ -4,6 +4,10 @@
  * statement's conclusion ("wird als verkehrssicher bewertet") is only on the page.
  */
 
+import { directionOf, votesOnMotion } from "./direction"
+import { trackOf } from "./kinds"
+import { outcomeKind, type Outcome } from "./outcomes"
+
 const ENTITIES: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", shy: "", ndash: "–", mdash: "—", bdquo: "„", ldquo: "“", rdquo: "”", hellip: "…", auml: "ä", ouml: "ö", uuml: "ü", Auml: "Ä", Ouml: "Ö", Uuml: "Ü", szlig: "ß", euro: "€", sect: "§" }
 
 function decode(s: string): string {
@@ -53,6 +57,8 @@ export type PaperPage = {
   plain: string | null
   /** What committees recorded, newest first: "28.09.2026 · Regionalausschuss …: Die Vorlage … wird zur Kenntnis genommen." */
   sessions: string[]
+  /** The result per meeting ("geändert beschlossen"), newest first as on the page. */
+  outcomes: Outcome[]
 }
 
 const PLAIN_HEAD = /^(?:Zusammenfassung in Einfacher Sprache|Der Antrag in Kürze und einfacher Sprache|In Einfacher Sprache|In Leichter Sprache)\s*:?\s*$/i
@@ -70,7 +76,26 @@ export function plainOf(text: string): string | null {
   return out.length ? out.join("\n") : null
 }
 
-export function readPage(html: string): PaperPage {
+/**
+ * "Beratungsreihenfolge": per meeting a date, the TOP and the committee; the result is only in the title of the
+ * icon next to the TOP (a link, or a span for meetings without minutes). Meetings without a known result are left out.
+ */
+export function outcomesOf(card: string): Outcome[] {
+  const out: Outcome[] = []
+  const dates = [...card.matchAll(/>\s*(\d{2})\.(\d{2})\.(\d{4})\s*</g)]
+  dates.forEach((m, i) => {
+    const row = card.slice(m.index! + m[0].length - 1, dates[i + 1]?.index ?? card.length)
+    const titles = [...row.matchAll(/\stitle="([^"]*)"/g)].map((t) => decode(t[1]!).replace(/\s+/g, " ").trim())
+    const decision = titles.find((t) => outcomeKind(t))
+    // The committee is the last link of the row (the ones before lead to the minutes).
+    const body = [...row.matchAll(/<a[^>]*>([\s\S]*?)<\/a>/g)].map((a) => htmlToText(a[1]!).replace(/\n/g, " ")).filter(Boolean).at(-1)
+    if (decision && body) out.push({ date: `${m[3]}-${m[2]}-${m[1]}`, body, decision })
+  })
+  return out
+}
+
+/** `kind` is the paper's type: on a recommendation the results also need to say which way it pointed. */
+export function readPage(html: string, kind: string | null = null): PaperPage {
   const c = cards(html)
   const sach = htmlToText(c.get("Sachverhalt") ?? "")
   const petitum = htmlToText(c.get("Petitum/Beschluss") ?? "")
@@ -89,5 +114,11 @@ export function readPage(html: string): PaperPage {
     }
     if (cur) sessions.push(cur)
   }
-  return { text, plain: plainOf(sach), sessions }
+  let outcomes = outcomesOf(c.get("Beratungsreihenfolge") ?? "")
+  const t = trackOf(kind)
+  if (t === "empfehlung" || t === "vorlage") {
+    const on = directionOf(sach, petitum)
+    if (on !== "for") outcomes = outcomes.map((o) => ({ ...o, on: outcomeKind(o.decision) === "rejected" && !votesOnMotion(petitum) ? "unclear" : on }))
+  }
+  return { text, plain: plainOf(sach), sessions, outcomes }
 }

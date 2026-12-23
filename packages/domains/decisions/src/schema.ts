@@ -1,6 +1,8 @@
 import { boolean, index, jsonb, pgSchema, smallint, text, timestamp } from "drizzle-orm/pg-core"
 import type { Localized } from "@workspace/shared-kernel"
 
+import type { Outcome } from "./outcomes"
+
 export const decisions = pgSchema("decisions")
 
 /**
@@ -33,6 +35,10 @@ export const papers = decisions.table(
     plain: text("plain"),
     /** What committees recorded about it ("28.09.2026 · Regionalausschuss …: … zur Kenntnis genommen."). */
     sessions: text("sessions").array().default([]).notNull(),
+    /** Results per meeting from the page's "Beratungsreihenfolge" (see outcomes.ts); null = not read for results yet. */
+    outcomes: jsonb("outcomes").$type<Outcome[]>(),
+    /** When a vote was first seen or changed: texts drafted before it are out of date. */
+    outcomeAt: timestamp("outcome_at", { withTimezone: true }),
     /** Last attempt to read the page (also set when it failed, so a broken page isn't retried every night). */
     bodyAt: timestamp("body_at", { withTimezone: true }),
     firstSeen: timestamp("first_seen", { withTimezone: true }).defaultNow().notNull(),

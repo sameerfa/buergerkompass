@@ -132,7 +132,7 @@ export const messages = {
     stepHint: {
       gefordert: "Eine Fraktion oder Bürger:innen wollen, dass etwas passiert. Entschieden ist noch nichts.",
       beratung: "Wird in einem Ausschuss beraten oder geplant. Hier kannst du oft noch mitreden.",
-      entschieden: "Die Bezirksversammlung hat abgestimmt, oder ein Bebauungsplan gilt jetzt.",
+      entschieden: "Die Bezirksversammlung hat abgestimmt, ein Antrag wurde zurückgezogen oder ein Bebauungsplan gilt jetzt.",
       umsetzung: "Baustellen und Projekte, die gerade laufen.",
       fertig: "Baustellen und Projekte, die fertig sind.",
       anfragen: "Fragen an das Amt, seine Antworten und seine Infos an die Politik. Darüber wird nicht abgestimmt, sie sind kein Schritt zu einer Entscheidung.",
@@ -470,7 +470,7 @@ export const messages = {
     stepHint: {
       gefordert: "A party group or citizens want something to happen. Nothing is decided yet.",
       beratung: "Being discussed in a committee or planned. You can often still have a say.",
-      entschieden: "The district council has voted, or a development plan now applies.",
+      entschieden: "The district council has voted, a motion was withdrawn, or a development plan now applies.",
       umsetzung: "Construction and projects happening right now.",
       fertig: "Construction and projects that are finished.",
       anfragen: "Questions to the office, its answers and its updates to the council. There's no vote on them; they're no step towards a decision.",
