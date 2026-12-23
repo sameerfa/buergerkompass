@@ -6,14 +6,15 @@ import { db } from "@workspace/db"
 import type { Localized } from "@workspace/shared-kernel"
 
 import { trackOf } from "./kinds"
+import { resultLabel, resultsOf } from "./outcomes"
 import { papers } from "./schema"
-import { groupPapers, leadOf, stepLabelOf } from "./vorgang"
+import { eventsIn, groupPapers, leadOf, stepLabelOf } from "./vorgang"
 
 export type WatchState = {
   id: string
   title: string
   bezirk: string | null
-  /** Papers in the matter now; more than last time means something happened. */
+  /** Papers in the matter and votes on them now; more than last time means something happened. */
   count: number
   latest: { label: Localized; date: string | null; url: string }
 }
@@ -32,12 +33,17 @@ export async function watchState(ids: string[]): Promise<WatchState[]> {
     const sorted = [...g].sort((a, b) => (a.publishedAt?.getTime() ?? 0) - (b.publishedAt?.getTime() ?? 0))
     const lead = leadOf(g)
     const last = sorted[sorted.length - 1]!
+    const lastDay = last.publishedAt?.toISOString().slice(0, 10) ?? ""
+    const vote = resultsOf(g, lead).at(-1)
     out.push({
       id,
       title: lead.short?.de ?? lead.title,
       bezirk: lead.bezirk,
-      count: g.length,
-      latest: { label: stepLabelOf(trackOf(last.kind), last.title), date: last.publishedAt?.toISOString().slice(0, 10) ?? null, url: last.id },
+      count: eventsIn(g),
+      latest:
+        vote && vote.date >= lastDay
+          ? { label: resultLabel(vote), date: vote.date, url: vote.paper }
+          : { label: stepLabelOf(trackOf(last.kind), last.title), date: lastDay || null, url: last.id },
     })
   }
   return out

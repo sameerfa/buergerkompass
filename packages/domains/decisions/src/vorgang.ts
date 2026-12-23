@@ -1,6 +1,7 @@
-import { formatDate, forYouLabelOf, type ListItem, type Localized, type TimelineStep } from "@workspace/shared-kernel"
+import { formatDate, forYouLabelOf, type ListItem, type Localized, type Step, type TimelineStep } from "@workspace/shared-kernel"
 
 import { partiesOf, STEP_OF, trackOf, type Track } from "./kinds"
+import { finalOf, lastDateOf, resultLabel, resultsOf, resultStep, type Outcome } from "./outcomes"
 
 /**
  * One matter ("Vorgang") across its papers: a motion, the committee's recommendation, the
@@ -19,6 +20,9 @@ export type VorgangRow = {
   bezirk: string | null
   excerpt: string | null
   publishedAt: Date | null
+  /** Votes recorded for the paper, and when the last one was seen (see outcomes.ts). */
+  outcomes?: Outcome[] | null
+  outcomeAt?: Date | null
 }
 
 /** "22-2066.1.1" → "22-2066". */
@@ -98,6 +102,22 @@ export function leadOf<R extends VorgangRow>(group: R[]): R {
   return group.find((r) => ["antrag", "eingabe", "vorlage", "frage"].includes(trackOf(r.kind) ?? "")) ?? group[0]!
 }
 
+/**
+ * The matter's step. A vote of the council decides it, whatever paper came last; any other vote means it is being
+ * discussed. Without votes: the newest paper that has a step (a reply keeps the step it answers).
+ */
+export function stepOfGroup(group: VorgangRow[]): Step | undefined {
+  const results = resultsOf(group, leadOf(group))
+  if (finalOf(results)) return "entschieden"
+  if (results.length) return "beratung"
+  return [...group].reverse().map((r) => STEP_OF[trackOf(r.kind) ?? "info"]).find(Boolean)
+}
+
+/** How much happened in a matter: its papers and the votes on them. "Beobachten" compares this number. */
+export function eventsIn(group: VorgangRow[]): number {
+  return group.length + resultsOf(group, leadOf(group)).filter((r) => r.kind !== "postponed").length
+}
+
 /** "Stellungnahme der Polizei Hamburg" → "Polizei Hamburg"; "des Bezirksamtes" → "Bezirksamt". */
 export function replierOf(title: string): string | null {
   const m = title.match(/Stellungnahme\s+(?:der|des|vom|von)\s+(.+)$/i)
@@ -142,6 +162,7 @@ export type MatterTextsStored = {
   next: Localized | null
   more?: Localized | null
   reviewed: boolean
+  draftedAt?: Date
 }
 
 /**
@@ -152,29 +173,49 @@ export function mergeVorgang<R extends VorgangRow>(group: R[], items: ListItem[]
   const li = group.indexOf(leadOf(group))
   const lead = items[li]!
   const d = draft?.title && draft.about ? draft : undefined
-  if (group.length === 1 && related.length === 0 && !d) return lead
+  const results = resultsOf(group, group[li]!)
+  const final = finalOf(results)
+  if (group.length === 1 && related.length === 0 && !d && !results.length) return lead
+  // Written before the vote: what it says about the state ("Gefordert", "würde") is no longer true.
+  const stale = Boolean(results.length && d?.draftedAt && group.some((r) => r.outcomeAt && r.outcomeAt > d.draftedAt!))
   const last = group[group.length - 1]!
   const lastTrack = trackOf(last.kind)
-  const steps: TimelineStep[] = group.map((r, i) => {
+  const paperSteps = group.map((r) => {
     const date = r.publishedAt?.toISOString().slice(0, 10)
     const on = date ? formatDate(date) : null
     const num = r.number ? ` · ${r.number}` : ""
-    return {
+    const step: TimelineStep = {
       label: stepLabelOf(trackOf(r.kind), r.title),
       text: on ? { de: `${on.de}${num}`, en: `${on.en}${num}` } : r.number ? { de: r.number, en: r.number } : undefined,
-      state: i === group.length - 1 ? "now" : "done",
+      state: "done",
       source: { domain: "decisions", id: r.id },
     }
+    return { date: date ?? "", step }
   })
+  // Papers and votes in one line, by date. A paper comes before a vote of the same day, and always before its own vote.
+  const events = paperSteps.map((p) => ({ ...p, result: false }))
+  for (const r of results) {
+    const own = events.findIndex((e) => !e.result && e.step.source?.id === r.paper)
+    let at = own + 1
+    while (at < events.length && events[at]!.date <= r.date) at++
+    events.splice(at, 0, { date: r.date, step: resultStep(r), result: true })
+  }
+  const newestEvent = events[events.length - 1]!
+  const steps: TimelineStep[] = events.map((e) => (e === newestEvent ? { ...e.step, state: "now" } : e.step))
+  if (final) {
+    // A district vote is often a request to another authority, so what follows stays open.
+    if (newestEvent.result && (final.kind === "adopted" || final.kind === "amended")) {
+      steps.push({ label: { de: "Umsetzung", en: "Carrying it out" }, text: { de: "Kann folgen: Die zuständige Stelle sagt, ob und wie sie es umsetzt.", en: "May follow: the office in charge says whether and how it will be done." }, state: "later" })
+    }
+  }
   // Still open: the council has not voted on it yet as far as the papers show.
-  if (lastTrack === "antrag" || lastTrack === "eingabe" || lastTrack === "empfehlung" || lastTrack === "vorlage") {
+  else if (newestEvent.result || lastTrack === "antrag" || lastTrack === "eingabe" || lastTrack === "empfehlung" || lastTrack === "vorlage") {
     steps.push({ label: { de: "Entschieden", en: "Decided" }, text: { de: "Kann folgen: Abstimmung in der Bezirksversammlung.", en: "May follow: vote in the district council." }, state: "later" })
   }
   const lastItem = items[group.length - 1]!
   // The badge says what the newest paper says ("Polizei sieht keinen Grund für Tempo 30"); without a draft, who wrote it.
-  const latest = d?.badge ?? (group.length > 1 ? stepLabelOf(lastTrack, last.title) : (lead.view.status?.label ?? stepLabelOf(lastTrack, last.title)))
-  // The step of the matter: the newest paper that has one (a reply keeps the step it answers).
-  const step = [...group].reverse().map((r) => STEP_OF[trackOf(r.kind) ?? "info"]).find(Boolean) ?? lead.step
+  const latest = (stale ? null : d?.badge) ?? (newestEvent.result ? newestEvent.step.label : null) ?? (group.length > 1 ? stepLabelOf(lastTrack, last.title) : (lead.view.status?.label ?? stepLabelOf(lastTrack, last.title)))
+  const step = stepOfGroup(group) ?? lead.step
   const scopeNear = items.some((i) => i.scope === "near")
   const relatedFacts = related.map((r) => {
     const date = r.publishedAt?.toISOString().slice(0, 10)
@@ -203,8 +244,9 @@ export function mergeVorgang<R extends VorgangRow>(group: R[], items: ListItem[]
       ? [{ label: { de: "Neuester Stand", en: "Latest" }, value: lastItem.view.about }]
       : []
   const who = lead.view.facts.find((f) => f.label.de === "Wer hat's eingebracht?")?.value
-  const lastDate = lastItem.date
-  const forYouLabel = forYouLabelOf(step)
+  const lastDate = results.length ? lastDateOf(group, results) : lastItem.date
+  // "Was sich für dich ändern soll" would be wrong for something turned down.
+  const forYouLabel = final && final.kind !== "adopted" && final.kind !== "amended" ? { de: "Für dich", en: "For you" } : forYouLabelOf(step)
   return {
     ...lead,
     ...(d ? { short: d.title! } : {}),
@@ -213,7 +255,7 @@ export function mergeVorgang<R extends VorgangRow>(group: R[], items: ListItem[]
     scope: scopeNear ? "near" : lead.scope,
     point: lead.point ?? items.find((i) => i.point)?.point,
     sub:
-      group.length > 1 || d
+      group.length > 1 || d || results.length
         ? {
             de: [who?.de, latest.de, lastDate ? formatDate(lastDate, "month").de : null].filter(Boolean).join(" · "),
             en: [who?.en, latest.en, lastDate ? formatDate(lastDate, "month").en : null].filter(Boolean).join(" · "),
@@ -226,16 +268,18 @@ export function mergeVorgang<R extends VorgangRow>(group: R[], items: ListItem[]
             title: d.title!.de,
             about: d.about!,
             // Every matter draft has one since prompt version 7 ("Direkt ändert sich für dich nichts." where nothing changes).
-            forYou: d.forYou ?? undefined,
-            forYouLabel: d.forYou ? forYouLabel : undefined,
-            next: d.next ?? undefined,
+            forYou: (stale ? null : d.forYou) ?? undefined,
+            forYouLabel: d.forYou && !stale ? forYouLabel : undefined,
+            next: (stale ? null : d.next) ?? undefined,
             more: d.more ?? undefined,
           }
         : {}),
-      status: group.length > 1 || d ? { label: latest, tone: "neutral" } : lead.view.status,
-      timeline: group.length > 1 ? steps : lead.view.timeline,
+      status: group.length > 1 || d || results.length ? { label: latest, tone: "neutral" } : lead.view.status,
+      timeline: group.length > 1 || results.length ? steps : lead.view.timeline,
       aiDraft: (d ? !d.reviewed : items.some((i) => i.view.aiDraft)) || undefined,
-      facts: [...newest, ...lead.view.facts, ...papersFact, ...relatedFacts],
+      // Without a matter draft the paper's own "würde" text would stand under a finished vote.
+      ...(!d && final ? { forYou: undefined, forYouLabel: undefined } : {}),
+      facts: [...newest, ...results.map((r) => ({ label: { de: "Ergebnis", en: "Result" }, value: { de: `${resultLabel(r).de}, ${formatDate(r.date).de}, ${r.body}`, en: `${resultLabel(r).en}, ${formatDate(r.date).en}, ${r.body}` } })), ...lead.view.facts, ...papersFact, ...relatedFacts],
     },
   }
 }

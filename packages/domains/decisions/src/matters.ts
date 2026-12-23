@@ -1,24 +1,40 @@
-import { desc, eq, inArray, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
 import { fetchWithRetry } from "@workspace/db/http"
 import { track } from "@workspace/db/ops"
 import { draftMatter, hasDrafts, MATTER_DRAFT_VERSION, type MatterDraft, type MatterPaper } from "@workspace/drafts"
 
-import { glossaryKind, STEP_OF, trackOf } from "./kinds"
+import { glossaryKind, trackOf } from "./kinds"
+import { dueForResult, finalOf, resultLines, resultsOf, votesChanged } from "./outcomes"
 import { readPage } from "./page"
 import { matters, papers } from "./schema"
-import { groupPapers, leadOf, stepLabelOf } from "./vorgang"
+import { groupPapers, leadOf, stepLabelOf, stepOfGroup } from "./vorgang"
+
+export { stepOfGroup } from "./vorgang"
 
 type Row = typeof papers.$inferSelect
 
-/** Reads the paper's page on bv-hh.de once and stores its full text. A failed read is not retried for a week. */
+/** Before a draft: reads the page unless its text is stored. A failed read is not retried for a week. */
 export async function fetchBody(r: Row): Promise<Row> {
   if (r.bodyAt && (r.body || Date.now() - r.bodyAt.getTime() < 7 * 86400000)) return r
+  return readPaper(r)
+}
+
+/** Reads the paper's page on bv-hh.de and stores its text and results. After a failed read the stored ones stay. */
+async function readPaper(r: Row): Promise<Row> {
   try {
     const res = await fetchWithRetry(r.id, { headers: { accept: "text/html" } }, 2, 15_000)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const page = readPage(await res.text())
-    const set = { body: page.text || null, plain: page.plain, sessions: page.sessions, bodyAt: new Date() }
+    const page = readPage(await res.text(), r.kind)
+    const now = new Date()
+    const set = {
+      body: page.text || r.body,
+      plain: page.plain,
+      sessions: page.sessions,
+      outcomes: page.outcomes,
+      outcomeAt: votesChanged(r.outcomes, page.outcomes) ? now : r.outcomeAt,
+      bodyAt: now,
+    }
     await db().update(papers).set(set).where(eq(papers.id, r.id))
     return { ...r, ...set }
   } catch (e) {
@@ -28,9 +44,36 @@ export async function fetchBody(r: Row): Promise<Row> {
   }
 }
 
-/** The matter's step: the newest paper that has one (a reply keeps the step it answers). */
-export function stepOfGroup(group: Row[]) {
-  return [...group].reverse().map((r) => STEP_OF[trackOf(r.kind) ?? "info"]).find(Boolean)
+const MAX_PAGES_PER_RUN = 300
+
+/**
+ * Nightly, before the drafts: reads the pages of undecided matters again, because a vote and its minutes come
+ * after the paper was first read. Recent papers first; one page at a time with a pause (bv-hh is a volunteer's site).
+ */
+export async function refreshOutcomes(opts: { budgetMs?: number } = {}) {
+  const until = Date.now() + (opts.budgetMs ?? 240_000)
+  return track("decisions:outcomes", async () => {
+    const rows = await db()
+      .select({ id: papers.id, number: papers.number, title: papers.title, kind: papers.kind, bezirk: papers.bezirk, excerpt: papers.excerpt, publishedAt: papers.publishedAt, bodyAt: papers.bodyAt, outcomes: papers.outcomes })
+      .from(papers)
+      .where(and(sql`${papers.publishedAt} > now() - interval '18 months'`, sql`${papers.id} like 'https://bv-hh.de/%'`))
+    const now = Date.now()
+    const due = groupPapers(rows)
+      .filter((g) => !finalOf(resultsOf(g, leadOf(g))))
+      .flat()
+      .filter((r) => dueForResult(r, now))
+      .sort((a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0))
+      .slice(0, MAX_PAGES_PER_RUN)
+    let n = 0
+    for (const { id } of due) {
+      if (Date.now() > until) break
+      const [r] = await db().select().from(papers).where(eq(papers.id, id))
+      if (r) await readPaper(r)
+      n++
+      await new Promise((ok) => setTimeout(ok, 300))
+    }
+    return n
+  })
 }
 
 export function matterPapers(group: Row[]): MatterPaper[] {
@@ -44,6 +87,7 @@ export function matterPapers(group: Row[]): MatterPaper[] {
       title: r.title,
       text: r.body ?? r.excerpt ?? "",
       sessions: r.sessions ?? [],
+      results: resultLines(r.outcomes),
     }
   })
 }
@@ -52,7 +96,7 @@ export function matterPapers(group: Row[]): MatterPaper[] {
 export async function draftGroup(group: Row[]): Promise<MatterDraft | null> {
   const full = []
   for (const r of group) full.push(await fetchBody(r))
-  return draftMatter({ bezirk: group[0]!.bezirk, step: stepOfGroup(full), papers: matterPapers(full) })
+  return draftMatter({ bezirk: group[0]!.bezirk, step: stepOfGroup(full), result: finalOf(resultsOf(full, leadOf(full)))?.kind, papers: matterPapers(full) })
 }
 
 /** The matter a paper belongs to, from all stored papers of its Bezirk. */
@@ -67,8 +111,8 @@ const MAX_MATTERS_PER_RUN = 48
 const PARALLEL = 6
 
 /**
- * Nightly: drafts matters that are new, have grown (a new reply) or were drafted by an older
- * prompt. Newest activity first; the backlog clears over a few nights.
+ * Nightly: drafts matters that are new, have grown (a new reply), were voted on since, or were drafted by an
+ * older prompt. Voted ones first (their text still says "würde"), then newest activity first; the backlog clears over a few nights.
  */
 export async function draftMatters() {
   if (!hasDrafts()) return { id: "decisions:matters", ok: true, skipped: true }
@@ -76,7 +120,7 @@ export async function draftMatters() {
     const started = Date.now()
     // Light columns for grouping; full rows (with page text) only for the matters drafted now.
     const rows = await db()
-      .select({ id: papers.id, number: papers.number, title: papers.title, kind: papers.kind, bezirk: papers.bezirk, excerpt: papers.excerpt, publishedAt: papers.publishedAt })
+      .select({ id: papers.id, number: papers.number, title: papers.title, kind: papers.kind, bezirk: papers.bezirk, excerpt: papers.excerpt, publishedAt: papers.publishedAt, outcomeAt: papers.outcomeAt })
       .from(papers)
       .where(sql`${papers.publishedAt} > now() - interval '4 years'`)
       .orderBy(desc(papers.publishedAt))
@@ -84,15 +128,19 @@ export async function draftMatters() {
     const byBezirk = new Map<string, Light[]>()
     for (const r of rows) byBezirk.set(r.bezirk ?? "", [...(byBezirk.get(r.bezirk ?? "") ?? []), r])
     const groups = [...byBezirk.values()].flatMap((b) => groupPapers(b))
-    const stored = new Map((await db().select({ id: matters.id, members: matters.members, v: matters.draftVersion, reviewed: matters.reviewed }).from(matters)).map((m) => [m.id, m]))
+    const stored = new Map((await db().select({ id: matters.id, members: matters.members, v: matters.draftVersion, reviewed: matters.reviewed, draftedAt: matters.draftedAt }).from(matters)).map((m) => [m.id, m]))
+    const voted = (g: Light[]) => {
+      const m = stored.get(leadOf(g).id)
+      return Boolean(m && !m.reviewed && g.some((r) => r.outcomeAt && r.outcomeAt > m.draftedAt))
+    }
     const todo = groups
       .filter((g) => {
         const m = stored.get(leadOf(g).id)
         if (!m) return true
         if (m.reviewed) return false
-        return m.v < MATTER_DRAFT_VERSION || m.members.join() !== g.map((r) => r.id).join()
+        return m.v < MATTER_DRAFT_VERSION || voted(g) || m.members.join() !== g.map((r) => r.id).join()
       })
-      .sort((a, b) => (b[b.length - 1]!.publishedAt?.getTime() ?? 0) - (a[a.length - 1]!.publishedAt?.getTime() ?? 0))
+      .sort((a, b) => Number(voted(b)) - Number(voted(a)) || (b[b.length - 1]!.publishedAt?.getTime() ?? 0) - (a[a.length - 1]!.publishedAt?.getTime() ?? 0))
       .slice(0, MAX_MATTERS_PER_RUN)
     const ids = todo.flatMap((g) => g.map((r) => r.id))
     const full = new Map((ids.length ? await db().select().from(papers).where(inArray(papers.id, ids)) : []).map((r) => [r.id, r]))
