@@ -58,3 +58,10 @@ When you add a rule here, keep it generic: name roles (the repo owner), never pe
 
 - Tests live in `tests/*.test.ts` (node test runner via tsx). Add one when you fix a parser bug or
   change logic that decides what users see, so it can't come back. No tests that only restate the code.
+- Changes that decide what users are told (votes, status, dates, amounts): before writing the code, look
+  through real stored records for cases where the source's wording means something else than it seems,
+  above all the opposite. Add those as tests, from saved real pages rather than rebuilt ones, with the
+  expected value taken from the source text.
+- A test for a bug must fail without the fix. If the source is ambiguous, show nothing rather than a guess,
+  and test that too.
+- Say in the PR which real records you checked and what you could not check.
