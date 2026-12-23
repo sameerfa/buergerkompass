@@ -11,6 +11,7 @@ import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@workspace/ui/components/dropdown-menu"
 import { LanguageSwitch } from "@/components/language-switch"
 import { useApp } from "@/components/providers"
+import { returnTo } from "@/lib/return-to"
 import { streetHint } from "@/lib/street-hint"
 
 type Street = { name: string; label: string | null }
@@ -23,6 +24,18 @@ export function Onboarding() {
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
+
+  // Sent here from a screen that needs an address: straight to the field, and back there afterwards.
+  React.useEffect(() => {
+    if (returnTo(window.location.search).asked) inputRef.current?.focus()
+  }, [])
+  const done = () => {
+    const { path } = returnTo(window.location.search)
+    // An open sheet is reopened from the address when the app loads, so that one needs a real load.
+    if (path.includes("?")) window.location.replace(path)
+    else router.replace(path)
+  }
+
   // "Hellbrookstraße 5" → street "Hellbrookstraße", number "5". Suggestions follow the street part only,
   // so they stay visible (and don't refetch) while the house number is typed.
   const street = value.replace(/\s+\d.*$/, "").trim()
@@ -68,7 +81,7 @@ export function Onboarding() {
       if (!res.ok) return setError(m.loadError)
       const { area } = (await res.json()) as { area: AreaInfo }
       setArea(area)
-      router.replace("/projekte")
+      done()
     } catch {
       setError(m.loadError)
     } finally {
@@ -189,7 +202,7 @@ export function Onboarding() {
                 className="min-h-11"
                 onSelect={() => {
                   setArea(districtArea(b))
-                  router.replace("/projekte")
+                  done()
                 }}
               >
                 {b}
