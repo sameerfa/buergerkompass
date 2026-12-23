@@ -26,18 +26,23 @@ export function DaysLeft({ item }: { item: ListItem }) {
         )}
       </p>
       <div className="flex min-w-0 flex-1 flex-col">
-        <h3 className="font-sans text-[19px] leading-[1.22] hyphens-auto">{t(item.short) || v.title}</h3>
+        {/* The title opens our own details; the way out to the other site comes last. */}
+        <h3 className="font-sans text-[19px] leading-[1.22] hyphens-auto">
+          <button type="button" onClick={open} className="-my-2.5 w-full py-2.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-current">
+            {t(item.short) || v.title}
+          </button>
+        </h3>
         {item.sub ? <p className="mt-1 text-[15px] leading-snug">{t(item.sub)}</p> : null}
         <div className="flex flex-wrap gap-x-6">
+          <button type="button" onClick={open} className={TEXT_LINK}>
+            {m.details}
+          </button>
           {v.action ? (
             // Taking part happens on that site: a real way out, counted (/raus/…).
             <a href={v.action.url} target="_blank" rel="noreferrer" onClick={() => trackOut(v.action!.url)} className={TEXT_LINK}>
               {t(v.action.label)}
             </a>
           ) : null}
-          <button type="button" onClick={open} className={TEXT_LINK}>
-            {m.details}
-          </button>
         </div>
       </div>
     </article>

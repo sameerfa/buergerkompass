@@ -54,15 +54,17 @@ Files are in `apps/web/app/fonts`, loaded with `next/font/local`.
 
 Use these before you write anything new. All in `apps/web/components`.
 
-- `ScreenHeader`: top of every screen. `field="asphalt"` for what is around you, `field="orange"` for what you can act on, else plain.
+- `ScreenHeader`: top of every screen. `field="asphalt"` only when the compass is in it (without one it is just a black bar),
+  `field="orange"` for what you can act on, else plain. The profile button takes its colour from the field by itself.
 - `ListRow`, `ListRows`, `MoreRows`, `InfiniteRows`: every list. The lead figure on the left comes from `lib/lead.ts`:
   distance, amount, party or date. What the figure says is not repeated in the line below. Above the title: the topic, always icon plus word. No chevron.
 - `Section`: a titled block; longer explanations go in `hint`.
-- `DaysLeft`: anything with a deadline. Lists of these are sorted with `soonestFirst` (`lib/days-left.ts`).
+- `DaysLeft`: anything with a deadline. Its title opens the details, like every row. Lists of these are sorted with `soonestFirst` (`lib/days-left.ts`).
 - `Compass`: the one drawing of our own. Direction and distance are real, and worked out on the phone. Papers appear only if their
   title names the street. Don't use it as decoration
   (the start screen shows it without an address, on purpose).
-- `BudgetStack`: block height is the share of the money.
+- `BudgetStack`: block height is the share of the money. Orange is the open block, or the biggest while none is open.
+- Anything that unfolds shows it with an icon (plus and minus, or a turning chevron), whatever it contains.
 - `TEXT_LINK`, `CHIP`, `CHIP_ROW` in `chip.ts`: underlined text actions and filter chips.
 - `StatusBadge`: rare. `tone="act"` only for something new.
 - `InstallBar`: the only thing that may sit above the tab bar, and only after a moment. It can be closed, and closing counts:
@@ -79,8 +81,14 @@ always its word (on the compass: the place). Icons are drawn in the text colour,
 no colour per topic. Also with icons: the tabs, facts in the sheet, the big links on Verstehen, the contact list.
 Don't remove icons or topics to make a screen calmer.
 
+Items without a topic can name their own icon (`ListItem.icon`, drawn by `NAMED_ICON`); in a hand-written list every entry has one.
+
 ## Order and words
 
+- Our own details come first, other sites second: a title always opens the details in the app, a link out has its own
+  words, an arrow, and comes last. People should know what something is before they leave.
+- Decisions lead with what came out ("Gesetz beschlossen"), then the title. Who voted how is one tap further.
+- Say "Bebauungsplan", not just "Plan", when every item is one.
 - Sort by what matters to the reader: nearest first, soonest deadline first, their own share before the city's total.
 - Titles in plain words, never only a file number or plan code when there is a plain title.
 - All text lives in `lib/messages.ts`, German and English, du-form, short.
