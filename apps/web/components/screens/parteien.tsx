@@ -281,7 +281,8 @@ function VotesBlock({ rows }: { rows: VoteRow[] }) {
         type="single"
         value={pick}
         onValueChange={(v) => v && setPick(v)}
-        className="flex flex-wrap justify-start gap-1.5"
+        // Two even rows at every width, so no party ends up alone on a line.
+        className="grid w-full grid-cols-3 gap-1.5"
         aria-label={m.votesPick}
       >
         <ToggleGroupItem value="all" className="h-11 min-w-0 border border-input bg-card px-3 font-heading text-[17px] font-semibold data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background">
