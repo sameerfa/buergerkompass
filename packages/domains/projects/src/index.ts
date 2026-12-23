@@ -189,6 +189,7 @@ export function toDetailView(r: Row, today = todayIso()): ListItem {
 
   const view: DetailView = {
     ref: { domain: "projects", id: r.id },
+    period: { from: r.startsOn ?? undefined, to: r.endsOn ?? undefined },
     kind: r.stage === "done" ? { de: "Fertig", en: "Finished" } : { de: "Projekt in Umsetzung", en: "Project under way" },
     title: r.short?.de ?? r.title,
     status: statusOf(r, today),
@@ -236,6 +237,7 @@ function roadworksView(r: Row, today: string, topics: ReturnType<typeof topicsOf
   const title = r.short?.de ?? r.title
   const view: DetailView = {
     ref: { domain: "projects", id: r.id },
+    period: { from: r.startsOn ?? undefined, to: r.endsOn ?? undefined },
     kind: { de: "Baustelle laut Polizei", en: "Roadworks reported by the police" },
     title,
     status: statusOf(r, today),

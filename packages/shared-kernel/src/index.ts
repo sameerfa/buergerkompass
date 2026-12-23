@@ -127,6 +127,10 @@ export type DetailView = {
   /** The item's real path so far, step by step. Replaces the generic stage steps when present. */
   timeline?: TimelineStep[]
   status?: { label: Localized; tone: StatusTone }
+  /** ISO day of the last thing that happened ("zuletzt am …"); set by the list that opens the sheet (ListItem.date). */
+  date?: string
+  /** Roadworks: first and last day (ISO), for "Wie lange noch?". */
+  period?: { from?: string; to?: string }
   /** Funding adds this to Projects items, never a stage. */
   badges?: ("grant" | "near")[]
   /** Editorial plain-language text. */
@@ -186,6 +190,17 @@ export const BEZIRKE = [
 ] as const
 
 export type Bezirk = (typeof BEZIRKE)[number]
+
+/** The Bezirksversammlung's own page on hamburg.de. */
+export const COUNCIL_PAGES: Record<string, string> = {
+  "Hamburg-Mitte": "https://www.hamburg.de/politik-und-verwaltung/bezirke/mitte/bezirksversammlung",
+  Altona: "https://www.hamburg.de/politik-und-verwaltung/bezirke/altona/bezirksversammlung",
+  Eimsbüttel: "https://www.hamburg.de/politik-und-verwaltung/bezirke/bezirksamt-eimsbuettel/bezirksversammlung",
+  "Hamburg-Nord": "https://www.hamburg.de/politik-und-verwaltung/bezirke/hamburg-nord/bezirksversammlung",
+  Wandsbek: "https://www.hamburg.de/politik-und-verwaltung/bezirke/wandsbek/bezirksversammlung-wandsbek",
+  Bergedorf: "https://www.hamburg.de/politik-und-verwaltung/bezirke/bergedorf/bezirksversammlung",
+  Harburg: "https://www.hamburg.de/politik-und-verwaltung/bezirke/harburg/bezirksversammlung",
+}
 
 /** Where each Bezirksamt sits: the map's centre when someone picks only a Bezirk, no address. */
 export const BEZIRK_CENTER: Record<Bezirk, { lat: number; lon: number }> = {
@@ -325,7 +340,7 @@ export type ListItem = {
 /** The view a list item opens, with what only the item knows: stage, topics, step and the title in both languages. */
 export function viewOf(i: ListItem): DetailView {
   const v = i.view
-  return { ...v, stage: v.stage ?? i.stage, topics: v.topics ?? i.topics, step: v.step ?? i.step, heading: v.heading ?? i.short }
+  return { ...v, stage: v.stage ?? i.stage, topics: v.topics ?? i.topics, step: v.step ?? i.step, date: v.date ?? i.date, heading: v.heading ?? i.short }
 }
 
 export type NextUp = { date: string; text: Localized; ref: string }

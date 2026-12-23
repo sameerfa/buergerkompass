@@ -1,8 +1,12 @@
 // Home overview (pure, no server imports, so it can be tested).
 import { placeIn } from "./compass"
+import { isHousekeeping } from "./page-type"
 import { addDaysIso, distanceM, type ListItem, type NextUp, type Scope, type TopicKey } from "@workspace/shared-kernel"
 
 export type Projekte = { items: ListItem[]; nextUp: NextUp[]; papers: ListItem[]; stand: string | null }
+
+/** Committee line-ups are council housekeeping: in no list. A direct link to one still opens. */
+export const withoutHousekeeping = (papers: ListItem[]) => papers.filter((p) => !isHousekeeping(p))
 
 export const FRESH_MAX = 20
 export const RUNNING_MAX = 5
@@ -76,7 +80,7 @@ export function slimItem(i: ListItem, scope: Scope): ListItem {
  * `since`: the day of the last visit (from the phone), or null on a first visit.
  */
 export function overviewOf(d: Projekte, since: string | null, today: string, home: { lat: number; lon: number } | null = null): Overview {
-  const all = [...d.items, ...d.papers]
+  const all = [...d.items, ...withoutHousekeeping(d.papers)]
   const from = since ?? addDaysIso(today, -RECENT_DAYS)
   // Same day: by id. bv-hh publishes in batches with one timestamp, and the database returns ties in any
   // order, so without this the cards at the cut (20 on top, 5 below) changed from one load to the next.

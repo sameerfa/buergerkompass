@@ -83,6 +83,34 @@ Don't remove icons or topics to make a screen calmer.
 
 Items without a topic can name their own icon (`ListItem.icon`, drawn by `NAMED_ICON`); in a hand-written list every entry has one.
 
+## Detail page
+
+Agreed with the repo owner on 23.12.2026. What a reader wants to know decides the page, not the official paper type:
+a "Mitteilungsvorlage" can be a citizen's request, a traffic order or a report. `lib/page-type.ts` picks the type,
+`lib/stand.ts` builds the steps, `tests/detail-page.test.ts` holds both to the rules below.
+
+| Type | The question it answers | Steps, always in this order |
+|---|---|---|
+| Entscheidung | Does someone want something, and will it happen? | Gefordert, Beraten, Entschieden, Umgesetzt |
+| Anliegen von Bürgern | What is the request, what came of it? | Eingereicht, Beraten, Antwort |
+| Bebauungsplan | What may be built, can I have a say? | In Planung, Ausgelegt, Plan gilt |
+| Baustelle | Where can't I get through, for how long? | none, the days left |
+| Frage & Antwort | What was asked, what came out? | none, finished with the answer |
+| Neue Regel vor Ort | What applies from now on? | none |
+| Bericht | What are the main points? | none |
+
+- The order of the steps never changes. A step that was skipped is left out, never ticked. A step counts as reached only
+  when a document backs it. An authority's reply is a reply ("Rückmeldung"), not proof that something was done.
+- On top of a decision stands where it stands ("Noch nicht entschieden", "Beschlossen", "Abgelehnt"), on all others the type's name.
+- The date is the last thing that happened: "zuletzt am …".
+- "Wo steht es?" and the sources are one block. Folded: a bar and a sentence. Open: ticked circles from top to bottom, the date
+  on the right, each paper opens its source. The state is shown nowhere else on the page.
+- Headings are fixed per type ("Was ist das Anliegen?"), never written for one case.
+- "Was heißt das für dich?" only when there is something concrete to say. No "nothing changes for you", no grey filler.
+- At the bottom: "Frage stellen" and, only while something can still happen, "Beobachten". On a citizens' request
+  "Eigenes Anliegen einreichen" comes first. The file number is only in the prepared message and in "Alle Details".
+- Committee line-ups are council housekeeping and appear in no list.
+
 ## Order and words
 
 - Our own details come first, other sites second: a title always opens the details in the app, a link out has its own
