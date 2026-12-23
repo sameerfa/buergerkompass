@@ -8,6 +8,11 @@ export type Direction = "for" | "against" | "unclear"
 /** The recommendation itself is called a rejection, or the paper's own resolution is one ("Der Antrag wird abgelehnt."). */
 const REJECTING_RECOMMENDATION = /(?<!\p{L})ablehnende[nr]?\s+(?:Beschluss)?empfehlung/iu
 const REJECTING_RESOLUTION = /^(?:Der|Die|Das)\s+(?:\p{L}*antrag|Drucksache|Eingabe|Petitum)[^.\n]{0,60}\swird\s+abgelehnt\.?$/imu
+/**
+ * Altona writes the resolution at the end of the text and only asks for approval in the petitum: "…, folgenden Beschluss
+ * zu fassen: Die Beschlussempfehlung 22-1859.3 (siehe Anlage) wird abgelehnt." Only when nothing follows it.
+ */
+const REJECTING_END = /(?:folgenden\s+Beschluss\s+zu\s+fassen|(?:wie\s+folgt|Folgendes)\s+zu\s+beschließen)\s*:\s*(?:Der|Die|Das)\s+(?!Änderungs|Ergänzungs|Alternativ)(?:\p{L}*antrag|Drucksache|Eingabe|Vorlage|(?:Beschluss)?empfehlung)(?:[^.\n]|\.(?=\d)){0,60}\swird\s+abgelehnt\.?\s*$/iu
 /** A resolution that only points to the committee's vote and doesn't say what is resolved. */
 const ONLY_CONFIRMS = /(?:folgt|stimmt|schließt sich)\b[^.\n]*empfehlung|um\s+(?:Bestätigung|Zustimmung|Beschlussfassung)/i
 
@@ -35,7 +40,7 @@ export function votesOnMotion(petitum: string): boolean {
 }
 
 export function directionOf(sachverhalt: string, petitum: string): Direction {
-  if (REJECTING_RECOMMENDATION.test(`${sachverhalt}\n${petitum}`) || REJECTING_RESOLUTION.test(petitum)) return "against"
+  if (REJECTING_RECOMMENDATION.test(`${sachverhalt}\n${petitum}`) || REJECTING_RESOLUTION.test(petitum) || REJECTING_END.test(sachverhalt)) return "against"
 
   let yes = false
   let no = false
@@ -46,7 +51,7 @@ export function directionOf(sachverhalt: string, petitum: string): Direction {
     if (RECOMMENDS_NO.test(s) || (VOTE.test(s) && TURNED_DOWN.test(s))) {
       if (POINTS.test(s) || /(?<!\p{L})nicht(?!\p{L})/iu.test(s)) doubt = true
       else no = true
-    } else if (MENTIONS_NO.test(s) && /Antrag|Drucksache|Petitum|Ausschuss|Bezirksversammlung/.test(s)) doubt = true
+    } else if (MENTIONS_NO.test(s) && /antrag|drucksache|eingabe|vorlage|empfehlung|petitum|ausschuss|bezirksversammlung/i.test(s)) doubt = true
     else if (VOTE.test(s) && PASSED.test(REFERRED.test(s) ? s.replace(ASKED_FOR, " ") : s)) yes = true
   }
   const confirms = !petitum.trim() || (petitum.length < 300 && ONLY_CONFIRMS.test(petitum))
