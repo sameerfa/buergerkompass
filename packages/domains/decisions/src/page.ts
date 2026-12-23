@@ -4,6 +4,8 @@
  * statement's conclusion ("wird als verkehrssicher bewertet") is only on the page.
  */
 
+import { directionOf, resolvesToReject } from "./direction"
+import { trackOf } from "./kinds"
 import { outcomeKind, type Outcome } from "./outcomes"
 
 const ENTITIES: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", shy: "", ndash: "–", mdash: "—", bdquo: "„", ldquo: "“", rdquo: "”", hellip: "…", auml: "ä", ouml: "ö", uuml: "ü", Auml: "Ä", Ouml: "Ö", Uuml: "Ü", szlig: "ß", euro: "€", sect: "§" }
@@ -92,7 +94,8 @@ export function outcomesOf(card: string): Outcome[] {
   return out
 }
 
-export function readPage(html: string): PaperPage {
+/** `kind` is the paper's type: on a recommendation the results also need to say which way it pointed. */
+export function readPage(html: string, kind: string | null = null): PaperPage {
   const c = cards(html)
   const sach = htmlToText(c.get("Sachverhalt") ?? "")
   const petitum = htmlToText(c.get("Petitum/Beschluss") ?? "")
@@ -111,5 +114,12 @@ export function readPage(html: string): PaperPage {
     }
     if (cur) sessions.push(cur)
   }
-  return { text, plain: plainOf(sach), sessions, outcomes: outcomesOf(c.get("Beratungsreihenfolge") ?? "") }
+  let outcomes = outcomesOf(c.get("Beratungsreihenfolge") ?? "")
+  const t = trackOf(kind)
+  if (t === "empfehlung" || t === "vorlage") {
+    const on = directionOf(sach, petitum)
+    const literal = resolvesToReject(sach, petitum)
+    if (on !== "for") outcomes = outcomes.map((o) => ({ ...o, on: literal && outcomeKind(o.decision) === "rejected" ? "unclear" : on }))
+  }
+  return { text, plain: plainOf(sach), sessions, outcomes }
 }

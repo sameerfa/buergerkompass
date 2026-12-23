@@ -9,8 +9,12 @@ import { trackOf } from "./kinds"
  */
 export type OutcomeKind = "noted" | "adopted" | "amended" | "referred" | "postponed" | "rejected" | "withdrawn" | "closed"
 
-/** One meeting's result. `date` is an ISO day, `decision` the official wording. */
-export type Outcome = { date: string; body: string; decision: string }
+/**
+ * One meeting's result. `date` is an ISO day, `decision` the official wording. On a recommendation the wording is
+ * about the recommendation, not the motion: `on` says when that differs. "against": it recommends turning the
+ * motion down, so "beschlossen" means rejected. "unclear": the page doesn't say which way, so there is no result.
+ */
+export type Outcome = { date: string; body: string; decision: string; on?: "against" | "unclear" }
 
 const WORDINGS: Record<string, OutcomeKind> = {
   "zur Kenntnis genommen": "noted",
@@ -33,6 +37,15 @@ const WORDINGS: Record<string, OutcomeKind> = {
 
 export function outcomeKind(decision: string): OutcomeKind | null {
   return Object.hasOwn(WORDINGS, decision) ? WORDINGS[decision]! : null
+}
+
+/** What a recorded result means for the motion itself; null when it says nothing or can't be told. */
+export function kindOf(o: Outcome): OutcomeKind | null {
+  const kind = outcomeKind(o.decision)
+  if (!o.on || (kind !== "adopted" && kind !== "amended" && kind !== "rejected")) return kind
+  // Changing a recommendation to turn something down can mean anything.
+  if (o.on === "unclear" || kind === "amended") return null
+  return "rejected"
 }
 
 /** The Bezirksversammlung itself, or the Hauptausschuss, which decides in its place (§ 15 Abs. 3 BezVG). */
@@ -67,7 +80,7 @@ export function resultsOf(group: Row[], lead: Row): Result[] {
     const counts = t === "empfehlung" || ((t === "antrag" || t === "eingabe" || t === "vorlage") && (r.id === lead.id || (own !== null && r.number !== null && root(r.number) === own)))
     if (!counts) continue
     for (const o of r.outcomes ?? []) {
-      const kind = outcomeKind(o.decision)
+      const kind = kindOf(o)
       if (!kind || kind === "noted") continue
       // A motion and its recommendation voted on together are one vote.
       all.set(`${o.date}|${o.body}|${kind}`, {
@@ -116,17 +129,17 @@ export function resultStep(r: Result): TimelineStep {
   return { label: resultLabel(r), text: { de: `${on.de} · ${where.de}`, en: `${on.en} · ${where.en}` }, state: "done", source: { domain: "decisions", id: r.paper } }
 }
 
-/** The recorded results of one paper, in the official wording, for the draft prompt. */
+/** The recorded results of one paper for the draft prompt: the official wording, or what it means where that is the opposite. */
 export function resultLines(outcomes: Outcome[] | null | undefined): string[] {
-  return (outcomes ?? []).filter((o) => outcomeKind(o.decision)).map((o) => `${o.date} · ${o.body}: ${o.decision}`)
+  return (outcomes ?? []).filter((o) => kindOf(o)).map((o) => `${o.date} · ${o.body}: ${o.on === "against" && kindOf(o) === "rejected" ? "abgelehnt" : o.decision}`)
 }
 
 /** Whether two readings of a page differ in what was voted (taking note is no news). */
 export function votesChanged(before: Outcome[] | null | undefined, after: Outcome[]): boolean {
   const key = (os: Outcome[] | null | undefined) =>
     (os ?? [])
-      .filter((o) => (outcomeKind(o.decision) ?? "noted") !== "noted")
-      .map((o) => `${o.date}|${o.body}|${o.decision}`)
+      .filter((o) => (kindOf(o) ?? "noted") !== "noted")
+      .map((o) => `${o.date}|${o.body}|${kindOf(o)}`)
       .sort()
       .join("\n")
   return key(before) !== key(after)

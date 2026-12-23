@@ -25,7 +25,7 @@ async function readPaper(r: Row): Promise<Row> {
   try {
     const res = await fetchWithRetry(r.id, { headers: { accept: "text/html" } }, 2, 15_000)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const page = readPage(await res.text())
+    const page = readPage(await res.text(), r.kind)
     const now = new Date()
     const set = {
       body: page.text || r.body,

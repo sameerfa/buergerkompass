@@ -7,7 +7,8 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import { toListItem } from "../packages/domains/decisions/src/index"
-import { dueForResult, finalOf, outcomeKind, resultsOf, votesChanged, type Outcome } from "../packages/domains/decisions/src/outcomes"
+import { directionOf } from "../packages/domains/decisions/src/direction"
+import { dueForResult, finalOf, outcomeKind, resultLines, resultsOf, votesChanged, type Outcome } from "../packages/domains/decisions/src/outcomes"
 import { readPage } from "../packages/domains/decisions/src/page"
 import { eventsIn, groupPapers, leadOf, mergeVorgang, stepOfGroup } from "../packages/domains/decisions/src/vorgang"
 
@@ -127,4 +128,50 @@ test("a page read before the meeting is read again, a question never", () => {
   assert.equal(dueForResult(p("Antrag", "2026-12-10", "2026-12-19", null), now), true)
   assert.equal(dueForResult(p("Antrag", "2024-01-10", null, null), now), false)
   assert.equal(dueForResult(p("Kleine Anfrage nach § 24 BezVG", "2026-12-10", null, null), now), false)
+})
+
+// Sentences from the live bv-hh pages, read on 23.12.2026 and shortened; the expected value follows from what the page says.
+test("a recommendation's direction comes from its own words", () => {
+  const cases: [string, string, string, string][] = [
+    ["22-2539 Eimsbüttel, Isemarkt", "mehrheitlich mit den Stimmen der GRÜNE-, SPD-, CDU-, Volt-, AfD und LINKE bei Gegenstimme der FDP-Fraktion abgelehnt", "Die Bezirksversammlung stimmt der ablehnenden Beschlussempfehlung zu.", "against"],
+    ["21-1080 Eimsbüttel, office's recommendation", "Die Verwaltung empfiehlt, den Antrag abzulehnen.", "Der Antrag wird abgelehnt.", "against"],
+    ["22-2763.1 Hamburg-Nord: the AfD voted no, the committee yes", "mehrheitlich, bei Ablehnung der AfD-Fraktion, mündlich folgende Beschlussempfehlung formuliert:", "Die Bezirksversammlung folgt der Beschlussempfehlung.", "for"],
+    ["22-2875 Eimsbüttel", "Die Drucksache wird, bei Stimmenthaltung der AfD-Fraktion, einstimmig angenommen.", "Für die Errichtung von 2 Padelplätzen werden dem Sportverein Grün-Weiß Eimsbüttel bezirkliche investive Sondermittel bewilligt.", "for"],
+    ["23-1799.1 Mitte", "Dieser hat den Antrag am 02.09.2026 mehrheitlich gegen die Stimmen der Fraktion DIE LINKE, CDU- und Volt-Fraktion abgelehnt.\nDies vorausgeschickt beschließt der Ausschuss für Verkehr und Mobilität:", "Die Bezirksversammlung wird um Bestätigung des Beschlusses gebeten.", "against"],
+    ["21-3282.1 Wandsbek: voted point by point", "Dabei beschloss er die Punkte 1-6 einstimmig, die nun den untenstehenden Beschluss bilden. Der Punkt 7 wurde mehrheitlich abgelehnt, bei Fürstimmen der CDU-Fraktion und Gegenstimmen aller anderen Fraktionen.", "Der Regionalausschuss Alstertal möge beschließen:", "unclear"],
+  ]
+  for (const [name, sach, petitum, want] of cases) assert.equal(directionOf(sach, petitum), want, name)
+  // Nothing on the page says what the committee recommended.
+  assert.equal(directionOf("Der Ausschuss hat sich mit dem Antrag befasst.", "Die Bezirksversammlung folgt der Beschlussempfehlung."), "unclear")
+  // An older rejection told in the background doesn't turn a written-out resolution around.
+  assert.notEqual(directionOf("Die Bezirksversammlung hat den Antrag 2023 mehrheitlich abgelehnt.", "Das Bezirksamt wird gebeten, eine Bank aufzustellen."), "against")
+})
+
+test("22-2539: 'beschlossen' on a recommendation to turn down means rejected, for people and for the AI", () => {
+  const B = "Bezirksversammlung"
+  const o: Outcome[] = [{ date: "2026-09-17", body: B, decision: "beschlossen", on: "against" }]
+  const rec = row("22-2539", "Beschlussempfehlung Ausschuss", "Zukunft des Isemarktes (Drs. 22-2058)", "2026-09-16", o)
+  const motion = row("22-2058", "Antrag", "Zukunft des Isemarktes", "2026-04-20", [vote("2026-04-30", B, "überwiesen"), vote("2026-09-16", "Ausschuss für Wirtschaft", "abgelehnt")])
+  for (const g of [[rec], [motion, rec]]) {
+    const it = merge(g)
+    assert.equal(it.step, "entschieden")
+    assert.equal(it.view.status!.label.de, "Entschieden: abgelehnt")
+    assert.ok(!line(it).some(([l]) => l === "Umsetzung"))
+  }
+  assert.deepEqual(resultLines(o), ["2026-09-17 · Bezirksversammlung: abgelehnt"])
+})
+
+test("23-1799.1: a motion the council itself voted down stays rejected, not turned around", () => {
+  const it = merge([row("23-1799.1", "Vorlage öffentlich", "MetroBus 4", "2026-09-02", [{ ...vote("2026-09-17", BV, "abgelehnt"), on: "against" }])])
+  assert.equal(it.view.status!.label.de, "Entschieden: abgelehnt")
+})
+
+test("no recognisable direction: neither passed nor rejected, and nothing for the AI", () => {
+  for (const decision of ["beschlossen", "geändert beschlossen", "abgelehnt"]) {
+    const o: Outcome[] = [{ ...vote("2026-05-21", BV, decision), on: "unclear" }]
+    const it = merge([row("23-0300", "Beschlussempfehlung Ausschuss", "X", "2026-05-01", o)])
+    assert.notEqual(it.step, "entschieden")
+    assert.doesNotMatch(JSON.stringify(it.view), /beschlossen"|abgelehnt/)
+    assert.deepEqual(resultLines(o), [])
+  }
 })

@@ -382,7 +382,7 @@ const MATTER_RULES = `Rules (from the editorial guide, apply to every field):
   Bad: title "Feuerwehr soll in Hamburg-Nord berichten" (about what? "soll" before any decision, the district says nothing), about "Dabei geht es um Verzögerungen und die Planung von Tempo 30" (whose delays?).
 17. The reader lives in this district: never use the district's own name ("in Hamburg-Nord", "im Bezirk") as the place. Name the street, the neighbourhood (Stadtteil) or nothing.
 18. "Recorded results" beat every other hint about the state. A vote of the Bezirksversammlung or the Hauptausschuss is the decision; the vote of any other committee is a step on the way unless rule 10 makes it final. "überwiesen": it goes to a committee. "zur Kenntnis genommen": there was no vote. "geändert beschlossen": it passed with changes; name the change only if the papers do. Say "abgelehnt" as plainly as "beschlossen". An authority's later answer is still the newest state.
-18. Concrete words: every noun says whose and what ("Verzögerungen bei Einsatzfahrten", not "Verzögerungen"; "Parkplätze an der Kreuzung Mühlenkamp", not "Parkraum").
+19. Concrete words: every noun says whose and what ("Verzögerungen bei Einsatzfahrten", not "Verzögerungen"; "Parkplätze an der Kreuzung Mühlenkamp", not "Parkraum").
 
 Fields:
 - "title": max 45 characters. What changes, plus the place if the papers name a concrete one. No party, no question, no colon, no "&". "soll" only once decided.
