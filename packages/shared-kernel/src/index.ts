@@ -295,6 +295,9 @@ export function formatDistance(m: number): Localized {
 }
 
 /** The list-row projection of a DetailView plus what lists and the map need. */
+/** Icons a list item can name itself, where no topic says what it is about (apps/web/components/item-icon.tsx draws them). */
+export type IconName = "broken" | "unsure" | "search" | "complaint" | "idea" | "parliament"
+
 export type ListItem = {
   id: string
   view: DetailView
@@ -315,6 +318,8 @@ export type ListItem = {
   ongoing?: boolean
   /** Representation only: the MP's party, to mark "Partei einer deiner Abgeordneten". */
   party?: string | null
+  /** Shown in front of the title, in place of a figure. */
+  icon?: IconName
 }
 
 /** The view a list item opens, with what only the item knows: stage, topics, step and the title in both languages. */

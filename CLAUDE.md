@@ -19,7 +19,8 @@ When you add a rule here, keep it generic: name roles (the repo owner), never pe
   `checks` is pending, failed or missing. If it failed, tell the user what failed in plain words,
   fix it, push, and wait again.
 - Never push to main directly. One branch and one PR per change.
-- Merge one PR at a time, and wait for `checks` on main to go green after each merge before the next.
+- Merge one PR at a time, and wait for `checks` and `deploy` on main to go green after each merge before the next.
+  `deploy` waits for Vercel: green on main means the change is live, red means the site still runs the previous version.
 
 ## Things that broke builds before
 

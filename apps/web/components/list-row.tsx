@@ -8,7 +8,7 @@ import { Button } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"
 import { useApp } from "@/components/providers"
 import { TEXT_LINK } from "@/components/chip"
-import { iconOf } from "@/components/item-icon"
+import { iconOf, NAMED_ICON } from "@/components/item-icon"
 import { leadOf, type Lead } from "@/lib/lead"
 
 /**
@@ -50,6 +50,7 @@ export function ListRow({ item, by, active = false, id }: { item: ListItem; by?:
   const { t, m, lang, openSheet } = useApp()
   const v = item.view
   const { lead, sub } = leadOf(item, lang, todayIso(), by)
+  const Named = item.icon ? NAMED_ICON[item.icon] : null
   const domain = v.ref.domain
   const near = v.badges?.includes("near") && item.distanceM === undefined && domain !== "representation"
   const line = [
@@ -72,7 +73,7 @@ export function ListRow({ item, by, active = false, id }: { item: ListItem; by?:
         )}
         onClick={() => openSheet(viewOf(item))}
       >
-        {lead ? <LeadFigure lead={lead} /> : null}
+        {lead ? <LeadFigure lead={lead} /> : Named ? <Named aria-hidden className="mt-0.5 size-7 shrink-0" strokeWidth={1.75} /> : null}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <TopicLine item={item} />
           <span className="line-clamp-3 text-[17px] leading-[1.25] font-semibold hyphens-auto">{t(item.short) || v.title}</span>

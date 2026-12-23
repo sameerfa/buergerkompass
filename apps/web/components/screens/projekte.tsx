@@ -106,6 +106,8 @@ export function ProjekteScreen() {
   const nearKnown = Boolean(o?.nearest)
   const nearest = o?.nearest ?? []
   const located = !isDistrictOnly(a)
+  // The dark field belongs to the compass: without one it would only be a black bar.
+  const compass = !showAll && located && !(nearKnown && !nearest.length)
   const home = React.useMemo(() => ({ lat: a.lat, lon: a.lon }), [a.lat, a.lon])
   // The picked topic chip can sit outside the scrolling row; bring it into view once the chips are there.
   const chips = React.useRef<HTMLDivElement>(null)
@@ -135,8 +137,8 @@ export function ProjekteScreen() {
   return (
     <div className="flex flex-col gap-9">
       <div className="flex flex-col">
-        <ScreenHeader title={a.label} field="asphalt">
-          {showAll || !located || (nearKnown && !nearest.length) ? <div className="h-6" /> : <Compass items={nearest} home={home} picked={picked} onPick={pick} />}
+        <ScreenHeader title={a.label} field={compass ? "asphalt" : undefined}>
+          {compass ? <Compass items={nearest} home={home} picked={picked} onPick={pick} /> : <div className="h-4" />}
         </ScreenHeader>
         {stale ? <StaleNote /> : null}
         {error ? <ScreenError onRetry={reload} /> : null}
