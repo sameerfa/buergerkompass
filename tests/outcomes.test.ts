@@ -150,23 +150,37 @@ test("a recommendation's direction comes from its own words", () => {
   assert.notEqual(directionOf("Die Bezirksversammlung hat den Antrag 2023 mehrheitlich abgelehnt.", "Das Bezirksamt wird gebeten, eine Bank aufzustellen."), "against")
 })
 
-test("22-2539: 'beschlossen' on a recommendation to turn down means rejected, for people and for the AI", () => {
-  const B = "Bezirksversammlung"
-  const o: Outcome[] = [{ date: "2026-09-17", body: B, decision: "beschlossen", on: "against" }]
-  const rec = row("22-2539", "Beschlussempfehlung Ausschuss", "Zukunft des Isemarktes (Drs. 22-2058)", "2026-09-16", o)
-  const motion = row("22-2058", "Antrag", "Zukunft des Isemarktes", "2026-04-20", [vote("2026-04-30", B, "überwiesen"), vote("2026-09-16", "Ausschuss für Wirtschaft", "abgelehnt")])
-  for (const g of [[rec], [motion, rec]]) {
-    const it = merge(g)
-    assert.equal(it.step, "entschieden")
-    assert.equal(it.view.status!.label.de, "Entschieden: abgelehnt")
-    assert.ok(!line(it).some(([l]) => l === "Umsetzung"))
-  }
-  assert.deepEqual(resultLines(o), ["2026-09-17 · Bezirksversammlung: abgelehnt"])
-})
+// Real pages, saved unchanged from bv-hh.de on 23.12.2026. What people should see follows from the page's own text.
+const PAGES = {
+  // "stimmt der ablehnenden Beschlussempfehlung zu", Bezirksversammlung 17.09.2026: "beschlossen" → the motion is rejected.
+  "22-2539": { file: "isemarkt-22-2539.html", kind: "Beschlussempfehlung Ausschuss", bezirk: "Eimsbüttel", title: "Zukunft des Isemarktes", date: "2026-09-16", status: "Entschieden: abgelehnt", next: false },
+  // The committee recommends it "bei Ablehnung der AfD-Fraktion", Bezirksversammlung 12.11.2026: "ungeändert beschlossen" → passed.
+  "22-2763.1": { file: "ehrenamtsfonds-22-2763-1.html", kind: "Beschlussempfehlung Ausschuss", bezirk: "Hamburg-Nord", title: "Reduzierte Mittel im Ehrenamtsfonds", date: "2026-11-05", status: "Entschieden: beschlossen", next: true },
+  // The committee "hat den Antrag … abgelehnt", Bezirksversammlung 17.09.2026: "abgelehnt" → rejected, not turned around.
+  "23-1799.1": { file: "metrobus4-23-1799-1.html", kind: "Vorlage öffentlich", bezirk: "Hamburg-Mitte", title: "Frequenz der MetroBus Linie 4", date: "2026-09-02", status: "Entschieden: abgelehnt", next: false },
+}
+const saved = (number: keyof typeof PAGES) => {
+  const p = PAGES[number]
+  return row(number, p.kind, p.title, p.date, readPage(fx(p.file), p.kind).outcomes, { bezirk: p.bezirk })
+}
 
-test("23-1799.1: a motion the council itself voted down stays rejected, not turned around", () => {
-  const it = merge([row("23-1799.1", "Vorlage öffentlich", "MetroBus 4", "2026-09-02", [{ ...vote("2026-09-17", BV, "abgelehnt"), on: "against" }])])
+for (const number of Object.keys(PAGES) as (keyof typeof PAGES)[]) {
+  test(`${number}: from the saved page to what people see`, () => {
+    const it = merge([saved(number)])
+    assert.equal(it.step, "entschieden")
+    assert.equal(it.view.status!.label.de, PAGES[number].status)
+    assert.equal(line(it).some(([l]) => l === "Umsetzung"), PAGES[number].next)
+  })
+}
+
+test("22-2539 together with its motion 22-2058 is rejected too, also for the AI", () => {
+  const rec = saved("22-2539")
+  const motion = row("22-2058", "Antrag", "Zukunft des Isemarktes", "2026-04-20", [vote("2026-04-30", "Bezirksversammlung", "überwiesen"), vote("2026-09-16", "Ausschuss für Wirtschaft", "abgelehnt")], { bezirk: "Eimsbüttel" })
+  const it = merge([motion, { ...rec, title: `${rec.title} (Drs. 22-2058)` }])
+  assert.equal(it.step, "entschieden")
   assert.equal(it.view.status!.label.de, "Entschieden: abgelehnt")
+  assert.ok(!line(it).some(([l]) => l === "Umsetzung"))
+  assert.deepEqual(resultLines(rec.outcomes), ["2026-09-17 · Bezirksversammlung: abgelehnt"])
 })
 
 test("no recognisable direction: neither passed nor rejected, and nothing for the AI", () => {

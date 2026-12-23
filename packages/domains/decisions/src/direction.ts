@@ -17,6 +17,9 @@ const VOTE = /(?<!\p{L})(?:einstimmig|mehrheitlich|Stimmen|Fürstimmen|Gegenstim
 const TURNED_DOWN = /(?<!\p{L})(?:abgelehnt|lehnte?\s[^.]*\sab(?!\p{L}))/iu
 const RECOMMENDS_NO = /(?<!\p{L})(?:empfiehlt|empfohlen|empfahl|Empfehlung)(?!\p{L}).*(?:abzulehnen|(?:die|zur|auf|:)\s+Ablehnung)/iu
 const PASSED = /(?<!\p{L})(?:beschlossen|beschließt|beschloss|angenommen|zugestimmt|stimmte?\s[^.]*\szu(?!\p{L})|empfohlen|empfiehlt|empfahl|(?:Beschluss)?empfehlung)(?!\p{L})/iu
+/** "einstimmig … zur Abgabe einer Beschlussempfehlung überwiesen" is a vote on where the motion goes, not on the motion (23-1799.1, Mitte). */
+const REFERRED = /(?<!\p{L})(?:überwiesen|überwies|verwiesen|verwies)(?!\p{L})/iu
+const ASKED_FOR = /(?<!\p{L})(?:Beschluss)?empfehlung(?!\p{L})/giu
 const MENTIONS_NO = /(?<!\p{L})(?:abgelehnt|abzulehnen|Ablehnung)(?!\p{L})/iu
 /** A vote on an amendment, or on single points, doesn't settle the motion as a whole. */
 const AMENDMENT = /(?:Änderungs|Ergänzungs|Alternativ)antr/i
@@ -44,7 +47,7 @@ export function directionOf(sachverhalt: string, petitum: string): Direction {
       if (POINTS.test(s) || /(?<!\p{L})nicht(?!\p{L})/iu.test(s)) doubt = true
       else no = true
     } else if (MENTIONS_NO.test(s) && /Antrag|Drucksache|Petitum|Ausschuss|Bezirksversammlung/.test(s)) doubt = true
-    else if (VOTE.test(s) && PASSED.test(s)) yes = true
+    else if (VOTE.test(s) && PASSED.test(REFERRED.test(s) ? s.replace(ASKED_FOR, " ") : s)) yes = true
   }
   const confirms = !petitum.trim() || (petitum.length < 300 && ONLY_CONFIRMS.test(petitum))
   if (no) return yes || doubt || !confirms ? "unclear" : "against"
