@@ -4,7 +4,7 @@
  * statement's conclusion ("wird als verkehrssicher bewertet") is only on the page.
  */
 
-import { directionOf, resolvesToReject } from "./direction"
+import { directionOf, votesOnMotion } from "./direction"
 import { trackOf } from "./kinds"
 import { outcomeKind, type Outcome } from "./outcomes"
 
@@ -118,8 +118,7 @@ export function readPage(html: string, kind: string | null = null): PaperPage {
   const t = trackOf(kind)
   if (t === "empfehlung" || t === "vorlage") {
     const on = directionOf(sach, petitum)
-    const literal = resolvesToReject(sach, petitum)
-    if (on !== "for") outcomes = outcomes.map((o) => ({ ...o, on: literal && outcomeKind(o.decision) === "rejected" ? "unclear" : on }))
+    if (on !== "for") outcomes = outcomes.map((o) => ({ ...o, on: outcomeKind(o.decision) === "rejected" && !votesOnMotion(petitum) ? "unclear" : on }))
   }
   return { text, plain: plainOf(sach), sessions, outcomes }
 }

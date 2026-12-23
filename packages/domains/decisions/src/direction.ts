@@ -22,13 +22,17 @@ const MENTIONS_NO = /(?<!\p{L})(?:abgelehnt|abzulehnen|Ablehnung)(?!\p{L})/iu
 const AMENDMENT = /(?:Änderungs|Ergänzungs|Alternativ)antr/i
 const POINTS = /(?<!\p{L})(?:Punkte?n?|Ziffern?|Nummern?|Spiegelstriche?)\s+\d/iu
 
-/** The resolution put to the vote is itself the rejection. Voting that down would not say what becomes of the motion. */
-export function resolvesToReject(sachverhalt: string, petitum: string): boolean {
-  return REJECTING_RECOMMENDATION.test(`${sachverhalt}\n${petitum}`) || REJECTING_RESOLUTION.test(petitum)
+/**
+ * Whether a council vote "abgelehnt" on a recommendation to turn down still means the motion is rejected. In Mitte it
+ * does: the council is asked to confirm the committee's vote and records its own on the motion (23-1799.1). Where it
+ * votes on the recommendation itself, turning that down leaves the motion open.
+ */
+export function votesOnMotion(petitum: string): boolean {
+  return /um\s+Bestätigung\s+des\s+Beschlusses/i.test(petitum)
 }
 
 export function directionOf(sachverhalt: string, petitum: string): Direction {
-  if (resolvesToReject(sachverhalt, petitum)) return "against"
+  if (REJECTING_RECOMMENDATION.test(`${sachverhalt}\n${petitum}`) || REJECTING_RESOLUTION.test(petitum)) return "against"
 
   let yes = false
   let no = false
