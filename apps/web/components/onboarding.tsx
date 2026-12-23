@@ -3,25 +3,39 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ChevronDown, Loader2, MapPin } from "lucide-react"
+import { ChevronDown, Euro, House, Landmark, Loader2, MapPin, MessageCircle } from "lucide-react"
 import { BEZIRKE, districtArea, type AreaInfo } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@workspace/ui/components/command"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@workspace/ui/components/dropdown-menu"
+import { LanguageSwitch } from "@/components/language-switch"
 import { useApp } from "@/components/providers"
+import { returnTo } from "@/lib/return-to"
 import { streetHint } from "@/lib/street-hint"
 
 type Street = { name: string; label: string | null }
 
 export function Onboarding() {
-  const { m, setArea } = useApp()
+  const { m, lang, setArea } = useApp()
   const router = useRouter()
   const [value, setValue] = React.useState("")
   const [streets, setStreets] = React.useState<Street[]>([])
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
+
+  // Sent here from a screen that needs an address: straight to the field, and back there afterwards.
+  React.useEffect(() => {
+    if (returnTo(window.location.search).asked) inputRef.current?.focus()
+  }, [])
+  const done = () => {
+    const { path } = returnTo(window.location.search)
+    // An open sheet is reopened from the address when the app loads, so that one needs a real load.
+    if (path.includes("?")) window.location.replace(path)
+    else router.replace(path)
+  }
+
   // "Hellbrookstraße 5" → street "Hellbrookstraße", number "5". Suggestions follow the street part only,
   // so they stay visible (and don't refetch) while the house number is typed.
   const street = value.replace(/\s+\d.*$/, "").trim()
@@ -67,7 +81,7 @@ export function Onboarding() {
       if (!res.ok) return setError(m.loadError)
       const { area } = (await res.json()) as { area: AreaInfo }
       setArea(area)
-      router.replace("/projekte")
+      done()
     } catch {
       setError(m.loadError)
     } finally {
@@ -75,7 +89,12 @@ export function Onboarding() {
     }
   }
 
-  const gets = [m.get1, m.get2, m.get3, m.get4]
+  const gets = [
+    { icon: House, text: m.get1 },
+    { icon: MessageCircle, text: m.get2 },
+    { icon: Euro, text: m.get3 },
+    { icon: Landmark, text: m.get4 },
+  ]
 
   return (
     <div className="flex flex-col gap-8">
@@ -183,7 +202,7 @@ export function Onboarding() {
                 className="min-h-11"
                 onSelect={() => {
                   setArea(districtArea(b))
-                  router.replace("/projekte")
+                  done()
                 }}
               >
                 {b}
@@ -197,15 +216,17 @@ export function Onboarding() {
       <section className="flex flex-col gap-3">
         <h2 className="text-[1.65rem]">{m.youGet}</h2>
         <ul className="divide-y border-y">
-          {gets.map((text) => (
-            <li key={text} className="py-3 text-[17px] leading-snug">
+          {gets.map(({ icon: Icon, text }) => (
+            <li key={text} className="flex items-start gap-3.5 py-3 text-[17px] leading-snug">
+              <Icon aria-hidden className="size-6 shrink-0" strokeWidth={1.75} />
               {text}
             </li>
           ))}
         </ul>
       </section>
 
-      <div className="flex gap-5">
+      <div className="flex flex-wrap items-center gap-5">
+        <LanguageSwitch lang={lang} label={m.language} />
         <Link href="/impressum" className="flex min-h-11 items-center text-sm text-muted-foreground underline">
           {m.impressum}
         </Link>

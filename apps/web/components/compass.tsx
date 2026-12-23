@@ -4,7 +4,8 @@ import * as React from "react"
 import type { ListItem } from "@workspace/shared-kernel"
 
 import { useApp } from "@/components/providers"
-import { FACE, layout, NEEDLE, shortPlace, type LatLon } from "@/lib/compass"
+import { iconOf } from "@/components/item-icon"
+import { DISC, FACE, layout, NEEDLE, shortPlace, type LatLon } from "@/lib/compass"
 
 /**
  * What is closest to your address, in its true direction, with the needle on the picked place.
@@ -30,7 +31,7 @@ export function Compass({ items, home, picked, onPick }: { items: ListItem[]; ho
 
   const { cx, cy, r, w, h } = FACE
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={m.compassAria(items.length)} className="-mx-5 block w-[calc(100%+2.5rem)] font-heading select-none">
+    <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={m.compassAria(items.length)} className="notranslate -mx-5 block w-[calc(100%+2.5rem)] font-heading select-none">
       {face.rings.map((ring) => (
         <circle key={ring.metres} cx={cx} cy={cy} r={ring.r} fill="none" className="stroke-asphalt-line" strokeWidth={1.2} />
       ))}
@@ -54,12 +55,16 @@ export function Compass({ items, home, picked, onPick }: { items: ListItem[]; ho
         <polygon points={`${cx},${cy + NEEDLE * 0.8} ${cx - 10.5},${cy} ${cx + 10.5},${cy}`} className="fill-asphalt-foreground" />
       </g>
 
-      {face.dots.map((d) => {
+      {/* The picked one last, so it lies on top where places overlap. */}
+      {[...face.dots].sort((a, b) => Number(a.id === target?.id) - Number(b.id === target?.id)).map((d) => {
         const on = d.id === target?.id
+        const item = items.find((i) => i.id === d.id)!
+        const Icon = iconOf(item.topics?.[0], item.stage, item.view.ref.domain)
         return (
           <g key={d.id} onClick={() => onPick(d.id)} className="cursor-pointer">
-            <circle cx={d.x} cy={d.y} r={20} fill="transparent" />
-            <circle cx={d.x} cy={d.y} r={on ? 8 : 5.5} className={on ? "fill-primary" : "fill-asphalt-foreground"} />
+            <circle cx={d.x} cy={d.y} r={22} fill="transparent" />
+            <circle cx={d.x} cy={d.y} r={DISC} className={on ? "fill-primary" : "fill-asphalt-foreground"} />
+            <Icon aria-hidden x={d.x - 8.5} y={d.y - 8.5} width={17} height={17} strokeWidth={2.1} className="text-asphalt" />
             {d.label ? (
               <text x={d.label.x} y={d.label.y + 5.5} textAnchor={d.label.anchor} fontSize={17} fontWeight={on ? 600 : 500} className="fill-asphalt-foreground">
                 {d.label.text}

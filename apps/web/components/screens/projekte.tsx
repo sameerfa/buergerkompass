@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { ArrowLeft, Clock, X } from "lucide-react"
-import { addDaysIso, formatDate, isDistrictOnly, todayIso, TOPIC_LABEL, TOPICS, type ListItem, type NextUp, type Scope, type Step, type TopicKey } from "@workspace/shared-kernel"
+import { addDaysIso, formatDate, isDistrictOnly, todayIso, TOPIC_LABEL, TOPICS, viewOf, type ListItem, type NextUp, type Scope, type Step, type TopicKey } from "@workspace/shared-kernel"
 
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -19,6 +19,7 @@ import { CHIP, CHIP_ROW, TEXT_LINK } from "@/components/chip"
 import { Compass } from "@/components/compass"
 import { DaysLeft } from "@/components/days-left"
 import { FeedbackCard } from "@/components/feedback"
+import { TOPIC_ICON } from "@/components/item-icon"
 import { InfiniteRows, ListRow, ListRows, MoreRows, Section } from "@/components/list-row"
 import { useApp } from "@/components/providers"
 import { ScreenError, ScreenHeader, ScreenSkeleton, StaleNote, Stand } from "@/components/screen-state"
@@ -89,7 +90,8 @@ export function ProjekteScreen() {
   const ofStep = (list: ListItem[], b: Bucket | "all") => (b === "all" ? list : list.filter((i) => bucketOf(i) === b))
   const topicCount = (k: TopicKey | "all") => ofStep(ofTopic(k), step).length
   const stepCount = (b: Bucket | "all") => ofStep(ofTopic(topic), b).length
-  const visible = ofStep(ofTopic(topic), step)
+  // Filtered by a topic, every row shows that topic first, also when it has several.
+  const visible = ofStep(ofTopic(topic), step).map((i) => (topic === "all" ? i : { ...i, topics: [topic, ...(i.topics ?? []).filter((k) => k !== topic)] }))
   const total = visible.length
   const inBucket = (b: Bucket) => visible.filter((i) => bucketOf(i) === b)
   const topics = TOPICS.filter((k) => k === topic || topicCount(k) > 0)
@@ -97,17 +99,27 @@ export function ProjekteScreen() {
 
   const o = ov.data
   const join = joinData.data
-  const open = (it: ListItem) => openSheet({ ...it.view, stage: it.view.stage ?? it.stage, topics: it.view.topics ?? it.topics, step: it.view.step ?? it.step })
+  const open = (it: ListItem) => openSheet(viewOf(it))
 
   const live = soonestFirst(join?.live ?? [], todayIso())
-  // An answer saved on the phone by an older version has no `nearest` yet.
+  // An answer saved on the phone by an older version has no `nearest` yet: still loading, not "nothing there".
+  const nearKnown = Boolean(o?.nearest)
   const nearest = o?.nearest ?? []
   const located = !isDistrictOnly(a)
   const home = React.useMemo(() => ({ lat: a.lat, lon: a.lon }), [a.lat, a.lon])
+  // The picked topic chip can sit outside the scrolling row; bring it into view once the chips are there.
+  const chips = React.useRef<HTMLDivElement>(null)
+  const chipsReady = Boolean(data)
+  React.useEffect(() => {
+    const row = chips.current
+    const chip = row?.querySelector<HTMLElement>("[data-state=on]")
+    if (row && chip) row.scrollLeft = chip.offsetLeft - row.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2
+  }, [topic, showAll, chipsReady])
+  // To the middle of the screen: at the edge, the tab bar or the install bar would cover the row.
   const pick = (id: string) => {
     setPicked(id)
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    document.getElementById(`near-${id}`)?.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" })
+    document.getElementById(`near-${id}`)?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" })
   }
 
   const scopes = (
@@ -124,12 +136,12 @@ export function ProjekteScreen() {
     <div className="flex flex-col gap-9">
       <div className="flex flex-col">
         <ScreenHeader title={a.label} field="asphalt">
-          {showAll || !located || (o && !nearest.length) ? <div className="h-6" /> : <Compass items={nearest} home={home} picked={picked} onPick={pick} />}
+          {showAll || !located || (nearKnown && !nearest.length) ? <div className="h-6" /> : <Compass items={nearest} home={home} picked={picked} onPick={pick} />}
         </ScreenHeader>
         {stale ? <StaleNote /> : null}
         {error ? <ScreenError onRetry={reload} /> : null}
-        {loading && !cur.data ? <ScreenSkeleton /> : null}
-        {o && !showAll && located ? (
+        {loading && (!cur.data || (!showAll && located && !nearKnown)) ? <ScreenSkeleton /> : null}
+        {nearKnown && !showAll && located ? (
           <>
             {nearest.length ? (
               <ul className="-mx-5">
@@ -161,6 +173,31 @@ export function ProjekteScreen() {
               ) : null}
             </section>
           ) : null}
+
+          {/* Straight to one subject: opens the full list, already filtered. */}
+          <section className="flex flex-col gap-3">
+            <h2 className="text-[1.65rem]">{m.topicHome}</h2>
+            <ul className="-mx-5 grid grid-cols-3 border-t border-l">
+              {TOPICS.filter((k) => o.topicCounts[k]).map((k) => {
+                const Icon = TOPIC_ICON[k]
+                return (
+                  <li key={k} className="min-w-0 border-r border-b">
+                    <button
+                      type="button"
+                      onClick={() => { setTopic(k); setPeriod("all"); openAll("all"); window.scrollTo(0, 0) }}
+                      className="flex h-full min-h-24 w-full flex-col items-start justify-between gap-2 p-3.5 text-left outline-none hover:bg-card focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset"
+                    >
+                      <span className="flex w-full items-start justify-between gap-2">
+                        <Icon aria-hidden className="size-6 shrink-0" strokeWidth={1.9} />
+                        <span className="font-heading text-xl leading-none font-medium text-muted-foreground tabular-nums">{o.topicCounts[k]}</span>
+                      </span>
+                      <span className="max-w-full text-base leading-tight font-semibold wrap-anywhere hyphens-auto">{t(TOPIC_LABEL[k].short)}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
 
           <section className="flex flex-col gap-3">
             {o.fresh.length || o.orders.length ? (
@@ -253,7 +290,7 @@ export function ProjekteScreen() {
           {/* Two filters, both visible: what it's about, then where it stands. */}
           <div className="flex flex-col gap-1.5">
             <p className="font-semibold">{m.topicTitle}</p>
-            <div className={CHIP_ROW}>
+            <div ref={chips} className={CHIP_ROW}>
               <ToggleGroup
                 type="single"
                 value={topic}
@@ -267,8 +304,10 @@ export function ProjekteScreen() {
                   <span className="tabular-nums opacity-70">{topicCount("all")}</span>
                 </ToggleGroupItem>
                 {topics.map((k) => {
+                  const Icon = TOPIC_ICON[k]
                   return (
                     <ToggleGroupItem key={k} value={k} className={CHIP} aria-label={t(TOPIC_LABEL[k].long)}>
+                      <Icon aria-hidden className="size-[18px]" />
                       {t(TOPIC_LABEL[k].short)}
                       <span className="tabular-nums opacity-70">{topicCount(k)}</span>
                     </ToggleGroupItem>

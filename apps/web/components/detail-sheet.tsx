@@ -38,12 +38,15 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@workspace/ui/components/drawer"
+import { TEXT_LINK } from "@/components/chip"
 import { ReportLink } from "@/components/feedback"
+import { TOPIC_ICON } from "@/components/item-icon"
 import { StatusBadge } from "@/components/status-badge"
 import { VoteChip } from "@/components/vote-chips"
 import { useApp } from "@/components/providers"
 import { forYouOf } from "@/lib/for-you"
 import { barOf } from "@/lib/step-bar"
+import { startFor } from "@/lib/return-to"
 import { showSheetInUrl, trackOut, trackView } from "@/lib/track"
 import { InAppLink } from "@/components/in-app-link"
 import { useWatchList } from "@/lib/watch"
@@ -65,6 +68,27 @@ type SourceView = {
   verbatimOnly: boolean
 }
 
+/** Icons for the fact tiles, keyed by the German label the domains use. Facts without one still show, just without an icon. */
+const FACT_ICON: Record<string, LucideIcon> = {
+  "Wann?": CalendarDays,
+  "Wie lange?": Clock,
+  "Für welchen Zeitraum?": Clock,
+  "Wie weit weg?": Navigation,
+  "Wo?": MapPin,
+  "Wahlkreis": MapPin,
+  "Bus und Bahn?": Bus,
+  "Wer macht das?": Building,
+  "Wer zahlt?": Building,
+  "Wer bekommt es?": Building,
+  "Welcher Bezirk?": Building,
+  "Wie viel Geld?": Euro,
+  "Art": FileText,
+  "Wie viele machen mit?": Users,
+  "Partei": Landmark,
+  "Wer hat's eingebracht?": Users,
+  "Wer entscheidet?": Landmark,
+  "Wer antwortet?": Landmark,
+}
 /** Facts that belong in "Alle Details" even when short: references and explanations, not things to see at a glance. */
 const DETAIL_ONLY = new Set([
   "Offizieller Titel",
@@ -262,7 +286,10 @@ function Contacts({ c, onOpen }: { c: ContactBlock; onOpen: (url: string, label?
         <div className="flex flex-col gap-1 border-t pt-3">
           <p className="text-sm text-muted-foreground">{m.askMpsLabel}</p>
           {!wkBu ? (
-            <p className="text-sm">{m.askMpsNoArea}</p>
+            // A full page load on purpose: the sheet is in the address, so coming back reopens it.
+            <a href="/start" onClick={(e) => { e.currentTarget.href = startFor(window.location.pathname + window.location.search) }} className={TEXT_LINK}>
+              {m.askMpsNoArea}
+            </a>
           ) : mps === null ? (
             <p className="flex items-center gap-2 text-muted-foreground">
               <Loader2 aria-hidden className="size-4 animate-spin" />
@@ -456,11 +483,23 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
                 <X aria-hidden />
               </Button>
               {view.status ? <p className="font-semibold text-muted-foreground">{t(view.status.label)}</p> : null}
-              <DrawerTitle className="text-[2rem] text-balance hyphens-auto">{view.title}</DrawerTitle>
+              <DrawerTitle className="text-[2rem] text-balance hyphens-auto">{t(view.heading) || view.title}</DrawerTitle>
               <DrawerDescription>
                 {t(view.kind)}
-                {view.topics?.[0] ? ` · ${t(TOPIC_LABEL[view.topics[0]].long)}` : ""}
               </DrawerDescription>
+              {view.topics?.length ? (
+                <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+                  {view.topics.map((k) => {
+                    const Icon = TOPIC_ICON[k]
+                    return (
+                      <li key={k} className="flex items-center gap-1.5 font-medium">
+                        <Icon aria-hidden className="size-5 shrink-0" strokeWidth={1.9} />
+                        {t(TOPIC_LABEL[k].long)}
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : null}
               {view.badges?.includes("grant") ? <StatusBadge>{m.grantBadge}</StatusBadge> : null}
             </DrawerHeader>
 
@@ -499,10 +538,14 @@ export function DetailSheet({ view, doc: standalone, failed = false, onClose }: 
               {tiles.length ? (
                 <dl className="grid grid-cols-2 gap-x-5 gap-y-4 border-y py-4">
                   {tiles.map((f, i) => {
-                                      return (
-                      <div key={i} className="flex flex-col gap-0.5">
-                        <dt className="text-[15px] text-muted-foreground">{t(f.label)}</dt>
-                        <dd className="font-heading text-xl leading-tight font-semibold">{t(f.value)}</dd>
+                    const Icon = FACT_ICON[f.label.de]
+                    return (
+                      <div key={i} className="flex min-w-0 flex-col gap-1.5">
+                        {Icon ? <Icon aria-hidden className="size-6 shrink-0" strokeWidth={1.75} /> : null}
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <dt className="text-[15px] leading-snug text-muted-foreground">{t(f.label)}</dt>
+                          <dd className="font-heading text-xl leading-tight font-semibold wrap-break-word hyphens-auto">{t(f.value)}</dd>
+                        </div>
                       </div>
                     )
                   })}

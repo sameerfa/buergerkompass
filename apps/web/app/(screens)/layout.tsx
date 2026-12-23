@@ -1,5 +1,6 @@
 import { AppHeader } from "@/components/app-header"
 import { AreaGate } from "@/components/area-gate"
+import { InstallBar } from "@/components/install"
 import { TabBar } from "@/components/tab-bar"
 import { getMessages } from "@/lib/i18n"
 
@@ -11,7 +12,8 @@ export default async function ScreensLayout({ children }: { children: React.Reac
       <main className="flex-1 px-5 pb-28">
         <AreaGate>{children}</AreaGate>
       </main>
-      <TabBar labels={m.tabs} />
+      <InstallBar />
+      <TabBar labels={m.tabs} label={m.mainNav} />
     </div>
   )
 }

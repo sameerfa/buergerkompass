@@ -116,7 +116,10 @@ export type DetailView = {
   ref: Ref
   /** e.g. "Bebauungsplan · Hamm 3", "Zuschuss aus Steuergeld" */
   kind: Localized
+  /** The title as stored (German); `heading` is the one to show. */
   title: string
+  /** The friendly title in both languages, set from the list item the sheet opens from (viewOf). */
+  heading?: Localized
   /** Set by the list that opens the sheet (ListItem.stage), so the sheet can show the stage steps. */
   stage?: Stage
   /** Topic(s), assigned by keyword rules (topicsOf). */
@@ -312,6 +315,12 @@ export type ListItem = {
   ongoing?: boolean
   /** Representation only: the MP's party, to mark "Partei einer deiner Abgeordneten". */
   party?: string | null
+}
+
+/** The view a list item opens, with what only the item knows: stage, topics, step and the title in both languages. */
+export function viewOf(i: ListItem): DetailView {
+  const v = i.view
+  return { ...v, stage: v.stage ?? i.stage, topics: v.topics ?? i.topics, step: v.step ?? i.step, heading: v.heading ?? i.short }
 }
 
 export type NextUp = { date: string; text: Localized; ref: string }

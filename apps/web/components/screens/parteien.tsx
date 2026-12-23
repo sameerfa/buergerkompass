@@ -3,16 +3,18 @@
 import * as React from "react"
 import Link from "next/link"
 import { ChevronDown, ChevronRight, ExternalLink, FileText } from "lucide-react"
-import { formatDate, TOPIC_LABEL, type ListItem, type Localized, type TopicKey, type Vote } from "@workspace/shared-kernel"
+import { formatDate, TOPIC_LABEL, viewOf, type ListItem, type Localized, type TopicKey, type Vote } from "@workspace/shared-kernel"
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@workspace/ui/components/collapsible"
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
 import { CHIP, CHIP_ROW, TEXT_LINK } from "@/components/chip"
+import { TOPIC_ICON } from "@/components/item-icon"
 import { ListRows, Section } from "@/components/list-row"
 import { InAppLink } from "@/components/in-app-link"
 import { useApp } from "@/components/providers"
 import { VoteChip } from "@/components/vote-chips"
 import { ScreenError, ScreenHeader, ScreenSkeleton, StaleNote } from "@/components/screen-state"
+import { startFor } from "@/lib/return-to"
 import { trackOut } from "@/lib/track"
 import { areaQuery, useScreen } from "@/lib/use-screen"
 
@@ -52,7 +54,7 @@ export function ParteienScreen() {
       {data ? (
         <>
           <Section title={m.mpsTitle} sub={m.mpsSub(wk)}>
-            {data.mps.length ? <ListRows items={data.mps} /> : <p className="text-muted-foreground">{wk ? m.mpsNone : m.askMpsNoArea}</p>}
+            {data.mps.length ? <ListRows items={data.mps} /> : wk ? <p className="text-muted-foreground">{m.mpsNone}</p> : <Link href={startFor("/parteien")} className={TEXT_LINK}>{m.askMpsNoArea}</Link>}
             {data.mpsList?.length ? <ListMps items={data.mpsList} /> : null}
             <a
               href={ASK_URL}
@@ -77,8 +79,10 @@ export function ParteienScreen() {
                 className="flex-none"
               >
                 {data.topics.map((g) => {
+                  const Icon = TOPIC_ICON[g.key]
                   return (
                     <ToggleGroupItem key={g.key} value={g.key} className={CHIP} aria-label={t(TOPIC_LABEL[g.key].long)}>
+                      <Icon aria-hidden className="size-[18px]" />
                       {t(TOPIC_LABEL[g.key].short)}
                     </ToggleGroupItem>
                   )
@@ -139,15 +143,15 @@ function PartyCard({ card: c }: { card: PartyCardData }) {
   const [first, ...rest] = c.points
 
   return (
-    <article className="grid grid-cols-[76px_1fr] gap-3 border-b px-5 py-4">
+    <article className="flex gap-3 border-b px-5 py-4">
       {/* Seats as a plain figure, the same for every party: no party colours, no bars, nothing that reads as a preference. */}
-      <p role="img" aria-label={m.seatsAria(c.name, c.seats)} className="font-heading leading-none font-semibold tabular-nums">
+      <p role="img" aria-label={m.seatsAria(c.name, c.seats)} className="max-w-24 min-w-19 shrink-0 font-heading leading-none font-semibold tabular-nums">
         <span className="block text-[1.7rem] leading-none">{c.seats}</span>
         <span className="text-[17px] font-medium text-muted-foreground">{m.seats}</span>
       </p>
-      <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div>
-          <h4 className="text-xl leading-tight font-semibold">{c.name}</h4>
+          <h4 translate="no" className="text-xl leading-tight font-semibold">{c.name}</h4>
           {c.mine ? <p className="text-[15px] text-muted-foreground">{m.yourMp}</p> : null}
         </div>
         {c.na || !first ? (
@@ -288,7 +292,7 @@ function VotesBlock({ rows }: { rows: VoteRow[] }) {
       <ul className="divide-y border-y">
         {rows.map((r) => (
           <li key={r.item.id}>
-            <button type="button" className="flex min-h-14 w-full flex-col gap-1 py-3 text-left" onClick={() => openSheet(r.item.view)}>
+            <button type="button" className="flex min-h-14 w-full flex-col gap-1 py-3 text-left" onClick={() => openSheet(viewOf(r.item))}>
               <span className="line-clamp-4 text-[17px] leading-[1.25] font-semibold hyphens-auto">{r.item.short ? t(r.item.short) : r.item.view.title}</span>
               {r.item.sub ? <span className="text-sm text-muted-foreground">{t(r.item.sub)}</span> : null}
               {faction ? (

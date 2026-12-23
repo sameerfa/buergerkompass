@@ -10,7 +10,7 @@ matters most is always a big figure (how far, how many days, how much money), an
 asphalt, white, roadwork orange, condensed sign lettering. It is flat, square and direct.
 
 It must never look like a generic AI-made page again. That means: no cream backgrounds, no serif headlines, no
-rounded cards with an icon tile in a pastel box, no pills, no shadows, no gradients.
+rounded cards, no icons in pastel boxes, no pills, no shadows, no gradients.
 
 It must also never look like a party. Red, green, blue, yellow, black-and-gold and purple all belong to someone in
 Hamburg. Orange belongs to nobody in this app. Parties never get their colour, a bar or a rank; they get a figure.
@@ -36,6 +36,9 @@ Files are in `apps/web/app/fonts`, loaded with `next/font/local`.
 - Screen title 38 px (`text-[2.375rem]`, from `ScreenHeader`), section title 26 px (`text-[1.65rem]`).
 - Lead figure 27 px, days left 56 px. Figures use `tabular-nums`.
 - Row title 17 px semibold, line under it 15 px, body 16 to 17 px. Nothing under 14 px.
+- People read this app through their browser's translation. "18. Dez." turns into "December 18th", a tab label into two lines.
+  So: no fixed widths or heights around text, let it wrap (`min-w-0`, `wrap-anywhere`), a figure and its unit in separate
+  block elements, `translate="no"` on figures, party and street names.
 - German words are long: titles get `hyphens-auto`, headings `text-balance`.
 - Sentence case. No all-caps labels, no letter-spacing.
 
@@ -53,7 +56,7 @@ Use these before you write anything new. All in `apps/web/components`.
 
 - `ScreenHeader`: top of every screen. `field="asphalt"` for what is around you, `field="orange"` for what you can act on, else plain.
 - `ListRow`, `ListRows`, `MoreRows`, `InfiniteRows`: every list. The lead figure on the left comes from `lib/lead.ts`:
-  distance, amount, party or date. What the figure says is not repeated in the line below. Rows have no icon and no chevron.
+  distance, amount, party or date. What the figure says is not repeated in the line below. Above the title: the topic, always icon plus word. No chevron.
 - `Section`: a titled block; longer explanations go in `hint`.
 - `DaysLeft`: anything with a deadline. Lists of these are sorted with `soonestFirst` (`lib/days-left.ts`).
 - `Compass`: the one drawing of our own. Direction and distance are real, and worked out on the phone. Papers appear only if their
@@ -62,11 +65,19 @@ Use these before you write anything new. All in `apps/web/components`.
 - `BudgetStack`: block height is the share of the money.
 - `TEXT_LINK`, `CHIP`, `CHIP_ROW` in `chip.ts`: underlined text actions and filter chips.
 - `StatusBadge`: rare. `tone="act"` only for something new.
+- `InstallBar`: the only thing that may sit above the tab bar, and only after a moment. It can be closed, and closing counts:
+  asked once more after a month, then never. Don't add a second bar, popup or banner; if something new needs one, they share this place.
 - `MapGuard`: around every map. Without WebGL a map throws; the screen has to survive that.
 - Buttons, inputs, drawer, menus: the shadcn components in `packages/ui`, styled by the tokens. Don't handwrite controls.
   One filled button per view; everything else is `outline` or a text link.
 
-Icons are for controls (close, back, menu, external link), not for decorating rows, headings or topics.
+## Icons and topics
+
+Icons are part of the look, the repo owner wants them. One line icon (lucide) per topic, from `item-icon.tsx`: the same
+subject has the same icon on the compass, in rows, chips, the topic grid on home and the sheet. Next to an icon there is
+always its word (on the compass: the place). Icons are drawn in the text colour, straight on the ground: no tile, no pastel box,
+no colour per topic. Also with icons: the tabs, facts in the sheet, the big links on Verstehen, the contact list.
+Don't remove icons or topics to make a screen calmer.
 
 ## Order and words
 
@@ -84,4 +95,4 @@ Icons are for controls (close, back, menu, external link), not for decorating ro
 ## Before you open a PR
 
 Look at the screen at 320, 390 and 1280 px wide, in light and dark, in German and English, with an address and with
-only a Bezirk picked. If you change a rule here, change this file in the same PR and say why.
+only a Bezirk picked, and once with the browser translating the page. If you change a rule here, change this file in the same PR and say why.
