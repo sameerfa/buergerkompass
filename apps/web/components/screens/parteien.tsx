@@ -14,6 +14,7 @@ import { InAppLink } from "@/components/in-app-link"
 import { useApp } from "@/components/providers"
 import { VoteChip } from "@/components/vote-chips"
 import { ScreenError, ScreenHeader, ScreenSkeleton, StaleNote } from "@/components/screen-state"
+import { startFor } from "@/lib/return-to"
 import { trackOut } from "@/lib/track"
 import { areaQuery, useScreen } from "@/lib/use-screen"
 
@@ -53,7 +54,7 @@ export function ParteienScreen() {
       {data ? (
         <>
           <Section title={m.mpsTitle} sub={m.mpsSub(wk)}>
-            {data.mps.length ? <ListRows items={data.mps} /> : <p className="text-muted-foreground">{wk ? m.mpsNone : m.askMpsNoArea}</p>}
+            {data.mps.length ? <ListRows items={data.mps} /> : wk ? <p className="text-muted-foreground">{m.mpsNone}</p> : <Link href={startFor("/parteien")} className={TEXT_LINK}>{m.askMpsNoArea}</Link>}
             {data.mpsList?.length ? <ListMps items={data.mpsList} /> : null}
             <a
               href={ASK_URL}

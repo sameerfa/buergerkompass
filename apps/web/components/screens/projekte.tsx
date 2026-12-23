@@ -115,10 +115,11 @@ export function ProjekteScreen() {
     const chip = row?.querySelector<HTMLElement>("[data-state=on]")
     if (row && chip) row.scrollLeft = chip.offsetLeft - row.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2
   }, [topic, showAll, chipsReady])
+  // To the middle of the screen: at the edge, the tab bar or the install bar would cover the row.
   const pick = (id: string) => {
     setPicked(id)
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    document.getElementById(`near-${id}`)?.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" })
+    document.getElementById(`near-${id}`)?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" })
   }
 
   const scopes = (
