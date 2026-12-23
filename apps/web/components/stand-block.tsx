@@ -48,7 +48,7 @@ function Steps({ stand, onOpen }: { stand: Stand; onOpen: (e: StandEntry, step: 
             <p className="flex flex-wrap items-baseline justify-between gap-x-3">
               <span className={s.done ? "font-semibold" : "font-semibold text-muted-foreground"}>{t(s.label)}</span>
               <span className="text-[15px] text-muted-foreground tabular-nums">
-                {s.done ? (s.entries.length === 1 && s.entries[0]!.date ? t(s.entries[0]!.date) : null) : m.standPending}
+                {s.done ? (s.entries.length === 1 && s.entries[0]!.date ? t(s.entries[0]!.date) : null) : stand.unknown ? m.standUnknown : m.standPending}
               </span>
             </p>
             {s.entries.map((e, j) => (

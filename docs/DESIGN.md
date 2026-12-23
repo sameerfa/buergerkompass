@@ -101,7 +101,9 @@ a "Mitteilungsvorlage" can be a citizen's request, a traffic order or a report. 
 
 - The order of the steps never changes. A step that was skipped is left out, never ticked. A step counts as reached only
   when a document backs it. An authority's reply is a reply ("Rückmeldung"), not proof that something was done.
-- On top of a decision stands where it stands ("Noch nicht entschieden", "Beschlossen", "Abgelehnt"), on all others the type's name.
+- On top of a decision stands where it stands ("Noch kein Ergebnis bekannt", "Beschlossen", "Abgelehnt"), on all others the type's name.
+- Without a published result we never say "not decided yet": minutes appear weeks after a meeting and some results are unclear.
+  We say that none is known.
 - The date is the last thing that happened: "zuletzt am …".
 - "Wo steht es?" and the sources are one block. Folded: a bar and a sentence. Open: ticked circles from top to bottom, the date
   on the right, each paper opens its source. The state is shown nowhere else on the page.

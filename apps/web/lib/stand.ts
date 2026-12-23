@@ -10,6 +10,8 @@ export type Stand = {
   steps: StandStep[]
   /** The last step reached. */
   current: number
+  /** Open steps of a paper: we only know that nothing is published. Minutes come weeks later, some results are unclear. */
+  unknown: boolean
   /** Decisions only: where it stands in a word or two, shown on top of the page. */
   headline?: Localized
 }
@@ -58,10 +60,10 @@ function entryOf(s: TimelineStep, fallback?: Localized): StandEntry {
 }
 
 /** Keeps the order; drops steps that were skipped (nothing recorded, but a later one is reached). */
-function build(steps: StandStep[]): Pick<Stand, "steps" | "current"> {
+function build(steps: StandStep[]): Pick<Stand, "steps" | "current" | "unknown"> {
   const last = steps.map((s) => s.done).lastIndexOf(true)
   const kept = steps.filter((s, i) => s.done || i > last)
-  return { steps: kept, current: kept.map((s) => s.done).lastIndexOf(true) }
+  return { steps: kept, current: kept.map((s) => s.done).lastIndexOf(true), unknown: true }
 }
 
 function decision(v: DetailView): Stand | null {
@@ -70,13 +72,15 @@ function decision(v: DetailView): Stand | null {
   const by: Record<Exclude<Phase, "antwort">, StandEntry[]> = { gefordert: [], beraten: [], entschieden: [], umgesetzt: [] }
   const who = v.facts.find((f) => f.label.de === "Wer hat's eingebracht?")?.value
   let last = "gefordert" as keyof typeof by
-  for (const e of events) {
-    const p = phaseOf(e.label)
+  const ORDER = ["gefordert", "beraten", "entschieden", "umgesetzt"] as const
+  events.forEach((e, i) => {
+    // A "Vorlage" that follows another paper reports what a committee or the office made of it; it asks for nothing new.
+    const p = i > 0 && e.label.de === "Vorlage vom Amt" ? "beraten" : phaseOf(e.label)
     // A reply after the vote says what came of it; before the vote it is part of the discussion.
     const at: keyof typeof by = p === null || p === "antwort" ? (last === "entschieden" || last === "umgesetzt" ? "umgesetzt" : last) : p
     by[at].push(entryOf(e, at === "gefordert" ? who : undefined))
-    last = at
-  }
+    if (ORDER.indexOf(at) > ORDER.indexOf(last)) last = at
+  })
   const verdict = events.filter((e) => phaseOf(e.label) === "entschieden").map((e) => `${e.label.de} ${e.text?.de ?? ""}`).at(-1) ?? ""
   const withdrawn = /zurückgezogen|erledigt/i.test(verdict)
   const rejected = /abgelehnt/i.test(verdict)
@@ -98,7 +102,7 @@ function decision(v: DetailView): Stand | null {
         ? L("Abgelehnt", "Rejected")
         : by.entschieden.length
           ? L("Beschlossen", "Adopted")
-          : L("Noch nicht entschieden", "Not decided yet")
+          : L("Noch kein Ergebnis bekannt", "No result known yet")
   return { ...build(steps), headline }
 }
 
@@ -127,11 +131,11 @@ function plan(v: DetailView): Stand | null {
   if (v.stage === "done" && !v.timeline?.some((s) => s.label.de === "Plan gilt")) return null
   const inForce = v.stage === "done"
   const join = v.facts.find((f) => f.label.de === "Kann ich mitreden?")?.value.de ?? ""
-  return build([
+  return { ...build([
     { key: "planung", label: L("In Planung", "Being planned"), done: true, entries: [] },
     { key: "ausgelegt", label: L("Ausgelegt", "On display"), done: /Auslegung|liegt öffentlich aus/.test(join), entries: [] },
     { key: "gilt", label: L("Plan gilt", "In force"), done: inForce, entries: [] },
-  ])
+  ]), unknown: false }
 }
 
 export function standOf(v: DetailView): Stand | null {

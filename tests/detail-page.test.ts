@@ -1,14 +1,17 @@
 // The seven kinds of detail page and their fixed steps (docs/DESIGN.md, "Detail page"). Titles and addresses are real ones.
 //   pnpm test
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
-import type { DetailView, ListItem, Localized, TimelineStep } from "@workspace/shared-kernel"
+import { viewOf, type DetailView, type ListItem, type Localized, type TimelineStep } from "@workspace/shared-kernel"
 
 import { councilEmail, councilPage } from "../apps/web/lib/contact"
 import { canStillMove, isHousekeeping, pageTypeOf } from "../apps/web/lib/page-type"
 import { phaseOf, standOf } from "../apps/web/lib/stand"
-import { stepLabelOf } from "../packages/domains/decisions/src/vorgang"
+import { toListItem } from "../packages/domains/decisions/src/index"
+import { readPage } from "../packages/domains/decisions/src/page"
+import { mergeVorgang, stepLabelOf } from "../packages/domains/decisions/src/vorgang"
 
 const same = (s: string): Localized => ({ de: s, en: s })
 const paper = (slug: string, o: Partial<DetailView> = {}): DetailView => ({
@@ -70,7 +73,7 @@ test("a skipped step is left out, never ticked", () => {
 test("undecided, rejected, and an authority's reply", () => {
   const open = paper("antrag-x-1", { step: "gefordert", timeline: [step("Gefordert", undefined, "now"), step("In Beratung", undefined, "later"), step("Entschieden", undefined, "later")] })
   assert.deepEqual(keys(open), ["gefordert", "(beraten)", "(entschieden)", "(umgesetzt)"])
-  assert.equal(standOf(open)!.headline?.de, "Noch nicht entschieden")
+  assert.equal(standOf(open)!.headline?.de, "Noch kein Ergebnis bekannt")
 
   const no = paper("antrag-x-1", { step: "entschieden", timeline: [step("Gefordert"), step("Entschieden: abgelehnt")] })
   assert.deepEqual(keys(no), ["gefordert", "entschieden"])
@@ -126,4 +129,42 @@ test("only checked council addresses; every Bezirk has a page", () => {
   assert.equal(councilEmail("Bezirksversammlung Hamburg-Nord"), "bezirksversammlung@hamburg-nord.hamburg.de")
   assert.equal(councilEmail("Bezirksversammlung Altona"), null)
   assert.ok(councilPage("Bezirksversammlung Altona"))
+})
+
+// Real pages, saved unchanged from bv-hh.de on 23.12.2026 (tests/fixtures/bvhh): from the page to the steps people see.
+type R = Parameters<typeof toListItem>[0]
+const saved = (file: string, number: string, kind: string, title: string, date: string, bezirk: string): R =>
+  ({
+    id: `https://bv-hh.de/x/documents/${file}`, number, title, kind, bezirk, excerpt: null, publishedAt: new Date(`${date}T10:00:00Z`), stadtteile: [], streets: [],
+    textHash: null, short: null, about: null, forYou: null, draftVersion: 0, reviewed: false, firstSeen: new Date(),
+    outcomes: readPage(readFileSync(new URL(`./fixtures/bvhh/${file}`, import.meta.url), "utf8"), kind).outcomes,
+  }) as R
+const shown = (rows: R[]) => viewOf(mergeVorgang(rows, rows.map((r) => toListItem(r, "bezirk", { street: "", stadtteil: null }))))
+
+test("real pages: passed, turned down, and a 'beschlossen' that means no", () => {
+  // Bezirksversammlung 12.11.2026: "ungeändert beschlossen", the committee recommended it.
+  const ossara = shown([saved("ehrenamtsfonds-22-2763-1.html", "22-2763.1", "Beschlussempfehlung Ausschuss", "Reduzierte Mittel im Ehrenamtsfonds", "2026-11-05", "Hamburg-Nord")])
+  assert.equal(standOf(ossara)!.headline?.de, "Beschlossen")
+  assert.deepEqual(keys(ossara), ["beraten", "entschieden", "(umgesetzt)"])
+  assert.equal(ossara.date, "2026-11-12", "the last thing that happened, not the day it was published")
+  // "stimmt der ablehnenden Beschlussempfehlung zu": passed, so the motion is turned down.
+  const isemarkt = shown([saved("isemarkt-22-2539.html", "22-2539", "Beschlussempfehlung Ausschuss", "Zukunft des Isemarktes", "2026-09-16", "Eimsbüttel")])
+  assert.equal(standOf(isemarkt)!.headline?.de, "Abgelehnt")
+  assert.deepEqual(keys(isemarkt), ["beraten", "entschieden"])
+  const metrobus = shown([saved("metrobus4-23-1799-1.html", "23-1799.1", "Vorlage öffentlich", "Frequenz der MetroBus Linie 4", "2026-09-02", "Hamburg-Mitte")])
+  assert.equal(standOf(metrobus)!.headline?.de, "Abgelehnt")
+})
+
+test("an unclear result claims nothing, not even that it is undecided", () => {
+  const r = saved("ehrenamtsfonds-22-2763-1.html", "23-0300", "Beschlussempfehlung Ausschuss", "X", "2026-05-01", "Hamburg-Nord")
+  const v = shown([{ ...r, outcomes: [{ date: "2026-05-21", body: "Bezirksversammlung", decision: "beschlossen", on: "unclear" }] }])
+  const s = standOf(v)!
+  assert.equal(s.headline?.de, "Noch kein Ergebnis bekannt")
+  assert.equal(s.unknown, true)
+  assert.deepEqual(keys(v), ["beraten", "(entschieden)", "(umgesetzt)"])
+})
+
+test("a later proposal hangs under the discussion, and never moves the matter back", () => {
+  const v = paper("antrag-x-1", { step: "entschieden", timeline: [step("Gefordert"), step("Vorlage vom Amt"), step("Entschieden: beschlossen"), step("Vorlage vom Amt"), step("Stellungnahme: Polizei Hamburg")] })
+  assert.deepEqual(keys(v), ["gefordert", "beraten", "entschieden", "rueckmeldung"])
 })
