@@ -1,6 +1,6 @@
 # Wer entscheidet was in Hamburg, und wie die App es zeigt
 
-Stand: 25.12.2026. **Vorschlag, nicht freigegeben und nicht gebaut.** Freigegeben sind nur die beiden Kennzeichen „Bezirk …“ (mit dem jeweiligen Namen) und „Stadt Hamburg“.
+Stand: 26.12.2026. **Vorschlag, nicht freigegeben und nicht gebaut.** Freigegeben sind nur die beiden Kennzeichen „Bezirk …“ (mit dem jeweiligen Namen) und „Stadt Hamburg“.
 
 ## Kurz gesagt
 Ein Beschluss des Bezirks kann eine eigene Entscheidung, ein Auftrag an das Bezirksamt oder nur eine Bitte an die Stadt sein. Bei der Bürgerschaft ist es ähnlich: Gesetze und Geld entscheidet sie selbst, mit einem Ersuchen bittet sie den Senat. Das muss an jedem Beschluss stehen, sonst versteht man den Status falsch. An echten Punkten der Bürgerschaft geprüft (Abschnitt 6b): Die Einteilung trägt, drei Formulierungen mussten sich ändern.
@@ -134,11 +134,14 @@ Alle 226 Papiere aus drei Sitzungen (16.9., 11.11., 25.11.2026), eingelesen mit 
 - 4 beantworten nur einen einzelnen Punkt, 2 sind Jahresberichte. „Beantwortet“ wäre dort falsch.
 - 5 gingen danach noch in einen Ausschuss.
 
-**Was der Senat inhaltlich antwortet,** ist nur in Auszügen aus sechs weiteren Antworten sichtbar, keine ist ganz gelesen:
-- Getan, was verlangt war: Servicestelle dauerhaft finanziert (22/11598), Geld für Jugendarbeit an die Bezirke gegeben (22/12675), Hitzeaktionsplan vorgelegt (22/17626), Gesetzentwurf vorgelegt (23/1870)
-- Teils offen: Steuererklärung, Anliegen unterstützt, aber noch keine Initiative des Bundes (23/2523). Golden Pudel Club, Geld bewilligt, ein weiterer Bescheid stand noch aus (21/20114)
+**Was der Senat inhaltlich antwortet:** Acht Antworten vollständig als PDF ausgewertet, jede Forderung einzeln (Liste in [testset-behoerdenantworten.md](testset-behoerdenantworten.md), Runde 3). Ergebnis: 5 zugestimmt, 2 teilweise zugestimmt, 1 offen gelassen, keine abgelehnt. 3 der 8 sind strittig. Die acht sind über die Suche gefunden, also kein Querschnitt.
 
-Das reicht nicht, um die vier Antwort-Anzeigen (zugestimmt, teilweise, offen gelassen, abgelehnt) auf den Senat zu übertragen. Bis dahin: nur „Der Senat hat geantwortet“ mit Datum und Quelle.
+**Was daraus folgt:**
+- Die vier Antwort-Anzeigen lassen sich auch auf den Senat anwenden. Darunter muss immer ein Satz stehen, was genau zugesagt ist.
+- „Zugestimmt“ heißt nicht „fertig“. Beim KL!CK Kindermuseum ist das Geld da, gebaut sein soll es bis Januar 2027.
+- Entscheidet der Bund, muss das dabeistehen. Bei der Steuererklärung unterstützt der Senat das Anliegen, ein Bundesgesetz gab es zum Zeitpunkt der Antwort nicht.
+- Bei 2 der 8 Antworten ist das Schreiben des Senats nur ein eingescanntes Bild (22/13930, 22/9322). Ohne Texterkennung liest die App dort nichts und darf auch nichts anzeigen.
+- Von 7 Antworten mit Frist kamen 2 pünktlich. Die anderen kamen zwischen drei Wochen und gut zwei Jahren zu spät.
 
 **Warum spätere Meldungen wichtig sind:** Katzenschutz. Ersuchen im August 2021, Prüfbericht mit Vor- und Nachteilen (22/9322), im Januar 2025 kündigte der Senat die Verordnung ab 2026 an.
 
@@ -149,7 +152,7 @@ Das reicht nicht, um die vier Antwort-Anzeigen (zugestimmt, teilweise, offen gel
 ## 7. Was noch nicht geht
 - **Endergebnis fehlt oft:** Nur bei 4 der 57 Seiten stand das Ergebnis der letzten Abstimmung. Manche Sitzungen waren erst eine Woche her, aber auch Vorgänge vom September und Oktober hatten teils keins. Dann zeigt die App „Ergebnis noch nicht bekannt“.
 - **Automatik ungetestet:** Eingeordnet habe ich selbst, nach Auszügen der Seiten. Ob die App das zuverlässig allein schafft, ist offen. Eine zweite Person hat nicht geprüft.
-- **Antworten des Senats:** Keine einzige ganz gelesen, weil die Seite der Bürgerschaft die Dokumente nicht ausliefert. Nur sechs Auszüge aus der Suche.
+- **Antworten des Senats:** Acht vollständig ausgewertet, keine davon eine Ablehnung. Wie gut „abgelehnt“ beim Senat passt, ist also nicht geprüft. Aus der Arbeitsumgebung von Claude lässt sich die Parlamentsdatenbank nicht öffnen, weitere Antworten müssen als PDF kommen.
 - **Gesetzestext:** Der vollständige Wortlaut, den ich lesen konnte, ist eine ältere Fassung. Die Grundregeln bestätigt eine neuere Broschüre der Landeszentrale. 2026 änderte sich die Wahl der Bezirksamtsleitungen. Eine größere Reform der Bezirke wird vorbereitet, die Zuständigkeiten können sich also ändern.
 
 ## Quellen

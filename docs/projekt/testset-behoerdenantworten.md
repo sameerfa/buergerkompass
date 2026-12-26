@@ -1,8 +1,11 @@
-# Testset: 100 Behördenantworten (Stand 24.12.2026)
+# Testset: 100 Behördenantworten und 8 Antworten des Senats (Stand 26.12.2026)
 
 **Status: Empfehlung, noch nicht entschieden und nicht gebaut.** Eingeordnet von Claude anhand von Auszügen der Seiten auf bv-hh.de, nicht von der App und nicht von einer zweiten Person geprüft. Zahl in Klammern = Nummer am Ende der bv-hh.de-Adresse. * = strittig.
 
-## Empfehlung: fünf Ergebnisse
+## Neuerer Vorschlag: vier Anzeigen
+Seit dem 24.12. ist der Vorschlag kürzer, weil sich „umgesetzt“ kaum belegen lässt: **zugestimmt** (Umgesetzt und Zugesagt zusammen, 16), **teilweise zugestimmt** (21), **offen gelassen** (26), **abgelehnt** (23). Noch nicht freigegeben. Die Tabelle darunter ist die ältere Fassung mit fünf Ergebnissen.
+
+## Empfehlung vom 24.12.: fünf Ergebnisse
 | Anzeige | Bedeutung | Fälle |
 |---|---|---|
 | Umgesetzt | Alles Geforderte ist erledigt | 8 |
@@ -61,7 +64,26 @@ Keine Ergebnis-Anzeige: reine Auskünfte (11, gehören zum Seitentyp „Frage & 
 
 Nicht lesbar wegen Abrufgrenze und durch Fahrradstraßen Eimsbüttel ersetzt: Bewohnerparkgebiet Osterstraße (238427).
 
+## Runde 3: 8 Antworten des Senats
+Vollständig als PDF ausgewertet, mit den vier Anzeigen. Über die Suche gefunden, kein Querschnitt. * = strittig.
+
+| Drucksache | Verlangt | Antwort | Anzeige | Frist, Antwort |
+|---|---|---|---|---|
+| 22/16019 KL!CK Kindermuseum | Bis zu 1,15 Mio. Euro für die Sanierung | Geld 2020 bereitgestellt, Bau soll bis Januar 2027 fertig sein | zugestimmt | keine, 29.7.2024 |
+| 23/1095 Einbürgerungslotsen und Sprachbrücke (nur Punkte U und V) | Mehr Geld, Projekt fortführen | Beides bis Ende 2026 gesichert | zugestimmt | 30.6.2025 (Punkt V), 23.7.2025 |
+| 21/20114 Golden Pudel Club | Unterstützen, bis zu 200.000 Euro, Räume dauerhaft öffentlich | Geld bewilligt, Räume seit August 2019 geöffnet | zugestimmt | 31.12.2017, 3.2.2020 |
+| 22/12675 Jugendarbeit in den Bezirken | 600.000 Euro für 2021, 300.000 Euro für 2022 | Wie verlangt bereitgestellt | zugestimmt | 30.6.2022, 15.8.2023 |
+| 23/2523 Steuererklärung* | Hessischen Versuch auswerten, beim Bund für einfacheres Steuerrecht einsetzen | Ausgewertet, will sich weiter einsetzen, noch kein Bundesgesetz | zugestimmt | 31.12.2025, 17.12.2025 |
+| 22/13930 Personalausweise für Obdachlose* | Dauerhaft kostenlos | Für 2023 und 2024 bezahlt, danach nicht entschieden | teilweise zugestimmt | 30.12.2023, 18.12.2023 |
+| 23/3039 Schwangerschaftsabbrüche* | Beim Bund einsetzen, bessere Ausbildung, vier Prüfungen | Setzt sich weiter ein, hält Ausbildung und Beratung für ausreichend | teilweise zugestimmt | 31.12.2025, 22.1.2026 |
+| 22/9322 Katzenschutzverordnung | Verordnung prüfen | „Denkbar“, aber schwer zu kontrollieren und nicht ohne Zusatzkosten, keine Entscheidung | offen gelassen | 31.3.2022, 29.8.2022 |
+
+**Warum strittig:** Steuererklärung könnte „offen gelassen“ sein, weil der Senat sich nach eigenen Worten schon vorher einsetzte (Regel 3). Bei den Personalausweisen war „dauerhaft“ der Kern, also ginge auch „offen gelassen“. Bei den Schwangerschaftsabbrüchen sind die meisten Punkte Prüfaufträge ohne neues Ergebnis.
+
+**Nicht geprüft:** Eine zweite Person hat nicht gegengelesen. Bei 22/12675 sagt der Bericht zu den Sporthallen (Punkt 4.1) nichts Eindeutiges, der Kern ist aber erfüllt.
+
 ## Was beim Bauen wichtig ist
+- Manche Antworten des Senats sind eingescannte Bilder (hier 2 von 8) und brauchen Texterkennung.
 - Oft steht die Forderung nicht im Wortlaut auf der Seite, vor allem in Altona. Die App braucht den verlinkten Antrag oder Beschluss dazu.
 - Schnelles Lesen täuscht: Hohenzollernring und Sievekingsallee galten zuerst als abgelehnt, Heidefriedhof als umgesetzt. Einzeln geprüft sind alle drei „Teilweise“.
 - Ob die App das automatisch richtig einordnet, ist nicht getestet.
