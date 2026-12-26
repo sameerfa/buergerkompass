@@ -4,6 +4,14 @@ Every change reaches real users on merge, so these rules are what keeps main dep
 to everyone who works on this repo, by hand or through Claude. Follow them without being asked.
 When you add a rule here, keep it generic: name roles (the repo owner), never people.
 
+## Project documents
+
+- Decisions, concepts, research and test sets live in `docs/projekt/` (index: `docs/projekt/README.md`), so the
+  whole team sees them. Read the ones that touch your change first.
+- Put new project documents there through a PR and add them to the index. Don't leave them only in a Claude
+  project or chat. If a document is in both places, the one in this repo counts.
+- Never commit passwords, keys, access data or private contact details.
+
 ## Before you push
 
 - Run `pnpm verify` (typecheck, lint, tests, build). Push only when it passes. If it fails, fix it;
