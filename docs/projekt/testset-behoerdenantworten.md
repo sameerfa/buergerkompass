@@ -16,7 +16,7 @@ Seit dem 24.12. ist der Vorschlag kürzer, weil sich „umgesetzt“ kaum belege
 
 Keine Ergebnis-Anzeige: reine Auskünfte (11, gehören zum Seitentyp „Frage & Antwort“) und nicht lesbare Antworten oder unbekannte Forderungen (3, nur Link). Strittig: 16 von 100.
 
-„Abgelehnt“ muss oben auf der Seite „Behörde lehnt ab“ heißen, damit es nicht mit einer Ablehnung durch die Bezirksversammlung verwechselt wird.
+Bei „abgelehnt“ steht immer dabei, wer abgelehnt hat (z. B. „Sozialbehörde hat abgelehnt“), damit es nicht mit einer Ablehnung durch die Bezirksversammlung verwechselt wird.
 
 ## Regeln
 1. Jede Forderung einzeln prüfen, dann die Anzeige wählen. Beim Prüfauftrag zählt das Ergebnis, nicht dass geprüft wurde.
