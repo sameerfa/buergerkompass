@@ -3,8 +3,12 @@ import type { ListItem } from "@workspace/shared-kernel"
 
 /** Whole days until the last day (0 = today); null without an end, or when that day is over. */
 export function daysLeft(item: ListItem, today: string): number | null {
-  if (!item.date) return null
-  const n = Math.round((Date.parse(`${item.date.slice(0, 10)}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000)
+  return item.date ? daysUntil(item.date, today) : null
+}
+
+/** Whole days from one ISO day to another; null when it is over. */
+export function daysUntil(day: string, from: string): number | null {
+  const n = Math.round((Date.parse(`${day.slice(0, 10)}T12:00:00Z`) - Date.parse(`${from.slice(0, 10)}T12:00:00Z`)) / 86_400_000)
   return n < 0 ? null : n
 }
 

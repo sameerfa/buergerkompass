@@ -1,7 +1,6 @@
 import { desc, inArray, sql } from "drizzle-orm"
 import { db } from "@workspace/db"
-import {
-  bezirkSlug,
+import { COUNCIL_PAGES, bezirkSlug,
   formatDate,
   NEAR_RADIUS_M,
   same,
@@ -275,15 +274,6 @@ export async function hearingsFor(opts: { lat: number; lon: number; bezirk: stri
 }
 
 /** Bezirksversammlung pages (checked on hamburg.de, Nov 2026). */
-const BV_PAGES: Record<string, string> = {
-  "Hamburg-Mitte": "https://www.hamburg.de/politik-und-verwaltung/bezirke/mitte/bezirksversammlung",
-  Altona: "https://www.hamburg.de/politik-und-verwaltung/bezirke/altona/bezirksversammlung",
-  Eimsbüttel: "https://www.hamburg.de/politik-und-verwaltung/bezirke/bezirksamt-eimsbuettel/bezirksversammlung",
-  "Hamburg-Nord": "https://www.hamburg.de/politik-und-verwaltung/bezirke/hamburg-nord/bezirksversammlung",
-  Wandsbek: "https://www.hamburg.de/politik-und-verwaltung/bezirke/wandsbek/bezirksversammlung-wandsbek",
-  Bergedorf: "https://www.hamburg.de/politik-und-verwaltung/bezirke/bergedorf/bezirksversammlung",
-  Harburg: "https://www.hamburg.de/politik-und-verwaltung/bezirke/harburg/bezirksversammlung",
-}
 
 type VolkRow = typeof volk.$inferSelect
 
@@ -425,13 +415,13 @@ export async function volkFor(now = new Date()): Promise<{ live: ListItem[]; oth
 
 /** "Wohin mit meinem Anliegen?" for your Bezirk (guide.ts). */
 export function guide(bezirk: string): ListItem[] {
-  return guideFor(bezirk, BV_PAGES[bezirk], `https://bv-hh.de/${bezirkSlug(bezirk)}/calendar`)
+  return guideFor(bezirk, COUNCIL_PAGES[bezirk], `https://bv-hh.de/${bezirkSlug(bezirk)}/calendar`)
 }
 
 /** Ways to have a say without an online survey. Editorial, reviewed content (no AI). */
 export function channelsFor(bezirk: string, stadtteil: string | null): ListItem[] {
   const bv = `Bezirksversammlung ${bezirk}`
-  const page = BV_PAGES[bezirk]
+  const page = COUNCIL_PAGES[bezirk]
   const calendar = `https://bv-hh.de/${bezirkSlug(bezirk)}/calendar`
   const mitte = bezirk === "Hamburg-Mitte"
   const out: ListItem[] = []
