@@ -1,9 +1,9 @@
 # Testset: 100 Behördenantworten und 8 Antworten des Senats (Stand 26.12.2026)
 
-**Status: Empfehlung, noch nicht entschieden und nicht gebaut.** Eingeordnet von Claude anhand von Auszügen der Seiten auf bv-hh.de, nicht von der App und nicht von einer zweiten Person geprüft. Zahl in Klammern = Nummer am Ende der bv-hh.de-Adresse. * = strittig.
+**Status: Vier Anzeigen entschieden, nicht gebaut.** Eingeordnet von Claude anhand von Auszügen der Seiten auf bv-hh.de, nicht von der App und nicht von einer zweiten Person geprüft. Zahl in Klammern = Nummer am Ende der bv-hh.de-Adresse. * = strittig.
 
-## Neuerer Vorschlag: vier Anzeigen
-Seit dem 24.12. ist der Vorschlag kürzer, weil sich „umgesetzt“ kaum belegen lässt: **zugestimmt** (Umgesetzt und Zugesagt zusammen, 16), **teilweise zugestimmt** (21), **offen gelassen** (26), **abgelehnt** (23). Noch nicht freigegeben. Die Tabelle darunter ist die ältere Fassung mit fünf Ergebnissen.
+## Entschieden am 26.12.2026: vier Anzeigen
+Seit dem 24.12. ist der Vorschlag kürzer, weil sich „umgesetzt“ kaum belegen lässt: **zugestimmt** (Umgesetzt und Zugesagt zusammen, 16), **teilweise zugestimmt** (21), **offen gelassen** (26), **abgelehnt** (23). Wo sie stehen, regelt [wer-entscheidet-was.md](wer-entscheidet-was.md), Abschnitt 4. Noch nicht gebaut. Die Tabelle darunter ist die ältere Fassung mit fünf Ergebnissen.
 
 ## Empfehlung vom 24.12.: fünf Ergebnisse
 | Anzeige | Bedeutung | Fälle |

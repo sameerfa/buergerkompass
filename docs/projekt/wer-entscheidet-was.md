@@ -1,6 +1,6 @@
 # Wer entscheidet was in Hamburg, und wie die App es zeigt
 
-Stand: 26.12.2026. **Vorschlag, nicht freigegeben und nicht gebaut.** Freigegeben sind nur die beiden Kennzeichen „Bezirk …“ (mit dem jeweiligen Namen) und „Stadt Hamburg“.
+Stand: 26.12.2026. **Vorschlag, nicht gebaut.** Freigegeben sind die Kennzeichen „Bezirk …“ (mit dem jeweiligen Namen) und „Stadt Hamburg“ sowie die Regel für Antworten in Abschnitt 4, Schritt 4. Der Rest ist nicht freigegeben.
 
 ## Kurz gesagt
 Ein Beschluss des Bezirks kann eine eigene Entscheidung, ein Auftrag an das Bezirksamt oder nur eine Bitte an die Stadt sein. Bei der Bürgerschaft ist es ähnlich: Gesetze und Geld entscheidet sie selbst, mit einem Ersuchen bittet sie den Senat. Das muss an jedem Beschluss stehen, sonst versteht man den Status falsch. An echten Punkten der Bürgerschaft geprüft (Abschnitt 6b): Die Einteilung trägt, drei Formulierungen mussten sich ändern.
@@ -67,11 +67,21 @@ Nicht zeigen: Besetzung von Ausschüssen, Wahlen in Gremien, reine EU-Prüfberic
 | Wird angehört | „Die Stadt entscheidet. Der Bezirk sagt vorher seine Meinung.“ | die Stadt entschieden hat |
 | Unklar | kein Satz | |
 
-**Schritt 4: Wo steht es?** Sechs Wörter genügen: **Eingereicht, In Beratung, Beschlossen, Abgelehnt, Zurückgezogen, Beantwortet.** „Beantwortet“ gilt erst, wenn alle Punkte beantwortet sind. Vorher heißt es „Zu einem Teil beantwortet“, bei jährlichen Berichten „Bericht für 2025 liegt vor“. Bei „Beschlossen“ steht immer dabei, was es bewirkt, z. B. „Beschlossen als Bitte an die Verkehrsbehörde“. „Umgesetzt“ gibt es nicht als Status, weil es kaum jemand meldet. Spätere Meldungen kommen mit Datum und Quelle dazu.
+**Schritt 4: Wo steht es?** Es gilt der Aufbau der Detailseite aus PR #95: oben der Stand, darunter „Wo steht es?“ mit den festen Schritten.
+
+**Regel für Antworten (freigegeben am 26.12.2026, nicht gebaut):** Ein Beschluss und eine Antwort gehören nicht immer eins zu eins zusammen. Deshalb:
+- **Oben bleibt „Beschlossen“ stehen**, auch wenn eine Antwort da ist.
+- **Die Antwort steht im Schritt „Rückmeldung“:** wer geantwortet hat und was, z. B. „Senat hat zugestimmt“, „… teilweise zugestimmt“, „… es offen gelassen“, „… abgelehnt“. Was genau zugesagt ist, steht im Satz, den es dort schon gibt. Kein eigener Kasten.
+- **Mehrere Antworten:** Jede steht einzeln, mit Datum und dem Punkt, um den es geht. Kein Gesamturteil daraus.
+- **Noch keine Antwort:** Es wird keine behauptet.
+- **Gesetz oder Haushalt:** Der Schritt entfällt, weil die Bürgerschaft selbst entscheidet.
+- **„Umgesetzt“** nur, wenn eine Quelle es belegt.
+
+Noch nicht angepasst: Der Redaktionsleitfaden sieht nach einer Ablehnung „Nicht umgesetzt“ vor.
 
 Zwei seltene Hinweise über dem Status: „Das Bezirksamt hat Einspruch eingelegt“ und „Der Senat hat übernommen“.
 
-Was die Antwort inhaltlich sagt (zugestimmt, teilweise, offen gelassen, abgelehnt), bleibt der eigene, noch offene Vorschlag aus [testset-behoerdenantworten.md](testset-behoerdenantworten.md).
+Was die Antwort inhaltlich sagt (zugestimmt, teilweise, offen gelassen, abgelehnt), folgt den Regeln aus [testset-behoerdenantworten.md](testset-behoerdenantworten.md).
 
 ## 5. Regeln für die Einordnung
 1. Maßgeblich ist, **an wen sich die Forderung richtet**, nicht das Thema. Beispiel: Bei Tempo-30-Zonen nennen zwei Behördenantworten aus 2020 verschiedene Zuständige.
@@ -143,7 +153,7 @@ Alle 226 Papiere aus drei Sitzungen (16.9., 11.11., 25.11.2026), eingelesen mit 
 - Bei 2 der 8 Antworten ist das Schreiben des Senats nur ein eingescanntes Bild (22/13930, 22/9322). Ohne Texterkennung liest die App dort nichts und darf auch nichts anzeigen.
 - Von 7 Antworten mit Frist kamen 2 pünktlich. Die anderen kamen zwischen drei Wochen und gut zwei Jahren zu spät.
 
-**Warum spätere Meldungen wichtig sind:** Katzenschutz. Ersuchen im August 2021, Prüfbericht mit Vor- und Nachteilen (22/9322), am 7.1.2025 erließ der Senat die Verordnung, seit 1.1.2026 gilt sie. Die Antwort allein („offen gelassen“) wäre heute also irreführend. Gibt es eine spätere Meldung, steht sie über der Antwort. Quelle: https://www.hamburg.de/politik-und-verwaltung/behoerden/bjv/aktuelles/2025-01-07-bjv-senat-erlaesst-katzenschutzverordnung-1006462
+**Warum spätere Meldungen wichtig sind:** Katzenschutz. Ersuchen im August 2021, Prüfbericht mit Vor- und Nachteilen (22/9322), am 7.1.2025 erließ der Senat die Verordnung, seit 1.1.2026 gilt sie. Die Antwort allein („offen gelassen“) wäre heute also irreführend. Eine spätere Meldung kommt mit Datum und Quelle dazu, hier als „Umgesetzt“. Quelle: https://www.hamburg.de/politik-und-verwaltung/behoerden/bjv/aktuelles/2025-01-07-bjv-senat-erlaesst-katzenschutzverordnung-1006462
 
 **Zwei Fehler in der App von heute, im Code nachgesehen:**
 1. Nach jedem angenommenen Papier zeigt der Verlauf „Umsetzung durch den Senat“ mit dem Hinweis, dass er berichtet. Bei Gesetzen und Haushalt stimmt das so nicht.
