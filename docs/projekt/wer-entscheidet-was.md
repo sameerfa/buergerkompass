@@ -143,7 +143,7 @@ Alle 226 Papiere aus drei Sitzungen (16.9., 11.11., 25.11.2026), eingelesen mit 
 - Bei 2 der 8 Antworten ist das Schreiben des Senats nur ein eingescanntes Bild (22/13930, 22/9322). Ohne Texterkennung liest die App dort nichts und darf auch nichts anzeigen.
 - Von 7 Antworten mit Frist kamen 2 pünktlich. Die anderen kamen zwischen drei Wochen und gut zwei Jahren zu spät.
 
-**Warum spätere Meldungen wichtig sind:** Katzenschutz. Ersuchen im August 2021, Prüfbericht mit Vor- und Nachteilen (22/9322), im Januar 2025 kündigte der Senat die Verordnung ab 2026 an.
+**Warum spätere Meldungen wichtig sind:** Katzenschutz. Ersuchen im August 2021, Prüfbericht mit Vor- und Nachteilen (22/9322), am 7.1.2025 erließ der Senat die Verordnung, seit 1.1.2026 gilt sie. Die Antwort allein („offen gelassen“) wäre heute also irreführend. Gibt es eine spätere Meldung, steht sie über der Antwort. Quelle: https://www.hamburg.de/politik-und-verwaltung/behoerden/bjv/aktuelles/2025-01-07-bjv-senat-erlaesst-katzenschutzverordnung-1006462
 
 **Zwei Fehler in der App von heute, im Code nachgesehen:**
 1. Nach jedem angenommenen Papier zeigt der Verlauf „Umsetzung durch den Senat“ mit dem Hinweis, dass er berichtet. Bei Gesetzen und Haushalt stimmt das so nicht.
