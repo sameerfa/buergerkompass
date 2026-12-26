@@ -14,8 +14,8 @@ Gemeinsame Ablage für alles, was kein Code ist: Entscheidungen, Konzepte, Reche
 | [redaktionsleitfaden.md](redaktionsleitfaden.md) | Regeln für alle Texte und Seitentypen | gilt, teils noch nicht gebaut |
 | [fokus-feedback-dez-2026.md](fokus-feedback-dez-2026.md) | Kern der App, Design-Entscheidungen, Tagesquiz | gilt; wo der Redaktionsleitfaden neuer ist, gilt er |
 | [prozess-stand-themen.md](prozess-stand-themen.md) | Wie die App den Stand eines Vorgangs zeigt | teils überholt durch den Redaktionsleitfaden (23.12.) |
-| [wer-entscheidet-was.md](wer-entscheidet-was.md) | Zuständigkeiten in Hamburg und ihre Anzeige | Vorschlag |
-| [testset-behoerdenantworten.md](testset-behoerdenantworten.md) | 100 eingeordnete Behördenantworten | Vorschlag |
+| [wer-entscheidet-was.md](wer-entscheidet-was.md) | Zuständigkeiten in Hamburg und ihre Anzeige | Regel für Antworten entschieden, Rest Vorschlag |
+| [testset-behoerdenantworten.md](testset-behoerdenantworten.md) | 100 eingeordnete Behördenantworten, 8 Antworten des Senats | vier Anzeigen entschieden, nicht gebaut |
 | [beteiligungswege-missbrauchsschutz.md](beteiligungswege-missbrauchsschutz.md) | Echte Beteiligungswege, Regeln gegen Manipulation | Leitlinie, Stand Oktober |
 
 ## Strategie
