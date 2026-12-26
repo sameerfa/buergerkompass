@@ -134,7 +134,7 @@ Alle 226 Papiere aus drei Sitzungen (16.9., 11.11., 25.11.2026), eingelesen mit 
 - 4 beantworten nur einen einzelnen Punkt, 2 sind Jahresberichte. „Beantwortet“ wäre dort falsch.
 - 5 gingen danach noch in einen Ausschuss.
 
-**Was der Senat inhaltlich antwortet:** Acht Antworten vollständig als PDF ausgewertet, jede Forderung einzeln (Liste in [testset-behoerdenantworten.md](testset-behoerdenantworten.md), Runde 3). Ergebnis: 5 zugestimmt, 2 teilweise zugestimmt, 1 offen gelassen, keine abgelehnt. 3 der 8 sind strittig. Die acht sind über die Suche gefunden, also kein Querschnitt.
+**Was der Senat inhaltlich antwortet:** Acht Antworten als PDF ausgewertet, jede Forderung einzeln (Liste in [testset-behoerdenantworten.md](testset-behoerdenantworten.md), Runde 3). Ergebnis: 5 zugestimmt, 2 teilweise zugestimmt, 1 offen gelassen, keine abgelehnt. 3 der 8 sind strittig. Die acht sind über die Suche gefunden, also kein Querschnitt.
 
 **Was daraus folgt:**
 - Die vier Antwort-Anzeigen lassen sich auch auf den Senat anwenden. Darunter muss immer ein Satz stehen, was genau zugesagt ist.
@@ -152,7 +152,7 @@ Alle 226 Papiere aus drei Sitzungen (16.9., 11.11., 25.11.2026), eingelesen mit 
 ## 7. Was noch nicht geht
 - **Endergebnis fehlt oft:** Nur bei 4 der 57 Seiten stand das Ergebnis der letzten Abstimmung. Manche Sitzungen waren erst eine Woche her, aber auch Vorgänge vom September und Oktober hatten teils keins. Dann zeigt die App „Ergebnis noch nicht bekannt“.
 - **Automatik ungetestet:** Eingeordnet habe ich selbst, nach Auszügen der Seiten. Ob die App das zuverlässig allein schafft, ist offen. Eine zweite Person hat nicht geprüft.
-- **Antworten des Senats:** Acht vollständig ausgewertet, keine davon eine Ablehnung. Wie gut „abgelehnt“ beim Senat passt, ist also nicht geprüft. Aus der Arbeitsumgebung von Claude lässt sich die Parlamentsdatenbank nicht öffnen, weitere Antworten müssen als PDF kommen.
+- **Antworten des Senats:** Acht ausgewertet, keine davon eine Ablehnung. Wie gut „abgelehnt“ beim Senat passt, ist also nicht geprüft. Aus der Arbeitsumgebung von Claude lässt sich die Parlamentsdatenbank nicht öffnen, weitere Antworten müssen als PDF kommen.
 - **Gesetzestext:** Der vollständige Wortlaut, den ich lesen konnte, ist eine ältere Fassung. Die Grundregeln bestätigt eine neuere Broschüre der Landeszentrale. 2026 änderte sich die Wahl der Bezirksamtsleitungen. Eine größere Reform der Bezirke wird vorbereitet, die Zuständigkeiten können sich also ändern.
 
 ## Quellen

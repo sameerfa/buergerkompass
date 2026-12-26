@@ -65,14 +65,14 @@ Keine Ergebnis-Anzeige: reine Auskünfte (11, gehören zum Seitentyp „Frage & 
 Nicht lesbar wegen Abrufgrenze und durch Fahrradstraßen Eimsbüttel ersetzt: Bewohnerparkgebiet Osterstraße (238427).
 
 ## Runde 3: 8 Antworten des Senats
-Vollständig als PDF ausgewertet, mit den vier Anzeigen. Über die Suche gefunden, kein Querschnitt. * = strittig.
+Als PDF ausgewertet, mit den vier Anzeigen. Vollständig gelesen, bei 22/12675 ohne die Angebotslisten im Anhang. Über die Suche gefunden, kein Querschnitt. * = strittig.
 
 | Drucksache | Verlangt | Antwort | Anzeige | Frist, Antwort |
 |---|---|---|---|---|
 | 22/16019 KL!CK Kindermuseum | Bis zu 1,15 Mio. Euro für die Sanierung | Geld 2020 bereitgestellt, Bau soll bis Januar 2027 fertig sein | zugestimmt | keine, 29.7.2024 |
 | 23/1095 Einbürgerungslotsen und Sprachbrücke (nur Punkte U und V) | Mehr Geld, Projekt fortführen | Beides bis Ende 2026 gesichert | zugestimmt | 30.6.2025 (Punkt V), 23.7.2025 |
 | 21/20114 Golden Pudel Club | Unterstützen, bis zu 200.000 Euro, Räume dauerhaft öffentlich | Geld bewilligt, Räume seit August 2019 geöffnet | zugestimmt | 31.12.2017, 3.2.2020 |
-| 22/12675 Jugendarbeit in den Bezirken | 600.000 Euro für 2021, 300.000 Euro für 2022 | Wie verlangt bereitgestellt | zugestimmt | 30.6.2022, 15.8.2023 |
+| 22/12675 Jugendarbeit in den Bezirken | 600.000 Euro für 2021, 300.000 Euro für 2022 | Wie verlangt bereitgestellt, 2022 nur etwa zur Hälfte abgerufen | zugestimmt | 30.6.2022, 15.8.2023 |
 | 23/2523 Steuererklärung* | Hessischen Versuch auswerten, beim Bund für einfacheres Steuerrecht einsetzen | Ausgewertet, will sich weiter einsetzen, noch kein Bundesgesetz | zugestimmt | 31.12.2025, 17.12.2025 |
 | 22/13930 Personalausweise für Obdachlose* | Dauerhaft kostenlos | Für 2023 und 2024 bezahlt, danach nicht entschieden | teilweise zugestimmt | 30.12.2023, 18.12.2023 |
 | 23/3039 Schwangerschaftsabbrüche* | Beim Bund einsetzen, bessere Ausbildung, vier Prüfungen | Setzt sich weiter ein, hält Ausbildung und Beratung für ausreichend | teilweise zugestimmt | 31.12.2025, 22.1.2026 |
