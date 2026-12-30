@@ -2,11 +2,10 @@
 # only if that passes does the deploy job run. main also requires `checks` to merge.
 #
 # All Vercel deployments go through this workflow. Vercel's own Git
-# auto-deploy is off (apps/web/vercel.json: git.deploymentEnabled = false),
-# because Vercel Hobby blocks pushes and merges by anyone but the account
-# owner (sameerfa). This job asks the Vercel API to deploy the commit with
-# the owner's token instead, so every collaborator's change ships.
-# Vercel still runs the build; this job starts it and waits, so it is red when that build fails.
+# auto-deploy is off (apps/web/vercel.json: git.deploymentEnabled = false), and the
+# project needs no link to GitHub: this job uploads the commit with a token, so every
+# collaborator's change ships. Vercel runs the build, so database access and other
+# secrets stay there. This job waits for it and is red when that build fails.
 #   push to main -> production
 #   pull request -> preview, link posted on the PR
 #
@@ -29,7 +28,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERCEL_TEAM_ID: team_xNuQX8R5PvDFR6Tz1J5gljyN
+  VERCEL_TEAM_ID: team_qlkiTYWk9IJzPlZ2ENl6qqqf
   VERCEL_PROJECT_ID: prj_7u8TqNBWrmZRXDuVfArBp4T1EggO
 
 jobs:
@@ -79,47 +78,28 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
+      # Installed before the checkout, so no file in the repo can influence which program gets the token.
+      - run: npm install --global vercel@69.11.1
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - name: Trigger Vercel deployment
         id: deploy
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          GIT_REF: ${{ github.event_name == 'push' && github.ref_name || github.event.pull_request.head.ref }}
-          GIT_SHA: ${{ github.event_name == 'push' && github.sha || github.event.pull_request.head.sha }}
-          TARGET: ${{ github.event_name == 'push' && 'production' || '' }}
+          VERCEL_ORG_ID: ${{ env.VERCEL_TEAM_ID }}
+          GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          TARGET: ${{ github.event_name == 'push' && 'production' || 'preview' }}
         run: |
           if [ -z "$VERCEL_TOKEN" ]; then
             echo "::error::Repo secret VERCEL_TOKEN is missing (Settings → Secrets and variables → Actions)."
             exit 1
           fi
-
-          body=$(jq -n \
-            --arg project "$VERCEL_PROJECT_ID" \
-            --arg ref "$GIT_REF" \
-            --arg sha "$GIT_SHA" \
-            --arg target "$TARGET" \
-            '{name: "burgerkompass", project: $project,
-              gitSource: {type: "github", org: "sameerfa", repo: "burgerkompass", ref: $ref, sha: $sha}}
-             + (if $target == "" then {} else {target: $target} end)')
-
-          res=$(curl -sS -w '\n%{http_code}' -X POST \
-            "https://api.vercel.com/v13/deployments?teamId=${VERCEL_TEAM_ID}&forceNew=1" \
-            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
-            -H "Content-Type: application/json" \
-            -d "$body")
-          code=$(echo "$res" | tail -n1)
-          json=$(echo "$res" | sed '$d')
-
-          if [ "$code" -ge 300 ]; then
-            echo "::error::Vercel API returned $code: $(echo "$json" | jq -c '.error // .')"
-            exit 1
-          fi
-
-          url="https://$(echo "$json" | jq -r .url)"
-          inspector=$(echo "$json" | jq -r '.inspectorUrl // empty')
+          url=$(vercel deploy --target="$TARGET" --force --no-wait --yes --token "$VERCEL_TOKEN")
           echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "id=$(echo "$json" | jq -r .id)" >> "$GITHUB_OUTPUT"
-          echo "Deploying ${TARGET:-preview} for $GIT_REF@${GIT_SHA:0:7}: $url" | tee -a "$GITHUB_STEP_SUMMARY"
-          [ -n "$inspector" ] && echo "Build logs: $inspector" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "id=${url#https://}" >> "$GITHUB_OUTPUT"
+          echo "Deploying $TARGET for ${GIT_SHA:0:7}: $url" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The call above only starts the build. Green here means it finished, and for main that the domain points to it.
       - name: Wait until Vercel is done
