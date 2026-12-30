@@ -332,7 +332,7 @@ Petitum (what was voted on): ${input.petitum.slice(0, 3000)}`
 export { checkMatter, type MatterField, type MatterTexts } from "./checks"
 
 /** Bump when the matter prompt or checks change: older drafts are redone, newest matters first. */
-export const MATTER_DRAFT_VERSION = 8
+export const MATTER_DRAFT_VERSION = 9
 
 export type MatterPaper = {
   number: string | null
@@ -371,7 +371,7 @@ const MATTER_RULES = `Rules (from the editorial guide, apply to every field):
 7. Nothing twice: no party and no date in title, about or forYou (the app shows them elsewhere).
 8. Who decides, precisely. Name the body exactly as the paper does, in plain words: "die Straßenverkehrsbehörde der Polizei" (in Hamburg the traffic authority is part of the police; only it can order Tempo 30, crossings or no-stopping zones), "das Bezirksamt", "die Behörde für Verkehr". Never just "die Stadt".
 9. Report an authority's answer as it is worded. "hält für nicht nötig", "sieht keine Voraussetzung", "will prüfen", "stellt in Aussicht". Write "lehnt ab" or "abgelehnt" only if the paper says so. Nothing is ever "verboten" unless the paper says so.
-10. "Hauptausschuss" decides for the district council between its sessions: write "die Bezirksversammlung" or "der Bezirk". "Regionalausschuss"/"Ausschuss" may stay as "der Ausschuss". A committee decision on a motion addressed to that committee ("Der Ausschuss … möge beschließen") is final.
+10. "Hauptausschuss" decides for the district council between its sessions: write "die Bezirksversammlung" or "der Bezirk". "Regionalausschuss"/"Ausschuss" may stay as "der Ausschuss". A committee's vote is final only if its paper asks nobody else to vote. "Der Hauptausschuss folgt der Beschlussempfehlung" or "Die Bezirksversammlung schließt sich … an" at the end of a paper is a request: that vote is still to come. Until the council has voted, the badge names the committee ("Ausschuss empfiehlt …", "Ausschuss stimmt für …"), never a bare "beschlossen".
 11. When the NEWEST paper is an authority's answer (Stellungnahme, Antwort, Mitteilung), "badge", "forYou" and "next" describe what follows from THAT answer, not the original wish. If the authority sees no need or no basis, forYou is "Vorerst ändert sich nichts." (plus what already applies there, if the answer says so); never describe the wished-for change as if it could still come.
 13. Title and badge are shown on top of each other. The badge says where the matter stands; the title says WHAT it is about. Never repeat the badge's words in the title. The title names the concrete thing: which committee in full ("Stadtentwicklungsausschuss", "Verkehrsausschuss"), which person (for appointments, resignations, honours: the name as the paper gives it), which street or place.
   Good: title "Jana Richter verlässt den Verkehrsausschuss", badge "Neubesetzung beantragt". Bad: title "Rückzug von Jana Richter aus dem Ausschuss", badge "Rückzug aus Ausschuss beantragt" (repeats, and which committee?).
@@ -388,7 +388,7 @@ Fields:
 - "title": max 45 characters. What changes, plus the place if the papers name a concrete one. No party, no question, no colon, no "&". "soll" only once decided.
   Good: "Holpriges Kopfsteinpflaster glätten", "Tempo 30 am Schulweg Poßmoorweg", "Zebrastreifen an der Fanny-Hensel-Schule". Bad: "Kopfstein glätten: Rad & Fuß schützen", "Volt will endlich das Pflaster loswerden".
 - "badge": max 40 characters, no full stop. Where the matter stands, in CONTENT words: what the newest paper says or what was decided, never only the procedure.
-  Good: "Behörde hält Tempo 30 für nicht nötig", "Prüfauftrag beschlossen", "Bezirk lässt Halteverbote prüfen", "Bezirksamt plant den Zebrastreifen", "Feuerwehr wird in den Ausschuss eingeladen", "Gefordert", "Frage gestellt", "Beantwortet".
+  Good: "Behörde hält Tempo 30 für nicht nötig", "Ausschuss empfiehlt Lichtprüfung", "Prüfauftrag beschlossen" (only after the council's vote), "Bezirk lässt Halteverbote prüfen", "Bezirksamt plant den Zebrastreifen", "Feuerwehr wird in den Ausschuss eingeladen", "Gefordert", "Frage gestellt", "Beantwortet".
   If an authority sees no need for what was asked, say THAT, not its technical reason: "Behörde hält Tempo 30 für nicht nötig", not "Schulweg gilt nicht als hochfrequentiert".
   Bad: "Hauptausschuss folgt der Empfehlung" (says nothing), "Stellungnahme: Polizei Hamburg", "Info an die Politik", "Polizei sieht keine hohe Frequenz" (officialese).
 - "about": max two sentences, about 200 characters. Sentence 1: what exactly, with place. Sentence 2 (optional): why, only with its origin ("laut Antrag", "laut Polizei"). No party, no date, no consequences for residents.
@@ -452,7 +452,7 @@ ${body}`
  * a failing draft gets one second try with the reasons, after which failing fields are left out
  * (if title or about fail, the whole draft is null and the paper's older texts stay).
  */
-export async function draftMatter(input: { bezirk: string | null; step?: string; result?: string; papers: MatterPaper[] }): Promise<MatterDraft | null> {
+export async function draftMatter(input: { bezirk: string | null; step?: string; result?: string; voteReported?: boolean; papers: MatterPaper[] }): Promise<MatterDraft | null> {
   if (!hasDrafts() || !input.papers.length) return null
   const prompt = matterPrompt(input)
   const ask = async (extra = "") => {
@@ -468,11 +468,11 @@ export async function draftMatter(input: { bezirk: string | null; step?: string;
   const de = (o: z.infer<typeof matterSchema>): MatterTexts => ({ title: o.title.de, badge: o.badge.de, about: o.about.de, forYou: o.forYou.de, next: o.next?.de ?? null, more: o.more?.de ?? null })
   try {
     let out = await ask()
-    let issues = checkMatter(de(out), input.step, input.bezirk)
+    let issues = checkMatter(de(out), input.step, input.bezirk, input)
     for (let attempt = 0; attempt < 2 && Object.keys(issues).length; attempt++) {
       const list = Object.entries(issues).map(([f, w]) => `- "${f}": ${w!.join("; ")}`).join("\n")
       out = await ask(`\n\nYour previous answer broke these rules. Write all fields again and fix them (count the characters):\n${list}\nPrevious answer: ${JSON.stringify(out)}`)
-      issues = checkMatter(de(out), input.step, input.bezirk)
+      issues = checkMatter(de(out), input.step, input.bezirk, input)
     }
     // Still too long: keep the first whole sentence of a text field rather than losing the draft (never a cut sentence).
     for (const f of ["about", "forYou", "next"] as const) {
@@ -482,7 +482,7 @@ export async function draftMatter(input: { bezirk: string | null; step?: string;
       const first = firstSentence
       out = { ...out, [f]: { de: first(v.de), en: first(v.en) } }
     }
-    issues = checkMatter(de(out), input.step, input.bezirk)
+    issues = checkMatter(de(out), input.step, input.bezirk, input)
     const bad = (f: MatterField) => Boolean(issues[f]?.length)
     if (bad("title") || bad("about")) return { title: null, badge: null, about: null, forYou: null, next: null, more: null, dropped: issues }
     return {

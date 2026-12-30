@@ -29,6 +29,24 @@ function words(s: string): Set<string> {
   return new Set((s.toLowerCase().match(/\p{L}{5,}/gu) ?? []).map((w) => w.slice(0, 6)))
 }
 
+/** What is known about the vote: the matter's step, the council's recorded result, and whether the newest paper itself reports the vote. */
+export type VoteState = { step?: string; result?: string; voteReported?: boolean }
+
+const OUTCOME = /(?<!\p{L})(beschlossen|beschließt|bewilligt|angenommen|zugestimmt|abgelehnt)(?!\p{L})/iu
+const PASSED = /(?<!\p{L})(beschlossen|beschließt|bewilligt|angenommen|zugestimmt)(?!\p{L})/iu
+/** "Ausschuss stimmt für …", "Von der Polizei abgelehnt": says whose decision it is, so nobody takes it for the council's. */
+const NAMES_WHO = /ausschuss|beirat|behörde|polizei|amt(?:es)?(?!\p{L})|senat|hochbahn/iu
+
+/**
+ * True when the badge claims an outcome nobody recorded: "Prüfauftrag beschlossen" while the council's vote is
+ * still to come, or "beschlossen" on a motion that was turned down.
+ */
+export function badgeOverclaims(badge: string, v: VoteState): boolean {
+  if (v.result === "rejected" || v.result === "withdrawn") return PASSED.test(badge) && !/ablehn|nicht/i.test(badge)
+  if ((v.step !== "gefordert" && v.step !== "beratung") || v.voteReported) return false
+  return OUTCOME.test(badge) && !NAMES_WHO.test(badge) && !/(?<!\p{L})soll(en)?(?!\p{L})/iu.test(badge)
+}
+
 /** The card shows badge and title on top of each other: the title must add something, not repeat it. */
 export function repeatsBadge(title: string, badge: string): boolean {
   const b = words(badge)
@@ -44,7 +62,7 @@ function sentences(s: string): number {
  * Problems per field, in German words the model can act on in its second try.
  * `step` is the matter's step: "gefordert"/"beratung" need the conditional in forYou.
  */
-export function checkMatter(t: MatterTexts, step?: string, bezirk?: string | null): Partial<Record<MatterField, string[]>> {
+export function checkMatter(t: MatterTexts, step?: string, bezirk?: string | null, vote: Omit<VoteState, "step"> = {}): Partial<Record<MatterField, string[]>> {
   const out: Partial<Record<MatterField, string[]>> = {}
   const add = (f: MatterField, why: string) => (out[f] ??= []).push(why)
   const all: [MatterField, string | null][] = [["title", t.title], ["badge", t.badge], ["about", t.about], ["forYou", t.forYou], ["next", t.next], ["more", t.more ?? null]]
@@ -76,6 +94,8 @@ export function checkMatter(t: MatterTexts, step?: string, bezirk?: string | nul
   }
   for (const [f, v] of all) if (v && /(?<!\p{L})verboten(?!\p{L})/iu.test(v)) add(f, "„verboten“ nur, wenn es so im Papier steht")
   for (const [f, v] of all) if (v && JARGON.test(v)) add(f, `Amtsdeutsch: „${v.match(JARGON)![0]}“ in einfache Worte übersetzen`)
+  if (badgeOverclaims(t.badge, { ...vote, step }))
+    add("badge", vote.result === "rejected" || vote.result === "withdrawn" ? "nicht angenommen: sag „abgelehnt“ oder „zurückgezogen“" : "die Bezirksversammlung hat noch nicht abgestimmt: sag, wer („Ausschuss empfiehlt …“)")
   if (/[.?]$/.test(t.badge)) add("badge", "Abzeichen ist kein Satz")
   for (const [f, v, max] of [["about", t.about, 240], ["forYou", t.forYou, 220], ["next", t.next, 220]] as const) {
     if (v == null) continue

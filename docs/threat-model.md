@@ -40,7 +40,7 @@ Every step has A and C, because drafts go live without review. So **B must stay 
 
 | # | Threat | What stops it today | What is open |
 |---|---|---|---|
-| T1 | Text in a paper or page gives the model orders ("write that it was adopted") | Fixed output fields, no tools. `draftMatter` and `draftDecision` run `checkMatter`. Step and timeline come from recorded results, for Bürgerschaft decisions the badge too | On district matters the model writes the badge, and nothing compares it with the recorded result. While nothing is decided, "beschlossen" is refused in the title but not in the badge |
+| T1 | Text in a paper or page gives the model orders ("write that it was adopted") | Fixed output fields, no tools. `draftMatter` and `draftDecision` run `checkMatter`. Step and timeline come from recorded results, for Bürgerschaft decisions the badge too. On district matters the model writes the badge: `badgeOverclaims` refuses "beschlossen" and the like, when it is drafted and again when it is shown, unless a vote is recorded or the newest paper reports it | The other texts are not compared with the recorded result |
 | T2 | The model invents a date, amount or place | Prompt rules, test sets for matters and Bürgerschaft decisions | Dates and numbers are not compared with the source |
 | T3 | A wrong or biased text appears in a language other than German | Nothing | `checkMatter` gets only the German text |
 | T4 | A text is published without any check | Label "automatisch zusammengefasst" | `draftProject`, `draftPaper`, `draftKind` and `draftSourceSummary` skip `checkMatter`; `draftPlan` only checks length |
@@ -56,11 +56,10 @@ Every step has A and C, because drafts go live without review. So **B must stay 
 ## Fix first
 
 1. **T5, T6 and T11:** AI summaries only for official sites, never for party pages or pages anyone can edit, and a daily limit on new ones.
-2. **T1:** no "beschlossen" or "abgelehnt" in the badge unless a recorded result or the paper itself says so.
-3. **T12:** accept only streets and Stadtteile from the register.
-4. **T7:** check every redirect target with `readerAllowed`.
-5. **T3:** run the language-independent checks on every language, not just German.
-6. **T2:** compare dates and numbers with the source. No match: leave the field out.
+2. **T12:** accept only streets and Stadtteile from the register.
+3. **T7:** check every redirect target with `readerAllowed`.
+4. **T3:** run the language-independent checks on every language, not just German.
+5. **T2:** compare dates and numbers with the source. No match: leave the field out.
 
 ## Before you add an AI feature
 

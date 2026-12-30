@@ -8,7 +8,7 @@ import { glossaryKind, trackOf } from "./kinds"
 import { dueForResult, finalOf, resultLines, resultsOf, votesChanged } from "./outcomes"
 import { readPage } from "./page"
 import { matters, papers } from "./schema"
-import { groupPapers, leadOf, stepLabelOf, stepOfGroup } from "./vorgang"
+import { groupPapers, leadOf, stepLabelOf, stepOfGroup, voteReported } from "./vorgang"
 
 export { stepOfGroup } from "./vorgang"
 
@@ -96,7 +96,7 @@ export function matterPapers(group: Row[]): MatterPaper[] {
 export async function draftGroup(group: Row[]): Promise<MatterDraft | null> {
   const full = []
   for (const r of group) full.push(await fetchBody(r))
-  return draftMatter({ bezirk: group[0]!.bezirk, step: stepOfGroup(full), result: finalOf(resultsOf(full, leadOf(full)))?.kind, papers: matterPapers(full) })
+  return draftMatter({ bezirk: group[0]!.bezirk, step: stepOfGroup(full), result: finalOf(resultsOf(full, leadOf(full)))?.kind, voteReported: voteReported(full), papers: matterPapers(full) })
 }
 
 /** The matter a paper belongs to, from all stored papers of its Bezirk. */

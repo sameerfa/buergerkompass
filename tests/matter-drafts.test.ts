@@ -4,12 +4,12 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
-import { checkMatter } from "../packages/drafts/src/checks"
+import { badgeOverclaims, checkMatter } from "../packages/drafts/src/checks"
 import { toListItem } from "../packages/domains/decisions/src/index"
 import { partiesOf } from "../packages/domains/decisions/src/kinds"
 import { readPage } from "../packages/domains/decisions/src/page"
 import { TESTSET } from "../packages/domains/decisions/src/draft-eval"
-import { groupPapers, mergeVorgang } from "../packages/domains/decisions/src/vorgang"
+import { groupPapers, mergeVorgang, voteReported } from "../packages/domains/decisions/src/vorgang"
 
 const fx = (f: string) => readFileSync(new URL(`./fixtures/bvhh/${f}`, import.meta.url), "utf8")
 
@@ -150,6 +150,49 @@ test("nothing 'beschlossen' in the title while it is still being discussed", () 
   const t = { title: "Förderung für Anfachen Award beschlossen", badge: "Förderantrag im Ausschuss", about: "Ein Verein bittet um Geld für einen Preis.", forYou: null, next: null }
   assert.ok(checkMatter(t, "beratung").title?.some((w) => /beschlossen/.test(w)))
   assert.equal(checkMatter(t, "entschieden").title, undefined)
+})
+
+// Real badges from the app, 30.12.2026. The first five stood there while the council's vote was still to come: their papers
+// end with "Der Hauptausschuss folgt der Beschlussempfehlung." (vote on 05.01.2027) or "Die Bezirksversammlung schließt sich … an."
+test("no badge says 'beschlossen' before the council has voted", () => {
+  for (const b of ["Prüfauftrag beschlossen", "Prüfaufträge beschlossen", "Einsatz für Reparatur beschlossen", "Einsatz für Fördergeld beschlossen", "80.210,89 Euro bewilligt"]) {
+    assert.equal(badgeOverclaims(b, { step: "beratung" }), true, b)
+    assert.equal(badgeOverclaims(b, { step: "entschieden", result: "adopted" }), false, b)
+  }
+  for (const b of ["Ausschuss stimmt Planentwurf zu", "Beirat beschließt neue Regeln", "Niederschrift soll beschlossen werden", "Prüfung der Gefahrenstelle empfohlen", "Ausschuss lehnt frühe Zebrastreifen ab"])
+    assert.equal(badgeOverclaims(b, { step: "beratung" }), false, b)
+  // Turned down: "beschlossen" would say the opposite.
+  assert.equal(badgeOverclaims("Auswertung beschlossen", { step: "entschieden", result: "rejected" }), true)
+  assert.equal(badgeOverclaims("Auswertung abgelehnt", { step: "entschieden", result: "rejected" }), false)
+  assert.ok(checkMatter({ ...good, badge: "Prüfauftrag beschlossen" }, "beratung").badge?.some((w) => /noch nicht abgestimmt/.test(w)))
+})
+
+test("a stored badge that came too early is replaced; a paper that reports the vote keeps it", () => {
+  type R = Parameters<typeof toListItem>[0]
+  const base = { excerpt: null, stadtteile: [], streets: [], textHash: null, short: null, about: null, forYou: null, draftVersion: 0, reviewed: false, firstSeen: new Date(), plain: null, sessions: [], bodyAt: null }
+  const label = (rows: R[], badge: string, reviewed = false) => {
+    const [g] = groupPapers(rows)
+    const L = (de: string) => ({ de, en: "x" })
+    return mergeVorgang(g!, g!.map((r) => toListItem(r, "bezirk", { street: "", stadtteil: null })), [], { title: L("Titel"), badge: L(badge), about: L("Worum."), forYou: null, next: null, reviewed }).view.status!.label.de
+  }
+  const barmbek: R[] = [
+    { ...base, bezirk: "Hamburg-Nord", id: "a", number: "22-2883", kind: "gemeinsamer Antrag", title: "Sauberkeit am Barmbeker Bahnhof", publishedAt: new Date("2026-11-30"), body: "Der Barmbeker Bahnhof ist ein wichtiger Verkehrsknotenpunkt." },
+    { ...base, bezirk: "Hamburg-Nord", id: "b", number: "22-2883.1", kind: "Beschlussempfehlung Ausschuss", title: "Sauberkeit am Barmbeker Bahnhof", publishedAt: new Date("2026-12-11"), body: "Der Regionalausschuss Barmbek-Uhlenhorst-Hohenfelde-Dulsberg hat sich in seiner Sitzung am 07.12.2026 mit der oben genannten Thematik befasst und einstimmig folgende Beschlussempfehlung beschlossen.\n\nPetitum/Beschluss:\nDer Hauptausschuss folgt der Beschlussempfehlung." },
+  ]
+  assert.equal(label(barmbek, "Prüfaufträge beschlossen"), "Ausschuss empfiehlt")
+  assert.equal(label(barmbek, "Ausschuss stimmt für Prüfung"), "Ausschuss stimmt für Prüfung")
+  assert.equal(label(barmbek, "Prüfaufträge beschlossen", true), "Prüfaufträge beschlossen")
+
+  const fonds: R[] = [
+    { ...base, bezirk: "Hamburg-Mitte", id: "c", number: "23-2241", kind: "Antrag öffentlich", title: "Quartiersfonds 2027", publishedAt: new Date("2026-11-30"), body: null },
+    { ...base, bezirk: "Hamburg-Mitte", id: "d", number: "23-2241.1", kind: "Mitteilung öffentlich", title: "Quartiersfonds 2027", publishedAt: new Date("2026-12-10"), body: "Der Hauptausschuss hat in seiner Sitzung am 01.12.2026 den nachfolgend aufgeführten Antrag der SPD-Fraktion, der GRÜNE-Fraktion und der FDP-Gruppe Drs. Nr. 23-2241 einstimmig - bei Enthaltung der Fraktion DIE LINKE, CDU-, AfD- und Volt-Fraktion - anstelle der Bezirksversammlung zugestimmt." },
+  ]
+  assert.equal(label(fonds, "Förderung für Projekte beschlossen"), "Förderung für Projekte beschlossen")
+  // Only sent to a committee (23-1800.2), or an old vote from the year before (22-1075): no vote on this matter.
+  const reports = (body: string) => voteReported([{ ...fonds[1]!, body }])
+  assert.equal(reports("Die Bezirksversammlung Altona hat in ihrer Sitzung vom 26.11.2026 anliegende Drucksache 22-2788B beschlossen."), true)
+  assert.equal(reports("Die Bezirksversammlung hat in ihrer Sitzung am 25.06.2026 den Antrag der CDU-Fraktion Drs. Nr. 23-1800 einstimmig in den Cityausschuss zur Abgabe einer Beschlussempfehlung überwiesen."), false)
+  assert.equal(reports("Die Bezirksversammlung hat am 30.01.2025 auf Empfehlung des Fachausschusses für Sport und Bildung die Verwaltung gebeten, zu prüfen, unter welchen Bedingungen ein Verkehrsübungsplatz realisiert werden kann."), false)
 })
 
 test("'Mehr dazu' stays short and adds something", () => {

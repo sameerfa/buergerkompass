@@ -1,3 +1,4 @@
+import { badgeOverclaims } from "@workspace/drafts/checks"
 import { formatDate, forYouLabelOf, type ListItem, type Localized, type Step, type TimelineStep } from "@workspace/shared-kernel"
 
 import { partiesOf, STEP_OF, trackOf, type Track } from "./kinds"
@@ -23,6 +24,8 @@ export type VorgangRow = {
   /** Votes recorded for the paper, and when the last one was seen (see outcomes.ts). */
   outcomes?: Outcome[] | null
   outcomeAt?: Date | null
+  /** The paper's full text, once its page was read. */
+  body?: string | null
 }
 
 /** "22-2066.1.1" → "22-2066". */
@@ -111,6 +114,18 @@ export function stepOfGroup(group: VorgangRow[]): Step | undefined {
   if (finalOf(results)) return "entschieden"
   if (results.length) return "beratung"
   return [...group].reverse().map((r) => STEP_OF[trackOf(r.kind) ?? "info"]).find(Boolean)
+}
+
+/**
+ * True when the newest paper is an update that reports the council's vote ("Der Hauptausschuss hat in seiner Sitzung
+ * am 01.12.2026 … zugestimmt"), for votes that never show up in the recorded results. Only its opening line counts:
+ * further down, papers mention older votes and votes they ask for.
+ */
+export function voteReported(group: VorgangRow[]): boolean {
+  const last = group[group.length - 1]
+  if (!last || trackOf(last.kind) !== "info") return false
+  const opening = (last.body ?? "").trim().split("\n")[0]!
+  return /^(Der Hauptausschuss|Die Bezirksversammlung)(?!\p{L}).{0,200}? in (seiner|ihrer) Sitzung (am|vom) \d.*(?<!\p{L})(beschlossen|zugestimmt|abgelehnt)(?!\p{L})/u.test(opening)
 }
 
 /** How much happened in a matter: its papers and the votes on them. "Beobachten" compares this number. */
@@ -214,8 +229,10 @@ export function mergeVorgang<R extends VorgangRow>(group: R[], items: ListItem[]
   }
   const lastItem = items[group.length - 1]!
   // The badge says what the newest paper says ("Polizei sieht keinen Grund für Tempo 30"); without a draft, who wrote it.
-  const latest = (stale ? null : d?.badge) ?? (newestEvent.result ? newestEvent.step.label : null) ?? (group.length > 1 ? stepLabelOf(lastTrack, last.title) : (lead.view.status?.label ?? stepLabelOf(lastTrack, last.title)))
+  // A badge that claims an outcome nobody recorded is not shown; a badge a person approved is.
   const step = stepOfGroup(group) ?? lead.step
+  const overclaims = Boolean(d?.badge && !d.reviewed && badgeOverclaims(d.badge.de, { step, result: final?.kind, voteReported: voteReported(group) }))
+  const latest = (stale || overclaims ? null : d?.badge) ?? (newestEvent.result ? newestEvent.step.label : null) ?? (group.length > 1 ? stepLabelOf(lastTrack, last.title) : (lead.view.status?.label ?? stepLabelOf(lastTrack, last.title)))
   const scopeNear = items.some((i) => i.scope === "near")
   const relatedFacts = related.map((r) => {
     const date = r.publishedAt?.toISOString().slice(0, 10)

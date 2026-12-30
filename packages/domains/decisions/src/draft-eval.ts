@@ -3,6 +3,7 @@ import { db } from "@workspace/db"
 import { checkMatter, hasDrafts, lastDraftError, MATTER_DRAFT_VERSION, type MatterDraft } from "@workspace/drafts"
 
 import { draftGroup, groupOf, stepOfGroup } from "./matters"
+import { voteReported } from "./vorgang"
 import { draftEvals } from "./schema"
 
 /**
@@ -33,7 +34,8 @@ export const TESTSET: TestCase[] = [
     lead: `${BV}kopfsteinpflaster-glaetten-radverkehr-staerken-fussverkehr-schuetzen-und-verkehrslaerm-mindern-gemeinsamer-antrag-der-volt-und-gruene-fraktion-241435`,
     expect: {
       title: { must: ["Kopfsteinpflaster|Pflaster"] },
-      // The motion was addressed to the committee itself, so its decision is final.
+      // The committee's paper still asks the Hauptausschuss to follow it, so a bare "beschlossen" came too early
+      // (the check covers that; once the vote is recorded, "beschlossen" is right).
       badge: { must: ["Prüf|beschlossen|Ausschuss"] },
       forYou: { mustNot: ["Krochmann|Baumkamp|Himmelstraße|Husumer|Osterbek"] },
       next: { must: ["ohnehin|Geld|Mittel|Bauarbeiten|gebaut"] },
@@ -110,7 +112,7 @@ async function runOne(c: TestCase): Promise<EvalResult> {
   if (!g) return { name: c.name, lead: c.lead, papers: 0, draft: null, checks: {}, misses: ["Papier nicht in der Datenbank"] }
   const d = await draftGroup(g)
   const t = d?.title && d.about ? { title: d.title.de, badge: d.badge?.de ?? "", about: d.about.de, forYou: d.forYou?.de ?? null, next: d.next?.de ?? null } : null
-  const checks = t ? (checkMatter(t, stepOfGroup(g), g.find((r) => r.bezirk)?.bezirk ?? null) as Record<string, string[]>) : {}
+  const checks = t ? (checkMatter(t, stepOfGroup(g), g.find((r) => r.bezirk)?.bezirk ?? null, { voteReported: voteReported(g) }) as Record<string, string[]>) : {}
   if (t && !t.badge) delete checks.badge
   return { name: c.name, lead: c.lead, papers: g.length, draft: d && { title: d.title, badge: d.badge, about: d.about, forYou: d.forYou, next: d.next, dropped: d.dropped }, checks, misses: judge(c, d) }
 }
