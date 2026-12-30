@@ -18,6 +18,17 @@ When you add a rule here, keep it generic: name roles (the repo owner), never pe
 - Not sure whether something may be public? Leave it out and ask the repo owner first.
 - `GLOSSARY.md`: which word means what. Use these words in code, docs and PRs.
 
+## Who decides what
+
+- The repo owner decides architecture. Everyone builds features on top of it, in small PRs that are easy to review.
+- One feature per PR, at most 400 changed lines (`size` in CI; tests, fixtures, the lockfile and generated migrations
+  don't count). Bigger: split it. Exception: the repo owner sets the label `large-ok`. Agents never set it unless the
+  repo owner asks for it on that PR.
+- Ask the repo owner before you build, not in the PR: a new package or dependency, a new table, a new outside service,
+  a new pattern next to an existing one, or a refactor across several packages.
+- Files in `.github/CODEOWNERS` need the repo owner's approval before merge. If a feature needs a change there, put
+  that change in its own small PR first.
+
 ## AI and security
 
 - Read `docs/threat-model.md` before you add or change an AI step, a site in `READER_HOSTS`, a public API route or
@@ -31,8 +42,8 @@ When you add a rule here, keep it generic: name roles (the repo owner), never pe
   don't push "to see if CI agrees" and don't skip or weaken a check to make it pass.
 - CI runs the same job (`checks`) on every PR and push to main. Nothing deploys (preview or
   production) while it's red.
-- GitHub does not block merging a red PR here (no branch protection on this plan), so you are the
-  block. After every push, wait until `checks` on the PR's latest commit has finished and passed:
+- GitHub blocks merging while `checks` or `size` is red or the repo owner's approval is missing where it's needed.
+  It doesn't look at `deploy`. After every push, wait until `checks` on the PR's latest commit has finished and passed:
   `gh pr checks <number> --watch`, or where GraphQL is unavailable,
   `gh api repos/sameerfa/buergerkompass/commits/<sha>/check-runs --jq '.check_runs[] | select(.name=="checks") | .status + " " + (.conclusion // "")'`
   until it prints `completed success`. Pending is not green.

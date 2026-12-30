@@ -1,0 +1,26 @@
+# Changes to these files need the repo owner's approval (ruleset on main). Everything else, above all features
+# in apps/web and packages/domains, can be merged without it once the checks are green.
+# The last matching line counts.
+
+# Shared code every feature builds on
+/packages/shared-kernel/        @sameerfa
+/packages/ui/                   @sameerfa
+/packages/db/                   @sameerfa
+/packages/eslint-config/        @sameerfa
+/packages/typescript-config/    @sameerfa
+
+# Rules for people and agents, design rules, risks
+/CLAUDE.md                      @sameerfa
+/AGENTS.md                      @sameerfa
+/.claude/                       @sameerfa
+/docs/DESIGN.md                 @sameerfa
+/docs/threat-model.md           @sameerfa
+/tests/design-system.test.ts    @sameerfa
+
+# Setup, deploys and dependencies
+/.github/                       @sameerfa
+/*.json                         @sameerfa
+/*.yaml                         @sameerfa
+/.*                             @sameerfa
+/apps/web/*.*                   @sameerfa
+package.json                    @sameerfa
