@@ -11,7 +11,7 @@ import { useWatchList } from "@/lib/watch"
 
 type State = { id: string; title: string; count: number; latest: { label: Localized; date: string | null; url: string } }
 
-/** "Beobachtet": followed matters with what's new since the last look (These 12, Stufe 3). */
+/** "Beobachtet": followed matters with what's new since the last look. */
 export function Followed() {
   const { m, t, openSource } = useApp()
   const { list, markSeen } = useWatchList()

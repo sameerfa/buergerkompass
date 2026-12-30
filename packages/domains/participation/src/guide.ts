@@ -1,7 +1,7 @@
 // "Wohin mit meinem Anliegen?": which official way fits which concern, what happens afterwards and how long
 // it takes. Editorial, reviewed content (no AI), checked against the official pages on 16.12.2026.
 // The app never submits anything itself; it names the right place and is honest about the outcome
-// (thesen-hypothesen.md, These 12; beteiligungswege-missbrauchsschutz.md).
+// (docs/projekt/beteiligungswege-missbrauchsschutz.md).
 
 import type { DetailView, IconName, ListItem, Localized } from "@workspace/shared-kernel"
 

@@ -91,7 +91,7 @@ export type VoteBlock = {
 }
 
 /**
- * "Wen kann ich dazu fragen?" (These 12): who decides, which council dealt with it, whether your own
+ * "Wen kann ich dazu fragen?": who decides, which council dealt with it, whether your own
  * Bürgerschaft MPs are the right people to ask, and a reference to send along. Built from data, no AI.
  */
 export type ContactBlock = {

@@ -1,6 +1,6 @@
 # Beteiligungswege & Missbrauchsschutz — Bürgerkompass (Pilot Hamburg)
 
-Stand: 25.10.2026 · Bezug: Thesen 5, 6, 7, 8 in [thesen-hypothesen.md](thesen-hypothesen.md); Abschnitte 2b/2c im Konzept; PRD Abschnitt 4.5 und 8.
+Stand: 25.10.2026 · Bezug: PRD Abschnitt 4.5 und 8.
 
 **Leitlinie:** Die App hilft, reale Beteiligungswege zu *finden und zu verstehen*. Sie reicht selbst nichts ein, sammelt keine Unterschriften und nimmt keine Stimmen mit Rechtswirkung entgegen.
 
@@ -11,7 +11,7 @@ Stand: 25.10.2026 · Bezug: Thesen 5, 6, 7, 8 in [thesen-hypothesen.md](thesen-h
 | 1 | **Volksgesetzgebung** (Volksinitiative → Volksbegehren → Volksentscheid) | Sehr hoch: erfolgreicher Volksentscheid bindet Bürgerschaft und Senat (Bürgerschaft kann Bindung unter Bedingungen aufheben; kann Anliegen nach jeder Stufe übernehmen) | Niedrig: 10.000 Unterschriften (Initiative), 1/20 der Wahlberechtigten ≈ 65.835 (Begehren); Volksentscheid außerhalb von Wahltagen: Mehrheit + mind. 1/5 der Wahlberechtigten ≈ 263.338 Ja-Stimmen; papierbasierte Sammlung | Laufende Verfahren, Stufe, Fristen, Abstimmungstermine anzeigen. **Keine** Unterschriftensammlung |
 | 2 | **Bürgerschaftsreferendum** | Hoch (bindend, Sperrfrist ≥ 3 Jahre bei Ja) | Nur Abstimmen; Gegenvorlage durch Initiativen mit 5 % Unterstützung in 3 Wochen | Termin, Vorlagen beider Seiten gleichwertig darstellen |
 | 3 | **Stellungnahme im Bebauungsplanverfahren** (öffentliche Plandiskussion = frühzeitige Beteiligung; öffentliche Auslegung, 1 Monat) | Mittel bis hoch: jede Stellungnahme wird geprüft und abgewogen; Einreichende erhalten nach Feststellung des Plans schriftliche Mitteilung über das Ergebnis | Mittel: keine Voraussetzungen, aber Frist und Fachsprache; online über DiPlanBeteiligung, schriftlich oder zu Protokoll | **Bester Kandidat:** Frist, Klartext-Erklärung des Plans, Kalendereintrag, Deep-Link zur offiziellen Plattform, Schreibhilfe (siehe 3.3) |
-| 4 | **Bürgerbegehren / Bürgerentscheid (Bezirk)** | Begrenzt: außerhalb der Bezirkszuständigkeit unverbindlich; Senat kann evozieren (These 7) | Mittel: 2–3 % Unterschriften je Bezirk, 6 Monate, papierbasiert | Informieren inkl. ehrlicher Angabe zur Verbindlichkeit; keine Sammlung |
+| 4 | **Bürgerbegehren / Bürgerentscheid (Bezirk)** | Begrenzt: außerhalb der Bezirkszuständigkeit unverbindlich; Senat kann evozieren | Mittel: 2–3 % Unterschriften je Bezirk, 6 Monate, papierbasiert | Informieren inkl. ehrlicher Angabe zur Verbindlichkeit; keine Sammlung |
 | 5 | **Eingabe an die Bürgerschaft** | Mittel: muss behandelt werden; Ergebnis nur an die einreichende Person | Hoch: online, ohne Konto, ohne Staatsangehörigkeit | Deep-Link + Kurzanleitung (immer verfügbare Gelegenheit) |
 | 6 | **Bürgerfragestunde** (Bezirksversammlung, öffentliche Ausschüsse) | Gering bis mittel: schafft Öffentlichkeit und direkten Kontakt | Mittel: Anwesenheit nötig, meist abends | Sitzungstermine und Tagesordnung am Vorgang, „Termin merken" |
 | 7 | **Öffentliche Sitzungen besuchen** | Gering direkt, hoch für Verständnis | Mittel | Termine, Ort, Barrierefreiheit |
@@ -59,13 +59,13 @@ Organisierter Widerspruch gegen ein Vorhaben ist legitime Demokratie, auch wenn 
 
 ### 3.6 Transparenz der Regeln
 - Öffentliche Seite „So funktioniert die Tendenz-Abstimmung / So listen wir Gelegenheiten" mit den obigen Regeln.
-- Redaktionelle Richtlinien und ggf. Beirat (siehe Konzept, Abschnitt 7).
+- Redaktionelle Richtlinien und ggf. Beirat.
 
 ## 4. Messgrößen
 
 - Anteil der Nutzer:innen, die von der App zu einem offiziellen Kanal weitergeleitet werden (Klick auf Deep-Link), je Weg.
 - Anteil markierter (auffälliger) Tendenz-Abstimmungen.
-- Verteilung der Weiterleitungen nach Stadtteil (Bezug zu These 6).
+- Verteilung der Weiterleitungen nach Stadtteil.
 
 ## Quellen
 

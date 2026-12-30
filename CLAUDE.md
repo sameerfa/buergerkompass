@@ -6,11 +6,16 @@ When you add a rule here, keep it generic: name roles (the repo owner), never pe
 
 ## Project documents
 
-- Decisions, concepts, research and test sets live in `docs/projekt/` (index: `docs/projekt/README.md`), so the
-  whole team sees them. Read the ones that touch your change first.
-- Put new project documents there through a PR and add them to the index. Don't leave them only in a Claude
-  project or chat. If a document is in both places, the one in this repo counts.
+- **This repo is written for the public.** Anyone can read every file, PR, comment and old version. Deleting something
+  later doesn't take it back.
+- `docs/projekt/` (index: `docs/projekt/README.md`) holds what explains how the app works: editorial rules, sources,
+  who decides what, test sets. Read the ones that touch your change first. Put new ones there through a PR and add
+  them to the index. If a document is also in a Claude project, the one in this repo counts.
+- These never go into the repo, not in a PR or a commit message either: business model, financing and pricing ideas,
+  market and competitor analysis, strategy and hypotheses, cost calculations, internal feedback, and notes from
+  conversations with people outside the team. Keep them in the team's private storage.
 - Never commit passwords, keys, access data or private contact details.
+- Not sure whether something may be public? Leave it out and ask the repo owner first.
 - `GLOSSARY.md`: which word means what. Use these words in code, docs and PRs.
 
 ## AI and security
@@ -29,7 +34,7 @@ When you add a rule here, keep it generic: name roles (the repo owner), never pe
 - GitHub does not block merging a red PR here (no branch protection on this plan), so you are the
   block. After every push, wait until `checks` on the PR's latest commit has finished and passed:
   `gh pr checks <number> --watch`, or where GraphQL is unavailable,
-  `gh api repos/sameerfa/burgerkompass/commits/<sha>/check-runs --jq '.check_runs[] | select(.name=="checks") | .status + " " + (.conclusion // "")'`
+  `gh api repos/sameerfa/buergerkompass/commits/<sha>/check-runs --jq '.check_runs[] | select(.name=="checks") | .status + " " + (.conclusion // "")'`
   until it prints `completed success`. Pending is not green.
 - Only then merge, or tell the user it's ready to merge. Never merge, or say it's ready, while
   `checks` is pending, failed or missing. If it failed, tell the user what failed in plain words,

@@ -1,6 +1,6 @@
 // Small fetch helpers for ingest adapters: timeout, retry (api.hamburg.de has short outages), OGC API paging.
 
-const UA = "Buergerkompass/0.1 (+https://github.com/sameerfa/burgerkompass)"
+const UA = "Buergerkompass/0.1 (+https://github.com/sameerfa/buergerkompass)"
 
 export async function fetchWithRetry(url: string, init: RequestInit = {}, tries = 3, timeoutMs = 30_000): Promise<Response> {
   let last: unknown

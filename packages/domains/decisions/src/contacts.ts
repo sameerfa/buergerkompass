@@ -1,4 +1,4 @@
-// "Wen kann ich dazu fragen?" for a matter of a Bezirksversammlung (These 12, Stufe 1).
+// "Wen kann ich dazu fragen?" for a matter of a Bezirksversammlung.
 // Who decides comes from the papers (a reply names the authority); the council and its last meeting from
 // the sessions bv-hh lists for each paper. Your Bürgerschaft MPs only when a state authority decides.
 

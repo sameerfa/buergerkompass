@@ -1,4 +1,4 @@
-// "Beobachten" (These 12, Stufe 3): the current state of matters someone follows. The list of followed matters
+// "Beobachten": the current state of matters someone follows. The list of followed matters
 // stays on the device; the app sends only the matter ids and compares the answer with what it saw last.
 
 import { inArray } from "drizzle-orm"

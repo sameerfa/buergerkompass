@@ -76,7 +76,7 @@ Fasst [quellen-bewertung.md](quellen-bewertung.md), [plan-quellen.md](plan-quell
 
 ## E. Übertragbarkeit: Gibt es die Quellen auch außerhalb Hamburgs? (Stand 16.12.2026)
 
-Ergänzt [datenverfuegbarkeit-tam.md](datenverfuegbarkeit-tam.md), die Parlamente und Räte schon ausführlich bewertet.
+Parlamente und Räte sind hier nur kurz bewertet.
 
 **Zugänglichkeit**
 - **A:** offizielle Schnittstelle oder Download
@@ -97,7 +97,7 @@ Ergänzt [datenverfuegbarkeit-tam.md](datenverfuegbarkeit-tam.md), die Parlament
 | Planfeststellung (geplant) | **UVP-Verbundportal der Länder** + **UVP-Portal des Bundes** (UBA), gesetzlich vorgeschrieben (UVPG § 20, UVP-Portale-Verordnung) | A–B | 1× + 1× | ✅ sehr gut übertragbar: ein Anschluss deckt alle Länder |
 | Amtlicher Anzeiger (geplant) | Amtsblätter der Länder und Kommunen | C | 16× + Kommune | ⚠️ aufwendig: PDF, je Stelle anders |
 | DIPAS (Online-Beteiligung) | DIPAS wird auch in München, Leipzig und Bremen sowie in einer Anwendergemeinschaft genutzt; andere Städte nutzen andere Werkzeuge | B | Kommune | ⚠️ zersplittert: je Stadt ein anderes System |
-| bv-hh.de (Bezirksversammlungen) | **Ratsinformationssysteme**: OParl bei ca. 15–21 % der Bevölkerung, mit Auslesen ca. 51–57 % (Kommunen ab 20.000 Einwohnern); siehe datenverfuegbarkeit-tam.md | A (OParl) / C | Kommune | 🔄 machbar, aber der größte Aufwand: viele Systeme. Hebel: OParl bei Rechenzentren freischalten lassen |
+| bv-hh.de (Bezirksversammlungen) | **Ratsinformationssysteme**: OParl bei ca. 15–21 % der Bevölkerung, mit Auslesen ca. 51–57 % (Kommunen ab 20.000 Einwohnern) | A (OParl) / C | Kommune | 🔄 machbar, aber der größte Aufwand: viele Systeme. Hebel: OParl bei Rechenzentren freischalten lassen |
 | Beschlussprotokolle + ParlDok (Bürgerschaft) | **Landtage**: keiner mit offizieller Schnittstelle außer Berlin (PARDOK, XML-Export, Beta-API); alle Dokumente öffentlich auslesbar; etwa 6–8 Programme für 16 Länder, da viele dieselbe Software nutzen (STARWEB, ParlDok) | C (Berlin A) | 16× | 🔄 machbar mit Aufwand. Abstimmungen stehen meist nur als Text in den Protokollen, wie in Hamburg |
 | Bundestag | **DIP-API** (Bundestag und Bundesrat), dokumentiert, kostenlos | A | 1× | ✅ Goldstandard |
 | Abgeordnete (Handbuch) | **abgeordnetenwatch-API** (Bundestag, alle 16 Landtage, EU-Parlament; CC0), Landtags-Handbücher, Landeswahlleitungen | A (Partnerschaft nötig) / C | 1× | ✅ gut übertragbar, wenn abgeordnetenwatch uns freischaltet; sonst 16 Handbücher |
@@ -132,7 +132,7 @@ Ergänzt [datenverfuegbarkeit-tam.md](datenverfuegbarkeit-tam.md), die Parlament
 
 Zur Einordnung: Hamburg hat etwa 3–4 Wochen gekostet; ein zweiter Stadtstaat (Berlin) etwa 2–3 Wochen. Ganz Deutschland mit allen Ebenen heißt ein kleines Team über ein bis zwei Jahre. Der teuerste Posten ist die laufende Pflege der Kommunal-Anschlüsse.
 
-Quellen: Hauskoordinaten Deutschland (sg.geodatenzentrum.de), Präsentationen DiPlanung Bayern (digitale.planung.bayern.de), UVP-Portale-Verordnung (gesetze-im-internet.de/uvpportv), Umweltbundesamt zu UVP-Portalen, Pressemeldung BSW 29.06.2023 zu DIPAS-Nutzern, abgeordnetenwatch-API-Dokumentation, Mitteilung des Senats Bremen Drs. 21/1665, [datenverfuegbarkeit-tam.md](datenverfuegbarkeit-tam.md).
+Quellen: Hauskoordinaten Deutschland (sg.geodatenzentrum.de), Präsentationen DiPlanung Bayern (digitale.planung.bayern.de), UVP-Portale-Verordnung (gesetze-im-internet.de/uvpportv), Umweltbundesamt zu UVP-Portalen, Pressemeldung BSW 29.06.2023 zu DIPAS-Nutzern, abgeordnetenwatch-API-Dokumentation, Mitteilung des Senats Bremen Drs. 21/1665.
 
 ---
 

@@ -1,4 +1,4 @@
-// "Wen kann ich dazu fragen?" on a matter of a Bezirksversammlung (These 12, Stufe 1).
+// "Wen kann ich dazu fragen?" on a matter of a Bezirksversammlung.
 //   pnpm test
 import assert from "node:assert/strict"
 import { test } from "node:test"
