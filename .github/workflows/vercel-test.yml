@@ -1,0 +1,57 @@
+# One-off test on a branch, never merged: can GitHub deploy to the new Vercel account with only a token?
+name: Vercel test
+on:
+  push:
+    branches: [vercel-test]
+permissions:
+  contents: read
+env:
+  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+  VERCEL_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+  CLI: vercel@69.11.1
+  OLD_TEAM: team_xNuQX8R5PvDFR6Tz1J5gljyN
+  API: https://api.vercel.com
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Which account
+        run: |
+          [ -n "$VERCEL_TOKEN" ] || { echo "::error::no token"; exit 1; }
+          t=$(curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" "$API/v2/teams")
+          echo "$t" | jq -r 'if .teams then "teams: \(.teams|length)" else "error: \(.error.code)" end'
+          if echo "$t" | jq -e --arg o "$OLD_TEAM" '[.teams[]?.id] | index($o)' >/dev/null; then echo "::error::token belongs to the old account"; exit 1; fi
+          [ "$(echo "$t" | jq '.teams|length')" = 1 ] || { echo "::error::expected exactly one team"; exit 1; }
+          echo "TEAM=$(echo "$t" | jq -r '.teams[0].id')" >> "$GITHUB_ENV"
+          echo "$t" | jq -r '.teams[0] | "plan: \(.billing.plan)  id: \(.id)"'
+          curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" "$API/v10/projects?teamId=$(echo "$t" | jq -r '.teams[0].id')" | jq -r '"projects before: \(.projects|length)"'
+      - name: Create throwaway projects
+        run: |
+          mk() { curl -sS -X POST -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" "$API/v11/projects?teamId=$TEAM" -d "$1" | jq -r '.id // "ERR \(.error.code) \(.error.message)"'; }
+          a=$(mk '{"name":"throwaway-page"}'); b=$(mk '{"name":"throwaway-app","framework":"nextjs","rootDirectory":"apps/web"}')
+          echo "page $a / app $b"; echo "PAGE=$a" >> "$GITHUB_ENV"; echo "APP=$b" >> "$GITHUB_ENV"
+          case "$a$b" in *ERR*) exit 1;; esac
+      - name: Tiny page, live
+        env: { VERCEL_ORG_ID: "${{ env.TEAM }}", VERCEL_PROJECT_ID: "${{ env.PAGE }}" }
+        run: |
+          mkdir -p /tmp/page && cd /tmp/page && echo '<h1>deploy test</h1>' > index.html
+          u=$(npx --yes "$CLI" deploy --prod --yes --token "$VERCEL_TOKEN"); echo "$u"
+          sleep 5; curl -sSL -o /dev/null -w 'public address answers %{http_code}\n' https://$(curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" "$API/v9/projects/$PAGE/domains?teamId=$TEAM" | jq -r '.domains[0].name')
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - name: Real app, preview, built on GitHub
+        env: { VERCEL_ORG_ID: "${{ env.TEAM }}", VERCEL_PROJECT_ID: "${{ env.APP }}" }
+        run: |
+          pnpm install --frozen-lockfile >/dev/null
+          npx --yes "$CLI" pull --yes --environment=preview --token "$VERCEL_TOKEN"
+          npx --yes "$CLI" build --token "$VERCEL_TOKEN" 2>&1 | tail -25
+          u=$(npx --yes "$CLI" deploy --prebuilt --yes --token "$VERCEL_TOKEN"); echo "$u"
+          curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" "$API/v13/deployments/${u#https://}?teamId=$TEAM" | jq -r '"state \(.readyState) region \(.regions) functions \(.lambdas|length) author \(.meta.gitCommitAuthorName // .meta.githubCommitAuthorName // "-") block \(.readyStateReason // .errorMessage // "-")"'
+      - name: Remove throwaway projects
+        if: always()
+        run: |
+          for p in "$PAGE" "$APP"; do case "$p" in prj_*) curl -sS -o /dev/null -w "removed: %{http_code}\n" -X DELETE -H "Authorization: Bearer $VERCEL_TOKEN" "$API/v9/projects/$p?teamId=$TEAM";; esac; done
