@@ -15,10 +15,10 @@ import { constituencyNo, fractionName, parseMemberTable } from "../packages/doma
 import { formatDistance } from "../packages/shared-kernel/src/index"
 
 test("address input → street + number", () => {
-  assert.deepEqual(parseAddress("Musterweg 1"), { street: "Musterweg", number: "24" })
+  assert.deepEqual(parseAddress("Osterstraße 24"), { street: "Osterstraße", number: "24" })
   assert.deepEqual(parseAddress("Eiffestraße 60 a"), { street: "Eiffestraße", number: "60a" })
   assert.deepEqual(parseAddress("Max-Brauer-Allee, 100"), { street: "Max-Brauer-Allee", number: "100" })
-  assert.equal(parseAddress("Musterweg"), null)
+  assert.equal(parseAddress("Osterstraße"), null)
 })
 
 test("bv-hh RSS item (format of app/views/feeds/show.rss.builder)", () => {

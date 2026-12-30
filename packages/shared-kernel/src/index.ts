@@ -256,7 +256,7 @@ export function bezirkSlug(name: string): string {
  * device after the one lookup; screens send only the rounded point and these keys.
  */
 export type AreaInfo = {
-  /** "Musterweg 1", shown in Profil only; the Bezirk's name when only a Bezirk was picked. */
+  /** "Osterstraße 24", shown in Profil only; the Bezirk's name when only a Bezirk was picked. */
   label: string
   /** "" when only a Bezirk was picked (districtArea). */
   street: string

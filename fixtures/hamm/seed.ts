@@ -1,5 +1,5 @@
-// Local-dev fixture: the prototype's data for Musterweg 1 (Hamm), so the app runs without the city APIs.
-// Coordinates of projects are approximate (placed at the prototype's distances). Refuses to run against a
+// Local-dev fixture: the prototype's data around Sievekingdamm 3, a community centre in Hamm, so the app runs without the city APIs.
+// The address's coordinates and those of projects are approximate (placed at the prototype's distances). Refuses to run against a
 // non-local database, so fixture rows never reach production.
 //   DATABASE_URL=postgres://... pnpm seed:dev
 import { sql } from "drizzle-orm"
@@ -22,14 +22,14 @@ const pt = (lon: number, lat: number) => sql`ST_SetSRID(ST_MakePoint(${lon}, ${l
 async function main() {
   const d = db()
   await d.insert(streets).values([
-    { id: "fx-muster", name: "Musterweg", label: "Musterweg (OT 121), Hamburg (20535)" },
+    { id: "fx-sievekingdamm", name: "Sievekingdamm", label: "Sievekingdamm (OT 121), Hamburg (20535)" },
     { id: "fx-palmaille", name: "Palmaille", label: "Palmaille (OT 204), Hamburg (22767)" },
   ]).onConflictDoNothing()
 
   await d.insert(addresses).values({
-    id: "fx-muster-1",
-    street: "Musterweg",
-    number: "24",
+    id: "fx-sievekingdamm-3",
+    street: "Sievekingdamm",
+    number: "3",
     postcode: "20535",
     stadtteil: "Hamm",
     ortsteil: "121",
@@ -104,7 +104,7 @@ async function main() {
     { inez: "fx-3", decidedOn: "2025-02-01", year: 2025, decisionKind: "Zuwendungsbescheid", recipient: "Internationaler Bund", recipientPublic: true, authority: "Behörde für Arbeit, Gesundheit, Soziales, Familie und Integration", purpose: "Eltern-Kind-Zentrum Kita Eiffekinder, Eiffestraße 60a, Hamm", amount: 71596 },
   ]).onConflictDoNothing()
 
-  console.log("seeded Musterweg 1 fixture")
+  console.log("seeded Hamm fixture (Sievekingdamm 3)")
   process.exit(0)
 }
 

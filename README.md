@@ -13,7 +13,7 @@ pnpm dev                               # http://localhost:3000
 ```
 
 No city data yet? Open the app once (the first screen visit loads its sources), call the daily tick (`curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/daily`)
-or, against a **local** Postgres only, load the Musterweg 1 fixture: `pnpm seed:dev`.
+or, against a **local** Postgres only, load the fixture for Sievekingdamm 3 (Hamm): `pnpm seed:dev`.
 
 Checks: `pnpm typecheck`, `pnpm test` (parsers for every outside format), `pnpm build`.
 
@@ -29,6 +29,12 @@ Checks: `pnpm typecheck`, `pnpm test` (parsers for every outside format), `pnpm 
   the first visit. Council papers (bv-hh) refresh when older than an hour. Every source logs its last run in `ops.source_runs`; the screens show "Stand".
 - **Drafts** (ADR-006): with `OPENAI_API_KEY`, construction sites and council papers get plain-language drafts at
   ingest, labelled "automatisch zusammengefasst". Never for DIPAS texts (licence) or party positions.
+
+## Legal notice
+
+The names, addresses and phone number in the Impressum and privacy policy live in the database (`ops.imprint`, one row
+with id `current`), not in this repo. Without a complete row both pages say "Angaben folgen". To change them, edit that
+row in Neon's SQL editor; the site picks it up within about 15 minutes. Never put them in code, a migration, a test or a PR.
 
 ## Layout
 
@@ -46,7 +52,7 @@ packages/domains/
   budget/                    2027 draft budget + tax estimate (pure, no DB)
   representation/            MPs (abgeordnetenwatch, CC0) + party positions (editorial)
 packages/ui/                 shadcn/ui + mapcn components and theme tokens (globals.css)
-fixtures/Musterweg-24/   local-dev seed from the prototype
+fixtures/hamm/               local-dev seed from the prototype
 tests/                       parser regression tests
 ```
 

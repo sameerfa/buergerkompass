@@ -82,3 +82,27 @@ export const sourceCache = ops.table("source_cache", {
   status: text("status").notNull(),
   fetchedAt: timestamp("fetched_at", { withTimezone: true }).defaultNow().notNull(),
 })
+
+export type ImprintPerson = { name: string; address: string[] }
+export type ImprintDetails = {
+  /** Providers (Diensteanbieter): full names and postal addresses where they can be served (no P.O. box). */
+  providers: ImprintPerson[]
+  /** Responsible for editorial content (§ 18 Abs. 2 MStV). With several people, each names their part (required by law). */
+  editors: (ImprintPerson & { part?: { de: string; en: string } })[]
+  /** A second quick way to reach the providers, optional. */
+  phone: string | null
+}
+
+/** The legal notice's personal details, one row. Kept here so they are not in the repo; the site shows them publicly. */
+export const imprint = ops.table("imprint", {
+  id: text("id").primaryKey().default("current"),
+  providers: jsonb("providers").$type<ImprintDetails["providers"]>().notNull(),
+  editors: jsonb("editors").$type<ImprintDetails["editors"]>().notNull(),
+  phone: text("phone"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+})
+
+export async function imprintDetails(): Promise<ImprintDetails | undefined> {
+  const rows = await db().select({ providers: imprint.providers, editors: imprint.editors, phone: imprint.phone }).from(imprint).where(eq(imprint.id, "current"))
+  return rows[0]
+}

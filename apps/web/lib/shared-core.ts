@@ -1,7 +1,7 @@
 // Shared loads between visitors (pure, no server imports, so it can be tested). Wired to Vercel's
 // runtime cache in lib/server/shared.ts.
 
-export type SharedTag = "projects" | "papers" | "parliament" | "meetings" | "matters" | "streets" | "kinds"
+export type SharedTag = "projects" | "papers" | "parliament" | "meetings" | "matters" | "streets" | "kinds" | "imprint"
 
 /** The part of a runtime cache this needs (Vercel's getCache() has it). */
 export type CacheLike = {

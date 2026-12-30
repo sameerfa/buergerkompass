@@ -3,14 +3,15 @@ import { ArrowLeft } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 import { getMessages } from "@/lib/i18n"
-import { IMPRINT, imprintComplete } from "@/lib/imprint"
+import { CONTACT_EMAIL } from "@/lib/contact"
+import { loadImprint } from "@/lib/server/imprint"
 
 type Lang = "de" | "en"
 /** One processing activity, in the usual pattern: description, purpose, legal basis, storage period, recipients. */
 type Activity = { h: string; rows: [label: string, text: string][] }
 type Block = { h: string; p: string[] }
 
-const STAND = { de: "Stand: 21. Dezember 2026", en: "Last updated: 21 December 2026" }
+const STAND = { de: "Stand: 30. Dezember 2026", en: "Last updated: 30 December 2026" }
 
 const LABEL: Record<Lang, Record<"what" | "why" | "basis" | "keep" | "to", string>> = {
   de: { what: "Beschreibung", why: "Zweck", basis: "Rechtsgrundlage", keep: "Speicherdauer", to: "Empfänger und Drittlandübermittlung" },
@@ -56,7 +57,7 @@ const ACTIVITIES: Record<Lang, Activity[]> = {
     {
       h: "3.1 Bereitstellung der App und Server-Protokolle",
       rows: [
-        ["what", "Bei jedem Aufruf der App verarbeitet unser Hosting-Anbieter technisch erforderliche Daten: IP-Adresse, Datum und Uhrzeit, Browser und Betriebssystem sowie die aufgerufene Seite oder Schnittstelle samt ihren Parametern (bei uns etwa Straßenname, gerundeter Punkt oder die Kennungen beobachteter Vorgänge). Unser Server-Code läuft im Rechenzentrum des Anbieters in Frankfurt am Main. Die Datenbank liegt bei Neon (Databricks, Inc., USA), ebenfalls in Frankfurt am Main. Sie enthält öffentliche Daten der Stadt und die Zähler des Tagesquiz, keine Daten über Sie."],
+        ["what", "Bei jedem Aufruf der App verarbeitet unser Hosting-Anbieter technisch erforderliche Daten: IP-Adresse, Datum und Uhrzeit, Browser und Betriebssystem sowie die aufgerufene Seite oder Schnittstelle samt ihren Parametern (bei uns etwa Straßenname, gerundeter Punkt oder die Kennungen beobachteter Vorgänge). Unser Server-Code läuft im Rechenzentrum des Anbieters in Frankfurt am Main. Die Datenbank liegt bei Neon (Databricks, Inc., USA), ebenfalls in Frankfurt am Main. Sie enthält öffentliche Daten der Stadt, die Zähler des Tagesquiz und unsere Angaben aus dem Impressum, keine Daten über Sie."],
         ["why", "Auslieferung der App, Gewährleistung von Stabilität und Sicherheit, Abwehr von Missbrauch."],
         ["basis", "Art. 6 Abs. 1 lit. f DSGVO. Unser berechtigtes Interesse liegt im sicheren und störungsfreien Betrieb."],
         ["keep", "Die Protokolle werden vom Hosting-Anbieter nach höchstens einem Tag gelöscht. Wir werten sie nicht personenbezogen aus."],
@@ -148,7 +149,7 @@ const ACTIVITIES: Record<Lang, Activity[]> = {
     {
       h: "3.1 Providing the app and server logs",
       rows: [
-        ["what", "With every request, our hosting provider processes technically necessary data: IP address, date and time, browser and operating system, and the page or interface requested including its parameters (for us e.g. street name, rounded point or the identifiers of followed matters). Our server code runs in the provider’s data centre in Frankfurt am Main. The database is hosted by Neon (Databricks, Inc., USA), also in Frankfurt am Main. It holds public city data and the daily quiz counters, no data about you."],
+        ["what", "With every request, our hosting provider processes technically necessary data: IP address, date and time, browser and operating system, and the page or interface requested including its parameters (for us e.g. street name, rounded point or the identifiers of followed matters). Our server code runs in the provider’s data centre in Frankfurt am Main. The database is hosted by Neon (Databricks, Inc., USA), also in Frankfurt am Main. It holds public city data, the daily quiz counters and our details from the legal notice, no data about you."],
         ["why", "Delivering the app, ensuring stability and security, preventing abuse."],
         ["basis", "Art. 6(1)(f) GDPR. Our legitimate interest lies in secure and reliable operation."],
         ["keep", "The hosting provider deletes the logs after one day at the latest. We do not evaluate them in relation to individuals."],
@@ -291,7 +292,7 @@ const OUTRO: Record<Lang, Block[]> = {
 
 export default async function Page() {
   const { m } = await getMessages()
-  const done = imprintComplete()
+  const imprint = await loadImprint()
 
   const Section = ({ b }: { b: Block }) => (
     <section className="flex flex-col gap-2">
@@ -310,8 +311,8 @@ export default async function Page() {
       <section className="flex flex-col gap-2">
         <h2 className="mt-4 text-2xl">{lang === "de" ? "1. Verantwortliche" : "1. Controllers"}</h2>
         <p>{lang === "de" ? "Verantwortlich für die Datenverarbeitung im Sinne von Art. 4 Nr. 7 DSGVO sind:" : "The controllers within the meaning of Art. 4(7) GDPR are:"}</p>
-        {done ? (
-          IMPRINT.providers.map((p) => (
+        {imprint ? (
+          imprint.providers.map((p) => (
             <p key={p.name}>
               <span className="block font-semibold">{p.name}</span>
               {p.address.map((l) => (
@@ -326,8 +327,8 @@ export default async function Page() {
         )}
         <p>
           {lang === "de" ? "E-Mail" : "Email"}:{" "}
-          <a href={`mailto:${IMPRINT.email}`} className="underline underline-offset-2">
-            {IMPRINT.email}
+          <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-2">
+            {CONTACT_EMAIL}
           </a>
         </p>
       </section>

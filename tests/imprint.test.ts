@@ -1,14 +1,20 @@
-// The legal notice never shows an invented provider: only filled-in details, or "Angaben folgen".
+// The legal notice shows complete details or "Angaben folgen", never half of them.
 //   pnpm test
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { IMPRINT, imprintComplete } from "../apps/web/lib/imprint"
+import { imprintProblem } from "../apps/web/lib/imprint"
 
-test("imprint: contact address set; complete only with name and postal address", () => {
-  assert.equal(IMPRINT.email, "buergerkompass@gmail.com")
-  assert.equal(imprintComplete(), IMPRINT.providers.every((p) => p.name.trim() && p.address.length))
-  for (const p of [...IMPRINT.providers, ...IMPRINT.editors]) for (const line of [p.name, ...p.address]) assert.doesNotMatch(line, /\[|\]|TODO|Musterstra/i)
-  // § 18 Abs. 2 MStV: with several responsible people, each one's part must be stated.
-  if (IMPRINT.editors.length > 1) for (const e of IMPRINT.editors) assert.ok(e.part.de.trim() && e.part.en.trim())
+const person = (name: string) => ({ name, address: ["Musterweg 1", "20095 Hamburg"] })
+const part = { de: "Texte", en: "texts" }
+
+test("imprint: shown only with name, postal address and, for several editors, each one's part", () => {
+  const ok = { providers: [person("A"), person("B")], editors: [{ ...person("A"), part }, { ...person("B"), part }], phone: null }
+  assert.equal(imprintProblem(ok), null)
+  assert.equal(imprintProblem({ ...ok, editors: [person("A")] }), null)
+
+  assert.ok(imprintProblem(undefined))
+  assert.ok(imprintProblem({ ...ok, providers: [] }))
+  assert.ok(imprintProblem({ ...ok, providers: [person("A"), { name: "B", address: [] }] }))
+  assert.ok(imprintProblem({ ...ok, editors: [{ ...person("A"), part }, person("B")] }))
 })

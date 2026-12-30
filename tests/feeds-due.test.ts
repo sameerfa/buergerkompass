@@ -10,7 +10,7 @@ const ago = (ms: number) => new Date(now - ms)
 const MIN = 60 * 1000
 
 test("never-loaded feeds are fetched on the request, old ones only in the background", () => {
-  const street: FeedKey = { kind: "street", value: "Musterweg" }
+  const street: FeedKey = { kind: "street", value: "Sievekingdamm" }
   const quarter: FeedKey = { kind: "quarter", value: "Hamm" }
   const bezirk: FeedKey = { kind: "bezirk", value: "Hamburg-Mitte" }
   const runs = [

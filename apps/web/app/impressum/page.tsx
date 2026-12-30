@@ -3,15 +3,16 @@ import { ArrowLeft } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 import { getMessages } from "@/lib/i18n"
-import { IMPRINT, imprintComplete } from "@/lib/imprint"
+import { CONTACT_EMAIL } from "@/lib/contact"
+import { loadImprint } from "@/lib/server/imprint"
 
 /**
  * Impressum in German (legally binding) and English, one under the other, whatever the app language.
- * The provider's details live in lib/imprint.ts.
+ * The provider's details live in the database (ops.imprint).
  */
 export default async function Page() {
   const { m } = await getMessages()
-  const done = imprintComplete()
+  const imprint = await loadImprint()
   const Lines = ({ lines }: { lines: string[] }) => (
     <>
       {lines.map((l) => (
@@ -22,9 +23,9 @@ export default async function Page() {
     </>
   )
   const Provider = () =>
-    done ? (
+    imprint ? (
       <>
-        {IMPRINT.providers.map((p) => (
+        {imprint.providers.map((p) => (
           <p key={p.name}>
             <span className="block font-semibold">{p.name}</span>
             <Lines lines={p.address} />
@@ -37,13 +38,13 @@ export default async function Page() {
       </p>
     )
   const Editors = ({ lang, missing }: { lang: "de" | "en"; missing: string }) =>
-    done && IMPRINT.editors.length ? (
+    imprint?.editors.length ? (
       <>
-        {IMPRINT.editors.map((e) => (
+        {imprint.editors.map((e) => (
           <p key={e.name}>
             <span className="block font-semibold">{e.name}</span>
             <Lines lines={e.address} />
-            {IMPRINT.editors.length > 1 ? (
+            {imprint.editors.length > 1 && e.part ? (
               <span className="block text-sm text-muted-foreground">
                 {lang === "de" ? "zuständig für" : "responsible for"}: {e.part[lang]}
               </span>
@@ -57,11 +58,11 @@ export default async function Page() {
   const Contact = ({ mail, phone }: { mail: string; phone: string }) => (
     <p>
       <span className="block">
-        {mail}: <a href={`mailto:${IMPRINT.email}`} className="underline underline-offset-2">{IMPRINT.email}</a>
+        {mail}: <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-2">{CONTACT_EMAIL}</a>
       </span>
-      {IMPRINT.phone ? (
+      {imprint?.phone ? (
         <span className="block">
-          {phone}: <a href={`tel:${IMPRINT.phone.replace(/\s/g, "")}`} className="underline underline-offset-2">{IMPRINT.phone}</a>
+          {phone}: <a href={`tel:${imprint.phone.replace(/\s/g, "")}`} className="underline underline-offset-2">{imprint.phone}</a>
         </span>
       ) : null}
     </p>

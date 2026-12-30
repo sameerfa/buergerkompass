@@ -22,7 +22,7 @@ export type HouseProps = {
   amtsgericht_name?: string
 }
 
-/** "Musterweg 1", "Eiffestraße 60a", "Max-Brauer-Allee, 100" → street + number. */
+/** "Osterstraße 24", "Eiffestraße 60a", "Max-Brauer-Allee, 100" → street + number. */
 export function parseAddress(input: string): { street: string; number: string } | null {
   const m = input.trim().match(/^(.*?\D)[\s,]+(\d+\s*[a-zA-Z]?)$/)
   if (!m || !m[1] || !m[2]) return null
