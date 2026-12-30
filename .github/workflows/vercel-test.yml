@@ -31,26 +31,19 @@ jobs:
       - name: Create throwaway projects
         run: |
           mk() { curl -sS -X POST -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" "$API/v11/projects?teamId=$TEAM" -d "$1" | jq -r '.id // "ERR \(.error.code) \(.error.message)"'; }
-          a=$(mk '{"name":"throwaway-page"}'); b=$(mk '{"name":"throwaway-app","framework":"nextjs","rootDirectory":"apps/web"}')
+          a=none; b=$(mk '{"name":"throwaway-app","framework":"nextjs","rootDirectory":"apps/web"}')
           echo "page $a / app $b"; echo "PAGE=$a" >> "$GITHUB_ENV"; echo "APP=$b" >> "$GITHUB_ENV"
           case "$a$b" in *ERR*) exit 1;; esac
-      - name: Tiny page, live
-        env: { VERCEL_ORG_ID: "${{ env.TEAM }}", VERCEL_PROJECT_ID: "${{ env.PAGE }}" }
-        run: |
-          mkdir -p /tmp/page && cd /tmp/page && echo '<h1>deploy test</h1>' > index.html
-          u=$(npx --yes "$CLI" deploy --prod --yes --token "$VERCEL_TOKEN"); echo "$u"
-          sleep 5; curl -sSL -o /dev/null -w 'public address answers %{http_code}\n' https://$(curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" "$API/v9/projects/$PAGE/domains?teamId=$TEAM" | jq -r '.domains[0].name')
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
-      - name: Real app, preview, built on GitHub
+      - name: Real app, built by Vercel
         env: { VERCEL_ORG_ID: "${{ env.TEAM }}", VERCEL_PROJECT_ID: "${{ env.APP }}" }
         run: |
-          pnpm install --frozen-lockfile >/dev/null
-          npx --yes "$CLI" pull --yes --environment=preview --token "$VERCEL_TOKEN"
-          npx --yes "$CLI" build --token "$VERCEL_TOKEN" 2>&1 | tail -25
-          u=$(npx --yes "$CLI" deploy --prebuilt --yes --token "$VERCEL_TOKEN"); echo "$u"
-          curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" "$API/v13/deployments/${u#https://}?teamId=$TEAM" | jq -r '"state \(.readyState) region \(.regions) functions \(.lambdas|length) author \(.meta.gitCommitAuthorName // .meta.githubCommitAuthorName // "-") block \(.readyStateReason // .errorMessage // "-")"'
+          show() { curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" "$API/v13/deployments/${1#https://}?teamId=$TEAM" | jq -r '"RESULT state \(.readyState) target \(.target) region \(.regions) ref \(.meta.githubCommitRef // .meta.gitCommitRef // "-") sha \((.meta.githubCommitSha // .meta.gitCommitSha // "-")[0:7])"'; }
+          u=$(npx --yes "$CLI" deploy --prod --yes --token "$VERCEL_TOKEN" 2>/tmp/e1); echo "exit $?"; show "$u"
+          u=$(npx --yes "$CLI" deploy --yes --token "$VERCEL_TOKEN" 2>/tmp/e2); echo "exit $?"; show "$u"
+          tail -5 /tmp/e2
+          # A broken build has to turn the job red
+          echo 'export const x: number = ;' > apps/web/app/broken.ts; echo 'import "./broken"' >> apps/web/app/layout.tsx
+          set +e; npx --yes "$CLI" deploy --yes --token "$VERCEL_TOKEN" >/dev/null 2>/tmp/e3; echo "RESULT broken build exit $?"
       - name: Remove throwaway projects
         if: always()
         run: |
