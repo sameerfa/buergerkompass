@@ -30,6 +30,15 @@ When you add a rule here, keep it generic: name roles (the repo owner), never pe
 - Merge one PR at a time, and wait for `checks` and `deploy` on main to go green after each merge before the next.
   `deploy` waits for Vercel: green on main means the change is live, red means the site still runs the previous version.
 
+## Commit identity
+
+- Commit with an email linked to your GitHub account, best the private one GitHub gives you
+  (`<id>+<login>@users.noreply.github.com`, under Settings → Emails).
+- Agents keep the git identity their environment sets. Don't set `user.email` to an address found in a
+  profile, memory, chat or file, and don't commit in someone's name.
+- `checks` fails when GitHub can't match a commit in the PR to an account. Fix the email, rewrite those
+  commits on your branch (`git rebase <base> --exec 'git commit --amend --no-edit --reset-author'`) and force-push the branch.
+
 ## Things that broke builds before
 
 - No `next/font/google` or anything else that downloads at build time. Fonts live in
