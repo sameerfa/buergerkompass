@@ -16,6 +16,8 @@ import { upcomingMeetings } from "./meetings"
 export { papers } from "./schema"
 export { contactsOf, lastSession, nextMeeting } from "./contacts"
 export { ingestMeetings } from "./meetings"
+export { programmeUrls } from "./programmes"
+export type { FeedKey } from "./ingest"
 export type { BezirkActivity, PartyActivity } from "./activity"
 
 export type KindMap = Map<string, KindLabel>
@@ -221,6 +223,8 @@ export async function papersFor(opts: {
   stadtteil: string | null
   street: string
   locate?: Locate
+  /** Is this street or Stadtteil a real one? Asked before a feed is loaded for the first time. */
+  known?: (k: FeedKey) => Promise<boolean>
   /** Runs work after the response (Next's after()); old feeds are then refreshed there instead of on the request. */
   later?: (run: () => Promise<unknown>) => void
   /** Shares the Bezirk's papers between visitors; only what names this street or Stadtteil is read per visitor. */
@@ -236,7 +240,7 @@ export async function papersFor(opts: {
   // The type labels don't depend on the feeds, so they load while the feeds are checked.
   const [labelRows, fetched] = await Promise.all([
     share.get("decisions:kinds", "kinds", () => db().select().from(kindLabels)),
-    ensureFresh(keys, opts.later).catch(() => 0),
+    ensureFresh(keys, opts.later, opts.known).catch(() => 0),
   ])
   // A feed that never loaded was just fetched: what is shared is out of date for everyone.
   if (fetched) await share.expire(["papers"])

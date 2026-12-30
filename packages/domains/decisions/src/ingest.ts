@@ -132,12 +132,16 @@ export function feedsDue(keys: FeedKey[], runs: FeedRun[], now: number): { missi
  * stored papers right away instead of waiting for bv-hh. Without `later` it waits for both, as before.
  */
 /** Returns how many feeds were fetched on the request (never-loaded ones), so shared copies can be dropped. */
-export async function ensureFresh(keys: FeedKey[], later?: (run: () => Promise<unknown>) => void): Promise<number> {
+export async function ensureFresh(keys: FeedKey[], later?: (run: () => Promise<unknown>) => void, known?: (k: FeedKey) => Promise<boolean>): Promise<number> {
   const runs = await db()
     .select({ id: sourceRuns.id, lastOkAt: sourceRuns.lastOkAt, lastRunAt: sourceRuns.lastRunAt })
     .from(sourceRuns)
     .where(inArray(sourceRuns.id, keys.map(feedId)))
-  const { missing, old } = feedsDue(keys, runs, Date.now())
+  const due = feedsDue(keys, runs, Date.now())
+  const old = due.old
+  // Names come from the visitor's URL. A made-up one would be fetched now and again every night for a month.
+  const real = known ? await Promise.all(due.missing.map((k) => known(k).catch(() => false))) : null
+  const missing = real ? due.missing.filter((_, i) => real[i]) : due.missing
   if (later && old.length) {
     // Claimed first, so visitors arriving meanwhile don't start the same fetch.
     later(async () => {

@@ -1,6 +1,7 @@
 import { after } from "next/server"
-import { papersFor } from "@workspace/decisions"
-import { decisionsFor } from "@workspace/parliament"
+import { isStreet } from "@workspace/area"
+import { papersFor, type FeedKey } from "@workspace/decisions"
+import { decisionsFor, isStadtteil } from "@workspace/parliament"
 import { planHearings } from "@workspace/participation"
 import { projectDistances, projectsFrom } from "@workspace/projects"
 import { standOf } from "@workspace/db/ops"
@@ -24,6 +25,8 @@ const refreshPapersLater = (run: () => Promise<unknown>) =>
     await run()
     await expireShared(["papers"])
   })
+
+const isRealPlace = async (k: FeedKey) => (k.kind === "street" ? isStreet(k.value) : k.kind === "quarter" ? isStadtteil(k.value) : true)
 
 export async function loadProjekte(a: ReturnType<typeof readArea>): Promise<Projekte> {
   refreshInBackground(SOURCES.bezirke, SOURCES.baustellen, SOURCES.verkehr, SOURCES.bplaene, SOURCES.projectDrafts, SOURCES.paperDrafts)
@@ -55,7 +58,7 @@ export async function loadProjekte(a: ReturnType<typeof readArea>): Promise<Proj
     timed(
       "papers",
       locating.then((locate) =>
-        papersFor({ scope: a.scope, bezirk: a.bezirk, stadtteil: a.stadtteil, street: a.street, locate, later: refreshPapersLater, share: papersShare })
+        papersFor({ scope: a.scope, bezirk: a.bezirk, stadtteil: a.stadtteil, street: a.street, locate, known: isRealPlace, later: refreshPapersLater, share: papersShare })
       )
     ),
     // Optional: the Bürgerschaft decisions only add to the screen.

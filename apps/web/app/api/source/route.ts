@@ -32,6 +32,6 @@ export async function GET(req: Request) {
     if (!url) return NextResponse.json({ error: "no source" }, { status: 404 })
     // Minutes of a sitting open at the Drucksache the step is about ("protocol:<url>|23/5967").
     const focus = domain === "parliament" && id.startsWith("protocol:") ? id.split("|")[1] : undefined
-    return NextResponse.json(await sourceView(url, { focus }), { headers: CACHE })
+    return NextResponse.json(await sourceView(url, { focus, stored: true }), { headers: CACHE })
   })
 }

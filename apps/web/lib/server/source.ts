@@ -1,20 +1,20 @@
 import "server-only"
 
-import { eq } from "drizzle-orm"
+import { and, eq, gt, isNotNull, sql } from "drizzle-orm"
 import { parse } from "node-html-parser"
 import { db } from "@workspace/db"
 import { fetchWithRetry } from "@workspace/db/http"
 import { sourceCache } from "@workspace/db/ops"
 import { draftSourceSummary } from "@workspace/drafts"
-import { papers } from "@workspace/decisions"
+import { papers, programmeUrls } from "@workspace/decisions"
 import { parldokUrl, pdfPages, protocols } from "@workspace/parliament"
 import { channelsFor, guide, hearings, surveys } from "@workspace/participation"
 import { items } from "@workspace/projects"
-import { mandates } from "@workspace/representation"
+import { mandates, PARTIES } from "@workspace/representation"
 import { BEZIRKE, type Localized, type Ref } from "@workspace/shared-kernel"
 
 import { QUIZ } from "@/lib/quiz"
-import { PAGE_BREAK, pageOf, pdfParagraphs, windowOf } from "@/lib/reader"
+import { fetchChecked, PAGE_BREAK, pageOf, pdfParagraphs, publicSite, readerAllowed, summaryAllowed, windowOf } from "@/lib/reader"
 
 const WEEK = 7 * 24 * 3600 * 1000
 
@@ -97,20 +97,36 @@ export type SourceView = {
 const STORE_CHARS = 400_000
 const PDF_MAX_BYTES = 25 * 1024 * 1024
 
+/** New AI summaries per day, over all visitors. All sources opened in the first five weeks were 25, so real use stays far below. */
+const SUMMARIES_PER_DAY = 100
+const DAY = 24 * 3600 * 1000
+
+async function summariesLeft(): Promise<boolean> {
+  const [r] = await db()
+    .select({ n: sql<number>`count(*)::int` })
+    .from(sourceCache)
+    .where(and(isNotNull(sourceCache.summary), gt(sourceCache.fetchedAt, new Date(Date.now() - DAY))))
+  return (r?.n ?? 0) < SUMMARIES_PER_DAY
+}
+
+const PROGRAMMES = [...programmeUrls(), ...Object.values(PARTIES.programmes).map((p) => p.url)]
+
 /**
  * One source, readable in the sheet. `url` may carry "#page=N" (programmes): the reader starts at that page.
  * `focus`: text to start at, e.g. the Drucksache in a session's minutes. Fetched once a week per URL.
+ * `stored`: the link comes from our own data (an item's official page), not from the browser.
  */
-export async function sourceView(url: string, opts: { focus?: string } = {}): Promise<SourceView> {
+export async function sourceView(url: string, opts: { focus?: string; stored?: boolean } = {}): Promise<SourceView> {
   const page = pageOf(url)
   const key = url.split("#")[0]!
   // CC BY-NC-ND sources (DIPAS, bpb): shown as published, never summarised (that would be an adaptation).
   const verbatimOnly = /(^|\.)(beteiligung\.hamburg|bpb\.de)$/.test(new URL(key).hostname)
+  const maySummarise = !verbatimOnly && summaryAllowed(key, { stored: Boolean(opts.stored), programmes: PROGRAMMES })
   const shown = (v: Omit<SourceView, "url" | "verbatimOnly">): SourceView => ({
     ...v,
     url,
     text: v.text ? windowOf(v.text, { page, focus: opts.focus }).text : null,
-    summary: verbatimOnly ? null : v.summary,
+    summary: maySummarise ? v.summary : null,
     verbatimOnly,
   })
 
@@ -121,8 +137,11 @@ export async function sourceView(url: string, opts: { focus?: string } = {}): Pr
   if (c && fresh) return shown({ title: c.title, summary: c.summary ?? null, text: c.text, status: c.status as SourceView["status"] })
 
   let view: Omit<SourceView, "url" | "verbatimOnly">
+  let fetchedAt = new Date()
   try {
-    const res = await fetchWithRetry(key, { headers: { accept: "text/html,application/pdf" } }, 1, 15_000)
+    const res = await fetchChecked(key, opts.stored ? publicSite : readerAllowed, (u) =>
+      fetchWithRetry(u, { headers: { accept: "text/html,application/pdf" }, redirect: "manual" }, 1, 15_000)
+    )
     if (!res.ok) throw new Error(String(res.status))
     const type = res.headers.get("content-type") ?? ""
     if (type.includes("pdf") || /\.pdf($|\?)/i.test(key)) {
@@ -135,13 +154,17 @@ export async function sourceView(url: string, opts: { focus?: string } = {}): Pr
       view = text.replace(/\s/g, "").length > 50 ? { title: null, summary: null, text, status: "ok" } : { title: null, summary: null, text: null, status: "pdf" }
     } else {
       const { title, text } = readableText(await res.text())
-      const summary = !verbatimOnly && text.length > 200 ? await draftSourceSummary({ title, text: text.slice(0, 15_000) }) : null
+      const wanted = maySummarise && text.length > 200
+      const left = wanted && (await summariesLeft())
+      // Today's limit is used up: show the text now and read the page again tomorrow instead of next week.
+      if (wanted && !left) fetchedAt = new Date(Date.now() - WEEK + DAY)
+      const summary = left ? await draftSourceSummary({ title, text: text.slice(0, 15_000) }) : null
       view = { title: title || null, summary, text: text || null, status: text ? "ok" : "unavailable" }
     }
   } catch {
     view = { title: null, summary: null, text: null, status: "unavailable" }
   }
-  const row = { url: key, title: view.title, text: view.text, summary: view.summary, status: view.status, fetchedAt: new Date() }
+  const row = { url: key, title: view.title, text: view.text, summary: view.summary, status: view.status, fetchedAt }
   await db()
     .insert(sourceCache)
     .values(row)

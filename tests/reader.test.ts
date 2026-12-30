@@ -6,9 +6,9 @@ import { test } from "node:test"
 import { BEZIRKE } from "@workspace/shared-kernel"
 import { HH2027_SOURCE } from "@workspace/budget"
 
-import { PAGE_BREAK, pageOf, pdfParagraphs, readerAllowed, windowOf } from "../apps/web/lib/reader"
+import { fetchChecked, PAGE_BREAK, pageOf, pdfParagraphs, publicSite, readerAllowed, summaryAllowed, windowOf } from "../apps/web/lib/reader"
 import { QUIZ } from "../apps/web/lib/quiz"
-import { programmeFor } from "../packages/domains/decisions/src/programmes"
+import { programmeFor, programmeUrls } from "../packages/domains/decisions/src/programmes"
 import { PARTIES, TOPIC_ORDER } from "../packages/domains/representation/src/positions"
 import { topicSource } from "../packages/domains/representation/src/index"
 
@@ -40,6 +40,34 @@ test("every source the app links to opens in the reader", () => {
     ...["SPD", "CDU", "Grüne", "Linke", "AfD", "FDP", "Volt"].flatMap((p) => BEZIRKE.map((b) => programmeFor(p, b)?.url)).filter((u): u is string => Boolean(u)),
   ]
   for (const u of urls) assert.ok(readerAllowed(u), `not on READER_HOSTS: ${u}`)
+})
+
+test("no AI summary for a party programme, or for links anyone can make up", () => {
+  const programmes = [...programmeUrls(), ...Object.values(PARTIES.programmes).map((p) => p.url)]
+  // Also the one hosted on hamburg.de (Linke Eimsbüttel), and even if it were an item's stored link.
+  for (const u of programmes) for (const stored of [true, false]) assert.equal(summaryAllowed(u, { stored, programmes }), false, u)
+  const link = (u: string) => summaryAllowed(u, { stored: false, programmes })
+  assert.ok(link("https://www.hamburg.de/politik-und-verwaltung/bezirke/bergedorf/bezirksversammlung/ueberblick-56264"))
+  assert.ok(link("https://bv-hh.de/hamburg-nord/calendar"))
+  assert.equal(link("https://www.hamburg.de/x?a=1"), false)
+  assert.equal(link("https://de.wikipedia.org/wiki/Hamburg"), false)
+  assert.equal(link("https://www.gruene-hamburg.de/irgendwas"), false)
+  assert.ok(summaryAllowed("https://www.hamburgwasser.de/service/aktuell/baustellen", { stored: true, programmes }))
+})
+
+test("a redirect can't lead the server to a site that is not allowed", async () => {
+  const asked: string[] = []
+  const web = (hops: Record<string, string>) => async (u: string) => {
+    asked.push(u)
+    return hops[u] ? new Response(null, { status: 302, headers: { location: hops[u] } }) : new Response("ok")
+  }
+  const ok = await fetchChecked("https://www.hamburg.de/a", readerAllowed, web({ "https://www.hamburg.de/a": "/b", "https://www.hamburg.de/b": "https://lsbg.hamburg.de/c" }))
+  assert.equal(await ok.text(), "ok")
+  asked.length = 0
+  await assert.rejects(fetchChecked("https://www.hamburg.de/a", readerAllowed, web({ "https://www.hamburg.de/a": "https://evil.example/x" })))
+  await assert.rejects(fetchChecked("http://www.hamburgwasser.de/a", publicSite, web({ "http://www.hamburgwasser.de/a": "http://169.254.169.254/latest" })))
+  assert.deepEqual(asked, ["https://www.hamburg.de/a", "http://www.hamburgwasser.de/a"])
+  await assert.rejects(fetchChecked("https://www.hamburg.de/a", readerAllowed, web({ "https://www.hamburg.de/a": "https://www.hamburg.de/a" })))
 })
 
 test("PDF lines become paragraphs; a new one after a sentence", () => {

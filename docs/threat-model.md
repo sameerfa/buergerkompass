@@ -32,7 +32,7 @@ The app has no agent. The model gets text and returns fields; it has no tools an
 | `draftPaper`, `draftMatter` | District council papers | yes | no | text is published |
 | `draftDecision` | Bürgerschaft papers | yes | no | text is published |
 | `draftKind` | Name of a paper type | yes | no | text is published |
-| `draftSourceSummary` | Any page on `READER_HOSTS`, and the official link stored with an item, whatever its site | yes | no | text is published |
+| `draftSourceSummary` | Pages of the city, councils and parliament, and the official link stored with an item. Never a party programme (`summaryAllowed`) | yes | no | text is published |
 
 Every step has A and C, because drafts go live without review. So **B must stay "no"**: never put an address, salary, followed list or message from a user into a prompt.
 
@@ -44,22 +44,19 @@ Every step has A and C, because drafts go live without review. So **B must stay 
 | T2 | The model invents a date, amount or place | Prompt rules, test sets for matters and Bürgerschaft decisions | Dates and numbers are not compared with the source |
 | T3 | A wrong or biased text appears in a language other than German | Nothing | `checkMatter` gets only the German text |
 | T4 | A text is published without any check | Label "automatisch zusammengefasst" | `draftProject`, `draftPaper`, `draftKind` and `draftSourceSummary` skip `checkMatter`; `draftPlan` only checks length |
-| T5 | Someone edits a page we summarise | Links sent by the browser: only sites in `READER_HOSTS`. Links stored with an item come from official data and skip that list | `wikipedia.org` is on the list and anyone can edit it. The summary stays in our cache for a week |
-| T6 | Someone runs up the OpenAI bill through `/api/source?url=` | Allowed sites only, cached per URL | The query string is part of the cache key, so new URLs mean new model calls. No limit in the route |
-| T7 | Our server is sent to a site that is not allowed | `readerAllowed`: https, listed site, no port or login | Only the first address is checked, and stored links not at all. `fetch` follows redirects without checking the target |
+| T5 | Someone edits a page we summarise | Links sent by the browser: only sites in `READER_HOSTS`. Links stored with an item come from official data and skip that list | `wikipedia.org` is on the list and anyone can edit it: we show its text, but don't summarise it |
+| T6 | Someone runs up the OpenAI bill through `/api/source?url=` | Allowed sites only, cached per URL | An address with a query gets no summary, and there are at most 100 new summaries a day (`SUMMARIES_PER_DAY`). Fetching itself has no limit |
+| T7 | Our server is sent to a site that is not allowed | `readerAllowed`: https, listed site, no port or login | Every redirect target is checked too (`fetchChecked`); stored links must be a public domain name. The jobs that import city data still follow redirects unchecked |
 | T8 | Address or salary leaks | Address lookup is a POST and not cached. Salary stays in the phone's storage. Statistics drop query strings | Screens send the street name in the URL (`areaQuery`), next to the rounded point |
 | T9 | Someone triggers expensive jobs | `/api/cron/daily` needs `CRON_SECRET`. A finished test set is stored per prompt version; `/api/catchup/buergerschaft` runs at most every 10 minutes | These routes are public. A test set where every draft failed can be started again every 10 minutes, the Bürgerschaft one every hour while papers are missing |
 | T10 | Bad code reaches production | `checks` before every deploy, preview database separate from production | GitHub does not block merging a red PR |
-| T11 | We put AI words in a party's mouth | Party positions are written by people. PDFs are never summarised | Several district programmes are web pages on `READER_HOSTS`. Opening one in the app gives it an AI summary, against our own rule |
-| T12 | Made-up street names fill the nightly run | The name is cut at 120 characters | `street` and `stadtteil` are not compared with the register. Each new value fetches a bv-hh feed, is stored, and is fetched again every night for 30 days |
+| T11 | We put AI words in a party's mouth | Party positions are written by people. PDFs are never summarised | A party page on an official site that is not in our programme list would still be summarised |
+| T12 | Made-up street names fill the nightly run | A feed is only loaded for a street in the register or one of the 104 Stadtteile | |
 
 ## Fix first
 
-1. **T5, T6 and T11:** AI summaries only for official sites, never for party pages or pages anyone can edit, and a daily limit on new ones.
-2. **T12:** accept only streets and Stadtteile from the register.
-3. **T7:** check every redirect target with `readerAllowed`.
-4. **T3:** run the language-independent checks on every language, not just German.
-5. **T2:** compare dates and numbers with the source. No match: leave the field out.
+1. **T3:** run the language-independent checks on every language, not just German.
+2. **T2:** compare dates and numbers with the source. No match: leave the field out.
 
 ## Before you add an AI feature
 

@@ -10,6 +10,7 @@ export { papers, protocols, results } from "./schema"
 export { parseOutcome, type Faction, type Outcome, type OutcomeKind } from "./outcome"
 export { parldokUrl, pdfPages } from "./drucksache"
 export { FACTIONS } from "./view"
+export { isStadtteil } from "./places"
 export type { DecisionIn } from "./view"
 
 type Me = { scope: Scope; bezirk: string | null; stadtteil: string | null }

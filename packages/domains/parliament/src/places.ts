@@ -32,6 +32,8 @@ export const STADTTEILE: Record<string, string[]> = {
 
 export const ALL_PLACES: string[] = [...Object.keys(STADTTEILE), ...Object.values(STADTTEILE).flat()]
 
+export const isStadtteil = (name: string): boolean => Object.values(STADTTEILE).some((l) => l.includes(name))
+
 export function bezirkOf(place: string): string | null {
   if (place in STADTTEILE) return place
   for (const [b, list] of Object.entries(STADTTEILE)) if (list.includes(place)) return b

@@ -160,6 +160,12 @@ let index: { at: number; ttl: number; match: Promise<ReturnType<typeof streetMat
  * instance (~9,400 names). Before the register has points it matches nothing (size 0); that
  * empty state is only kept for a few minutes, so pins appear soon after the points are loaded.
  */
+/** Is this the exact name of a street in the city's register? */
+export async function isStreet(name: string): Promise<boolean> {
+  const rows = await db().select({ id: streets.id }).from(streets).where(sql`lower(${streets.name}) = lower(${name}) and ${streets.name} = ${name}`).limit(1)
+  return rows.length > 0
+}
+
 /** The register's streets with a point (~9,400 rows), for a matcher; the app shares them between visitors. */
 export async function streetPoints(): Promise<StreetPoint[]> {
   const rows = await db()

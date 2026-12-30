@@ -42,6 +42,11 @@ export const BEZIRK_PROGRAMMES: Record<string, Partial<Record<string, Programme>
   },
 }
 
+/** Every district programme we link to: these pages are never summarised. */
+export function programmeUrls(): string[] {
+  return Object.values(BEZIRK_PROGRAMMES).flatMap((b) => Object.values(b).flatMap((p) => (p ? [p.url] : [])))
+}
+
 export function programmeFor(party: string, bezirk: string): Programme | null {
   return BEZIRK_PROGRAMMES[party]?.[bezirk] ?? null
 }
