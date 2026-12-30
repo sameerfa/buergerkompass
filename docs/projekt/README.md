@@ -1,6 +1,6 @@
 # Projektdokumente
 
-Gemeinsame Ablage für alles, was kein Code ist: Entscheidungen, Konzepte, Recherchen, Testsets. Design-Regeln stehen in [`../DESIGN.md`](../DESIGN.md).
+Gemeinsame Ablage für alles, was kein Code ist: Entscheidungen, Konzepte, Recherchen, Testsets. Design-Regeln stehen in [`../DESIGN.md`](../DESIGN.md). Sicherheit und KI: [`../threat-model.md`](../threat-model.md). Begriffe: [`../../GLOSSARY.md`](../../GLOSSARY.md).
 
 ## Regeln
 - **Neue Dokumente kommen hierher**, per Pull Request, und werden unten eingetragen.

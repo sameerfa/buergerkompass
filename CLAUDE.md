@@ -11,6 +11,14 @@ When you add a rule here, keep it generic: name roles (the repo owner), never pe
 - Put new project documents there through a PR and add them to the index. Don't leave them only in a Claude
   project or chat. If a document is in both places, the one in this repo counts.
 - Never commit passwords, keys, access data or private contact details.
+- `GLOSSARY.md`: which word means what. Use these words in code, docs and PRs.
+
+## AI and security
+
+- Read `docs/threat-model.md` before you add or change an AI step, a site in `READER_HOSTS`, a public API route or
+  anything that handles user data. Update it in the same PR.
+- Never put user data (address, salary, followed matters, messages) into a prompt.
+- Changing a prompt, a check or a test set: follow `.claude/skills/change-ai-texts/SKILL.md`.
 
 ## Before you push
 
