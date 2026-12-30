@@ -1,0 +1,47 @@
+# Keeps PRs small enough to review. Fails above LIMIT changed lines; tests, fixtures, the lockfile and generated
+# migrations don't count. Exception: the repo owner sets the label `large-ok` on the PR.
+
+name: PR size
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: size-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  size:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: At most 400 changed lines
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          OWNER: ${{ github.repository_owner }}
+          LIMIT: 400
+        run: |
+          set -euo pipefail
+          lines=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[]
+            | select(.filename | test("^(tests|fixtures|packages/db/drizzle)/|^pnpm-lock\\.yaml$") | not)
+            | .changes' | awk '{ sum += $1 } END { print sum + 0 }')
+          echo "$lines changed lines count, the limit is $LIMIT." | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$lines" -le "$LIMIT" ]; then exit 0; fi
+
+          # Who touched the label last? Anyone with write access can set it, only the repo owner's counts.
+          last=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/events?per_page=100" --jq '.[]
+            | select((.event == "labeled" or .event == "unlabeled") and .label.name == "large-ok")
+            | .event + " " + .actor.login' | tail -n 1)
+          if [ "$last" = "labeled $OWNER" ]; then
+            echo "Allowed by the repo owner (large-ok)." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error::This PR changes $lines lines, the limit is $LIMIT. Split it, or ask the repo owner for the label large-ok."
+          exit 1
